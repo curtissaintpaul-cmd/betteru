@@ -3,11 +3,9 @@ import { useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-// Les deux profils. Plus tard, chacun aura son programme et ses objectifs.
-const PROFILS = [
-  { nom: 'Curtis', objectif: 'Se muscler pour la course' },
-  { nom: 'Malaurie', objectif: 'Perdre du poids et se renforcer' },
-];
+// Les deux profils. Ce code est public sur Snack : les objectifs, la santé et le
+// programme viendront de la base protégée (marche 1B), jamais d'ici.
+const PROFILS = [{ nom: 'Curtis' }, { nom: 'Malaurie' }];
 
 export default function App() {
   // "useState" = la mémoire de l'écran. Ici : quel profil est choisi (aucun au départ).
@@ -25,7 +23,6 @@ export default function App() {
           onPress={() => setChoisi(p.nom)} // quand on touche : on retient le profil
         >
           <Text style={styles.nom}>{p.nom}</Text>
-          <Text style={styles.objectif}>{p.objectif}</Text>
         </Pressable>
       ))}
 
@@ -43,6 +40,5 @@ const styles = StyleSheet.create({
   carte: { backgroundColor: '#1F2937', borderRadius: 16, padding: 20, marginBottom: 12, borderWidth: 2, borderColor: 'transparent' },
   carteActive: { borderColor: '#34D399' },
   nom: { color: '#fff', fontSize: 22, fontWeight: '700' },
-  objectif: { color: '#9CA3AF', marginTop: 4 },
   message: { color: '#34D399', fontSize: 18, marginTop: 20, textAlign: 'center' },
 });
