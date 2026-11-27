@@ -8,14 +8,17 @@ type Props = {
   onPress: () => void;
   style?: StyleProp<ViewStyle>;
   libelle: string; // lu par VoiceOver
+  desactive?: boolean; // tant qu'il manque quelque chose : ne réagit pas au toucher
   children: ReactNode;
 };
 
-export function Touchable({ onPress, style, libelle, children }: Props) {
+export function Touchable({ onPress, style, libelle, desactive = false, children }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={libelle}
+      accessibilityState={{ disabled: desactive }}
+      disabled={desactive}
       hitSlop={8}
       onPressIn={() => Haptics.selectionAsync()}
       onPress={onPress}

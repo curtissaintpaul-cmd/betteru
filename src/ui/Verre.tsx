@@ -8,7 +8,7 @@ import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'ex
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import type { Theme } from '../maquettes/themes';
+import type { Theme } from '../apparence/themes';
 import { ContourIrise, type StyleBord } from './ContourIrise';
 
 function useTransparenceReduite(): boolean {
@@ -35,7 +35,7 @@ type Props = {
   children?: ReactNode;
 };
 
-export function Verre({ theme, rayon, liquide = false, relief = false, bord = 'normal', intensite = 55, style, children }: Props) {
+export function Verre({ theme, rayon, liquide = false, relief = false, bord = 'reflet', intensite = 55, style, children }: Props) {
   const transparenceReduite = useTransparenceReduite();
   const forme: ViewStyle = { borderRadius: rayon };
 

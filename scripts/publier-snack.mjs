@@ -1,7 +1,8 @@
 // Publie le code de BetterU sur Snack, pour l'ouvrir dans Expo Go Mac éteint.
 // Usage : npm run publier   (après `npx expo login` une fois sur ce Mac)
 //
-// Attention : tout Snack est PUBLIC. Seuls App.tsx et le dossier src/ partent.
+// Attention : tout Snack est PUBLIC. Seul le code (dossier src/) part.
+// À revoir en 1B : vérifier que Snack ouvre une app Expo Router, et y amener polices et photos.
 // Le script refuse de publier si un fichier contient un mot de santé.
 
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
@@ -40,7 +41,7 @@ function listerFichiers(dossier) {
 }
 
 function preparerFichiers() {
-  const chemins = [join(RACINE, 'App.tsx'), ...listerFichiers(join(RACINE, 'src'))];
+  const chemins = [join(RACINE, 'App.tsx'), ...listerFichiers(join(RACINE, 'src'))].filter((chemin) => existsSync(chemin));
   const fichiers = {};
   for (const chemin of chemins) {
     const contenu = readFileSync(chemin, 'utf8');
