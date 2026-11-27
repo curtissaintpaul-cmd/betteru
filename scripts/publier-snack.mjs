@@ -47,6 +47,7 @@ function preparerFichiers() {
     const motTrouve = MOTS_INTERDITS.find((mot) => contenu.toLowerCase().includes(mot));
     const nom = relative(RACINE, chemin);
     if (motTrouve) arreter(`« ${motTrouve} » apparaît dans ${nom}. Ce code serait public : publication annulée.`);
+    if (contenu.includes('assets/prive')) arreter(`${nom} utilise des photos privées (assets/prive), qui ne doivent pas partir sur Snack : publication annulée.`);
     fichiers[nom] = { type: 'CODE', contents: contenu };
   }
   return fichiers;

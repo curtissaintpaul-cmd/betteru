@@ -42,3 +42,6 @@ yarn-error.*
 
 # Documents privés (données de santé) : jamais dans Git
 PRD-*.md
+
+# Photos personnelles et images d'inspiration : jamais dans Git ni dans Snack
+assets/prive/
