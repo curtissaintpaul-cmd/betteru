@@ -2,7 +2,7 @@
 // l'action part quand le doigt se lève.
 import * as Haptics from 'expo-haptics';
 import type { ReactNode } from 'react';
-import { Pressable, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 type Props = {
   onPress: () => void;
@@ -22,9 +22,13 @@ export function Touchable({ onPress, style, libelle, desactive = false, children
       hitSlop={8}
       onPressIn={() => Haptics.selectionAsync()}
       onPress={onPress}
-      style={({ pressed }) => [style, { transform: [{ scale: pressed ? 0.97 : 1 }], opacity: pressed ? 0.92 : 1 }]}
+      // L'opacité « appuyé » ne s'ajoute que pendant l'appui : sinon elle écrasait celle du bouton
+      // (« Valider » restait noir alors qu'il devait être grisé, vu au banc d'essai le 27/11).
+      style={({ pressed }) => [style, { transform: [{ scale: pressed ? 0.97 : 1 }] }, pressed && styles.appuye]}
     >
       {children}
     </Pressable>
   );
 }
+
+const styles = StyleSheet.create({ appuye: { opacity: 0.92 } });

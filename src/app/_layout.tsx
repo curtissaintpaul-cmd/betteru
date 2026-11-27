@@ -4,6 +4,9 @@
 //   (onglets)/         la barre d'onglets ; pour l'instant seulement Aujourd'hui
 //   seance/[id]        la séance : ouverte en zoom depuis sa carte, puis « en cours »
 //   seance/valider     la feuille de fin de séance (faite, ressenti, bien passée)
+// En tout premier : complète le nom d'adresse avant que la navigation démarre (voir le fichier).
+import '../plateforme/nomAdresse';
+
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
@@ -14,7 +17,7 @@ import { EtatProvider } from '../donnees/etat';
 export default function Racine() {
   const policesChargees = useChargerPolices();
   const fond = useFond();
-  if (!policesChargees) return null; // une fraction de seconde au lancement
+  if (!policesChargees) return null; // une fraction de seconde au lancement (2,5 s au plus)
 
   return (
     <EtatProvider>

@@ -3,18 +3,35 @@
 // Manrope vient de Google Fonts (OFL). Les autres polices comparées restent dans l'historique Git.
 import { Manrope_500Medium, Manrope_700Bold } from '@expo-google-fonts/manrope';
 import { useFonts } from 'expo-font';
+import { useEffect, useState } from 'react';
 import type { TextStyle } from 'react-native';
 
 const TITRE = 'Aileron-Heavy';
 const TEXTE = { normal: 'Manrope_500Medium', fort: 'Manrope_700Bold' };
 
+// L'app attend ses polices au plus DELAI_MAX ms : au-delà (police introuvable, réseau lent),
+// elle s'affiche avec la police du système plutôt que de rester sur un écran vide.
+const DELAI_MAX = 2500;
+
 export function useChargerPolices(): boolean {
-  const [chargees] = useFonts({
+  const [chargees, erreur] = useFonts({
     'Aileron-Heavy': require('../../assets/polices/Aileron-Heavy.otf'),
     Manrope_500Medium,
     Manrope_700Bold,
   });
-  return chargees;
+  const [delaiEcoule, setDelaiEcoule] = useState(false);
+
+  useEffect(() => {
+    const minuteur = setTimeout(() => setDelaiEcoule(true), DELAI_MAX);
+    return () => clearTimeout(minuteur);
+  }, []);
+
+  useEffect(() => {
+    if (erreur) console.warn(`Polices non chargées : ${erreur.message}`);
+    else if (delaiEcoule && !chargees) console.warn('Polices toujours pas chargées après 2,5 s : police du système en attendant.');
+  }, [erreur, delaiEcoule, chargees]);
+
+  return chargees || erreur !== null || delaiEcoule;
 }
 
 // Grand texte : interlettrage resserré et interligne serré, qui grandissent avec la taille.

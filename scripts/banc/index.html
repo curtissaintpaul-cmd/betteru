@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Banc d'essai BetterU (moteur Snack, version web)</title>
+<style>
+  body { margin: 0; font: 13px -apple-system, sans-serif; display: flex; height: 100vh; }
+  iframe { width: 393px; height: 852px; border: 0; flex: none; }
+  #journal { flex: 1; overflow: auto; padding: 8px; white-space: pre-wrap; background: #111; color: #ddd; }
+  .error { color: #ff7b72; } .warn { color: #e3b341; }
+</style>
+</head>
+<body>
+<iframe id="lecteur" title="BetterU"></iframe>
+<pre id="journal"></pre>
+<script type="module">
+// Fait tourner le vrai moteur de Snack (version web) avec exactement ce que publierait
+// scripts/publier-snack.mjs (fichier snack.json créé par `node scripts/publier-snack.mjs --banc …`).
+// Les messages du moteur (erreurs comprises) s'affichent à droite et dans window.__journal.
+import { Snack } from 'https://esm.sh/snack-sdk@7.4.0';
+
+const journal = document.getElementById('journal');
+window.__journal = [];
+const noter = (niveau, texte) => {
+  window.__journal.push({ niveau, texte });
+  const ligne = document.createElement('div');
+  ligne.className = niveau;
+  ligne.textContent = `[${niveau}] ${texte}`;
+  journal.appendChild(ligne);
+};
+
+const { files, dependencies, sdkVersion } = await (await fetch('./snack.json', { cache: 'no-store' })).json();
+const iframe = document.getElementById('lecteur');
+const ref = { current: null };
+const snack = new Snack({ files, dependencies, sdkVersion, webPreviewRef: ref, online: true });
+
+snack.addLogListener((log) => noter(log.type ?? 'log', log.message ?? JSON.stringify(log)));
+const brancher = (url) => {
+  ref.current = null;
+  iframe.onload = () => { ref.current = iframe.contentWindow; noter('info', 'moteur chargé'); };
+  iframe.src = url;
+};
+brancher(snack.getState().webPreviewURL);
+snack.addStateListener((etat, avant) => {
+  if (etat.webPreviewURL && etat.webPreviewURL !== avant.webPreviewURL) brancher(etat.webPreviewURL);
+  const erreurs = Object.entries(etat.dependencies).filter(([, d]) => d.error);
+  for (const [nom, d] of erreurs) noter('error', `dépendance ${nom} : ${d.error.message}`);
+  for (const client of Object.values(etat.connectedClients ?? {})) {
+    if (client.error) noter('error', `${client.error.message ?? JSON.stringify(client.error)}`);
+  }
+});
+window.__snack = snack;
+noter('info', `${Object.keys(files).length} fichiers, SDK ${sdkVersion}`);
+</script>
+</body>
+</html>

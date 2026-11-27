@@ -15,6 +15,7 @@ export function useDefilement(): Animated.Value {
 export function useMouvementReduit(): boolean {
   const [reduit, setReduit] = useState(false);
   useEffect(() => {
+    if (typeof AccessibilityInfo.isReduceMotionEnabled !== 'function') return;
     AccessibilityInfo.isReduceMotionEnabled().then(setReduit);
     const abonnement = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduit);
     return () => abonnement.remove();

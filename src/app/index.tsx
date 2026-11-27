@@ -27,10 +27,7 @@ export default function Accueil() {
   const ecran = useWindowDimensions();
   const fond = useFond();
   const { choisirProfil } = useEtat();
-  // Proportions réelles de la photo (portrait 3:4 par défaut si elles sont inconnues).
-  const dimensions = Image.resolveAssetSource(fond.source);
-  const proportion = dimensions?.width && dimensions.height ? dimensions.height / dimensions.width : 4 / 3;
-  const hauteurAffichee = Math.round(ecran.width * proportion);
+  const hauteurAffichee = Math.round(ecran.width * fond.proportion);
 
   const ouvrir = (profil: Profil) => {
     choisirProfil(profil);

@@ -37,8 +37,10 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "publier": "node scripts/publier-snack.mjs",
-    "lint": "expo lint"
+    "publier": "npm run verifier && node scripts/publier-snack.mjs",
+    "lint": "expo lint",
+    "verifier": "tsc --noEmit && eslint src scripts && node scripts/publier-snack.mjs --a-blanc",
+    "banc": "node scripts/publier-snack.mjs --banc scripts/banc/snack.json"
   },
   "private": true
 }

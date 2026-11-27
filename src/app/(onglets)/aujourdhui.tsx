@@ -8,17 +8,7 @@ import * as Haptics from 'expo-haptics';
 import { Link, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated as AnimatedRN, Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, {
-  FadeInDown,
-  FadeOutUp,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withSequence,
-  withSpring,
-  withTiming,
-  ZoomIn,
-} from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOutUp, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AVATARS } from '../../apparence/images';
@@ -30,7 +20,7 @@ import { jourLocal, seancesFaites, semaineEnCours } from '../../regles/validatio
 import { DefilementContexte } from '../../ui/Defilement';
 import { FondFlou } from '../../ui/FondFlou';
 import { Icone } from '../../ui/Icone';
-import { arrivee, COURBE, DUREE, GLISSEMENT, RESSORT } from '../../ui/mouvement';
+import { arrivee, COURBE, COURBE_RN, DUREE, GLISSEMENT, RESSORT } from '../../ui/mouvement';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 
@@ -126,7 +116,7 @@ export default function Aujourdhui() {
                       {validationDuJour ? (
                         <Animated.View key="validee" entering={ZoomIn.delay(APRES_RETOUR).duration(DUREE.normale).easing(COURBE)} style={[styles.ligne, { flex: 1 }]}>
                           <View style={[styles.coche, { backgroundColor: THEME.accent }]}>
-                            <Icone nom="check" couleur={THEME.surAccent} taille={14} epaisseur={2.6} />
+                            <Icone nom={validationDuJour.faite ? 'check' : 'x'} couleur={THEME.surAccent} taille={14} epaisseur={2.6} />
                           </View>
                           <Text style={[corps(true), { flex: 1 }]}>
                             {validationDuJour.faite ? 'Faite aujourd’hui' : 'Notée comme non faite'}
@@ -161,13 +151,19 @@ export default function Aujourdhui() {
 type PropsSemaine = { semaine: ReturnType<typeof semaineEnCours>; faites: number };
 
 function CarteSemaine({ semaine, faites }: PropsSemaine) {
-  const echelle = useSharedValue(1);
+  // Animations de base de React Native (pas useAnimatedStyle de Reanimated : il plante dans le
+  // moteur de Snack, vu au banc d'essai le 27/11).
+  const [echelle] = useState(() => new AnimatedRN.Value(1));
   const precedent = useRef(faites);
 
   // Une séance de plus : la carte se soulève légèrement, une fois, quand on revient la voir.
   useEffect(() => {
     if (faites > precedent.current) {
-      echelle.value = withDelay(APRES_RETOUR, withSequence(withTiming(1.025, { duration: DUREE.rapide, easing: COURBE }), withSpring(1, RESSORT.calme)));
+      AnimatedRN.sequence([
+        AnimatedRN.delay(APRES_RETOUR),
+        AnimatedRN.timing(echelle, { toValue: 1.025, duration: DUREE.rapide, easing: COURBE_RN, useNativeDriver: true }),
+        AnimatedRN.timing(echelle, { toValue: 1, duration: DUREE.lente, easing: COURBE_RN, useNativeDriver: true }),
+      ]).start();
       const vibration = setTimeout(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success), APRES_RETOUR);
       precedent.current = faites;
       return () => clearTimeout(vibration);
@@ -175,10 +171,8 @@ function CarteSemaine({ semaine, faites }: PropsSemaine) {
     precedent.current = faites;
   }, [faites, echelle]);
 
-  const styleAnime = useAnimatedStyle(() => ({ transform: [{ scale: echelle.value }] }));
-
   return (
-    <Animated.View style={styleAnime}>
+    <AnimatedRN.View style={{ transform: [{ scale: echelle }] }}>
       <Verre theme={THEME} rayon={24} relief style={styles.carte}>
         <View style={styles.ligne}>
           <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, flex: 1 }]}>Cette semaine</Text>
@@ -224,7 +218,7 @@ function CarteSemaine({ semaine, faites }: PropsSemaine) {
           {faites === 0 ? 'Rien de validé pour l’instant cette semaine.' : 'Seulement ce que tu as validé dans l’app.'}
         </Text>
       </Verre>
-    </Animated.View>
+    </AnimatedRN.View>
   );
 }
 

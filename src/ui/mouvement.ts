@@ -5,6 +5,7 @@
 // - Rapide : aucune animation ne retarde une action. On anime position, échelle et opacité.
 // - « Réduire les animations » de l'iPhone : Reanimated le respecte de lui-même
 //   (les animations sautent directement à leur état final).
+import { Easing as EasingRN } from 'react-native';
 import { Easing, FadeInDown, LinearTransition, ZoomIn } from 'react-native-reanimated';
 
 export const DUREE = {
@@ -15,6 +16,8 @@ export const DUREE = {
 
 // Démarre vite et se pose en douceur, comme un objet qu'on lâche.
 export const COURBE = Easing.bezier(0.2, 0, 0, 1);
+// La même courbe pour les animations de base de React Native (Animated).
+export const COURBE_RN = EasingRN.bezier(0.2, 0, 0, 1);
 
 // Ressorts exprimés comme chez Apple : durée de réponse + amortissement (1 = aucun rebond).
 export const RESSORT = {

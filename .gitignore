@@ -43,5 +43,9 @@ yarn-error.*
 # Documents privés (données de santé) : jamais dans Git
 PRD-*.md
 
-# Photos personnelles et images d'inspiration : jamais dans Git ni dans Snack
+# Images d'inspiration non retenues : jamais dans Git ni dans Snack
+# (avatars et fonds retenus : assets/images, publiés avec l'app, choix de Curtis du 27/11)
 assets/prive/
+
+# Données générées pour le banc d'essai Snack
+scripts/banc/snack.json

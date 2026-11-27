@@ -39,3 +39,11 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## BetterU : avant de faire tester quoi que ce soit sur iPhone
+
+L'app est publiée sur Snack (`npm run publier`), qui a ses propres règles : écrans dans `app/` à la
+racine, versions exactes, pas de `expo-router/native-tabs`, pas de `useAnimatedStyle`, polices et
+images envoyées comme fichiers. Le script s'en occupe et vérifie tout (`npm run verifier`).
+Avant de demander à Curtis de tester, suivre **scripts/banc/LISEZMOI.md** : faire tourner l'app dans
+le moteur Snack (banc d'essai web) et parcourir tout le parcours sans aucune erreur.

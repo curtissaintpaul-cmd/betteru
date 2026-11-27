@@ -14,6 +14,8 @@ import { ContourIrise, type StyleBord } from './ContourIrise';
 function useTransparenceReduite(): boolean {
   const [reduite, setReduite] = useState(false);
   useEffect(() => {
+    // Réglage propre à iOS : absent ailleurs (web), d'où la vérification.
+    if (typeof AccessibilityInfo.isReduceTransparencyEnabled !== 'function') return;
     AccessibilityInfo.isReduceTransparencyEnabled().then(setReduite);
     const abonnement = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setReduite);
     return () => abonnement.remove();
