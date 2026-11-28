@@ -1,0 +1,282 @@
+// Le programme glissant de 4 semaines (PRD, sections 3.1, 3.4, 5 et 7). Fonctions pures, testées.
+//
+// Le programme est préparé sur le Mac (commande « préparer la semaine »), contrôlé ici, validé par
+// Curtis, puis rangé dans le casier commun. L'app le lit et le garde sur l'iPhone.
+//
+// controlerProgramme() est le « contrôle automatique » du PRD (P3) : il REFUSE tout programme qui
+// enfreint une règle de sécurité. Le même code tourne sur le Mac avant l'envoi et dans les tests.
+// Aucune donnée ici : seulement les règles.
+import type { Exercice, Famille, Vigilance } from './bibliotheque';
+
+// open-gym : la séance que l'app propose. cours : le cours coaché de la salle (contenu inconnu).
+// course : une sortie du plan RunCoach (Curtis seulement), recopiée pour placer le reste autour.
+export type Nature = 'open-gym' | 'cours' | 'course';
+export type ThemeFinisher = 'abdos' | 'dos' | 'isometrie' | 'mobilite';
+
+export type ExercicePrevu = {
+  id: string;
+  numero: number | null; // fiche de la bibliothèque ; null seulement pour un « ajout du coach »
+  nom: string;
+  volume: string | null; // séries × répétitions, durée… ; null si la source ne le dit pas
+  repos: string | null;
+  note: string | null;
+  source: string; // T02, V13…, « ajout du coach »
+};
+
+export type Bloc = {
+  titre: string;
+  format: string | null; // « 3 tours », « EMOM 12 min »…
+  finisher: boolean;
+  theme: ThemeFinisher | null; // seulement pour un finisher
+  exercices: ExercicePrevu[];
+};
+
+export type SeancePrevue = {
+  id: string;
+  jour: string; // AAAA-MM-JJ
+  nature: Nature;
+  titre: string;
+  objectif: string | null;
+  duree_min: number | null;
+  cle: boolean; // course : séance d'allure ou sortie longue (pas de jambes lourdes la veille)
+  blocs: Bloc[];
+};
+
+export type Programme = {
+  id: string;
+  du: string; // un lundi
+  au: string; // le dimanche, 4 semaines plus tard
+  prepare_le: string;
+  resume: string; // ce qui a changé, en clair
+  seances: SeancePrevue[];
+};
+
+export const THEMES_FINISHER: readonly ThemeFinisher[] = ['abdos', 'dos', 'isometrie', 'mobilite'];
+export const DUREE_FINISHER = 10; // minutes (choix de Curtis, 28/11)
+export const OPEN_GYM_PAR_SEMAINE = 2;
+// Un open gym est « jambes lourdes » à partir de ce nombre d'exercices de jambes ou de sauts
+// (finisher non compté). Proposé par Claude, appliqué à la veille d'une séance de course clé.
+export const SEUIL_JAMBES_LOURDES = 3;
+const FAMILLES_JAMBES: readonly Famille[] = ['jambes', 'sauts'];
+const VIGILANCES_PRUDENTES: readonly Vigilance[] = ['faible', 'moderee'];
+
+// ───────────── Dates (jour local, sans fuseau) ─────────────
+
+function versDate(jour: string): Date {
+  const [a, m, j] = jour.split('-').map(Number);
+  return new Date(Date.UTC(a, m - 1, j));
+}
+
+export function ajouterJours(jour: string, n: number): string {
+  const d = versDate(jour);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+export function estLundi(jour: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(jour) && versDate(jour).getUTCDay() === 1;
+}
+
+export function lundiDe(jour: string): string {
+  const decalage = (versDate(jour).getUTCDay() + 6) % 7;
+  return ajouterJours(jour, -decalage);
+}
+
+// ───────────── Le contrôle (P3) ─────────────
+
+export type Contexte = {
+  prudent: boolean;
+  finisher: boolean; // finisher autorisé pour ce profil (Curtis seulement, au départ)
+  bibliotheque: readonly Pick<Exercice, 'numero' | 'famille' | 'vigilance'>[]; // la bibliothèque COMPLÈTE
+};
+
+export type Controle = { refus: string[]; remarques: string[] };
+
+export function estJambesLourdes(seance: SeancePrevue, bibliotheque: Contexte['bibliotheque']): boolean {
+  if (seance.nature !== 'open-gym') return false;
+  const parNumero = new Map(bibliotheque.map((e) => [e.numero, e]));
+  let n = 0;
+  for (const bloc of seance.blocs) {
+    if (bloc.finisher) continue;
+    for (const ex of bloc.exercices) {
+      const fiche = ex.numero === null ? undefined : parNumero.get(ex.numero);
+      if (fiche && FAMILLES_JAMBES.includes(fiche.famille)) n += 1;
+    }
+  }
+  return n >= SEUIL_JAMBES_LOURDES;
+}
+
+export function controlerProgramme(p: Programme, ctx: Contexte): Controle {
+  const refus: string[] = [];
+  const remarques: string[] = [];
+  const parNumero = new Map(ctx.bibliotheque.map((e) => [e.numero, e]));
+
+  // Cadre : 4 semaines pleines, du lundi au dimanche.
+  if (!estLundi(p.du)) refus.push(`Le programme doit commencer un lundi (${p.du}).`);
+  if (p.au !== ajouterJours(p.du, 27)) refus.push(`Le programme doit couvrir 4 semaines : du ${p.du} au ${ajouterJours(p.du, 27)}.`);
+  if (!p.resume.trim()) refus.push('Résumé des changements manquant.');
+
+  const ids = new Set<string>();
+  for (const s of p.seances) {
+    if (ids.has(s.id)) refus.push(`Identifiant en double : ${s.id}.`);
+    ids.add(s.id);
+    if (s.jour < p.du || s.jour > p.au) refus.push(`${s.id} : le ${s.jour} est hors du programme.`);
+    if (s.nature !== 'course' && s.cle) refus.push(`${s.id} : seule une course peut être « clé ».`);
+    if (s.nature !== 'open-gym' && s.blocs.length > 0) refus.push(`${s.id} : un ${s.nature} n'a pas de contenu préparé.`);
+  }
+
+  // Par semaine : 2 open gym, au moins un jour de repos complet.
+  for (let semaine = 0; semaine < 4; semaine++) {
+    const debut = ajouterJours(p.du, semaine * 7);
+    const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(debut, i));
+    const seances = p.seances.filter((s) => jours.includes(s.jour));
+    const og = seances.filter((s) => s.nature === 'open-gym').length;
+    if (og < OPEN_GYM_PAR_SEMAINE) refus.push(`Semaine du ${debut} : ${og} open gym au lieu de ${OPEN_GYM_PAR_SEMAINE}.`);
+    if (!jours.some((j) => !seances.some((s) => s.jour === j))) refus.push(`Semaine du ${debut} : aucun jour de repos complet.`);
+  }
+
+  for (const s of p.seances) {
+    const memeJour = p.seances.filter((x) => x.jour === s.jour && x.id !== s.id);
+    if (s.nature !== 'open-gym') continue;
+
+    if (memeJour.some((x) => x.nature === 'open-gym')) refus.push(`${s.jour} : deux open gym le même jour.`);
+    if (memeJour.some((x) => x.nature === 'cours')) refus.push(`${s.id} : open gym le jour d'un cours coaché.`);
+    if (s.duree_min === null || s.duree_min < 10 || s.duree_min > 120) refus.push(`${s.id} : durée prévue manquante ou hors limites.`);
+    if (!s.objectif) remarques.push(`${s.id} : pas d'objectif écrit.`);
+    if (s.blocs.length === 0) refus.push(`${s.id} : séance vide.`);
+
+    // Jour double (P4) : course + open gym → l'open gym est court (30 min max) ou de la mobilité.
+    if (memeJour.some((x) => x.nature === 'course')) {
+      const mobilite = s.blocs.every((b) => b.exercices.every((e) => e.numero !== null && parNumero.get(e.numero)?.famille === 'mobilite'));
+      if (!mobilite && (s.duree_min ?? 99) > 30) refus.push(`${s.id} : jour double avec une course, l'open gym doit être court (30 min max) ou de la mobilité.`);
+    }
+
+    // Pas de jambes lourdes la veille d'une course clé.
+    const lendemain = p.seances.find((x) => x.jour === ajouterJours(s.jour, 1) && x.nature === 'course' && x.cle);
+    if (lendemain && estJambesLourdes(s, ctx.bibliotheque)) {
+      refus.push(`${s.id} : jambes lourdes la veille de « ${lendemain.titre} » (${lendemain.jour}).`);
+    }
+
+    const finishers = s.blocs.filter((b) => b.finisher);
+    if (finishers.length > 0 && (!ctx.finisher || ctx.prudent)) refus.push(`${s.id} : pas de finisher pour ce profil.`);
+    if (finishers.length > 1) refus.push(`${s.id} : un seul finisher par séance.`);
+    if (finishers.length === 1 && !s.blocs[s.blocs.length - 1].finisher) refus.push(`${s.id} : le finisher vient en dernier.`);
+
+    for (const bloc of s.blocs) {
+      if (bloc.exercices.length === 0) refus.push(`${s.id} « ${bloc.titre} » : bloc vide.`);
+      if (bloc.finisher && (bloc.theme === null || !THEMES_FINISHER.includes(bloc.theme))) refus.push(`${s.id} : finisher sans thème valable.`);
+      if (!bloc.finisher && bloc.theme !== null) refus.push(`${s.id} « ${bloc.titre} » : un thème est réservé au finisher.`);
+
+      for (const ex of bloc.exercices) {
+        const ou = `${s.id} · ${ex.nom}`;
+        if (ex.numero === null) {
+          if (ex.source !== 'ajout du coach') refus.push(`${ou} : hors bibliothèque, il doit être signalé « ajout du coach ».`);
+          if (ctx.prudent) refus.push(`${ou} : hors bibliothèque, donc vigilance inconnue, jamais pour un profil prudent.`);
+          continue;
+        }
+        const fiche = parNumero.get(ex.numero);
+        if (!fiche) {
+          refus.push(`${ou} : fiche n° ${ex.numero} absente de la bibliothèque.`);
+          continue;
+        }
+        if (ctx.prudent && !VIGILANCES_PRUDENTES.includes(fiche.vigilance)) {
+          refus.push(`${ou} : vigilance ${fiche.vigilance}, jamais pour un profil prudent.`);
+        }
+        if (bloc.finisher && bloc.theme === 'abdos' && ctx.prudent) refus.push(`${ou} : jamais d'abdos pour un profil prudent.`);
+        if (!ex.volume) remarques.push(`${ou} : volume non précisé.`);
+      }
+    }
+    if (finishers.length === 1) {
+      const minutes = finisherMinutes(finishers[0]);
+      if (minutes !== null && minutes !== DUREE_FINISHER) refus.push(`${s.id} : finisher de ${minutes} min au lieu de ${DUREE_FINISHER}.`);
+    }
+  }
+
+  return { refus, remarques };
+}
+
+// « 10 min » écrit dans le format du finisher (ex. « 10 min, 2 tours »).
+export function finisherMinutes(bloc: Bloc): number | null {
+  const m = bloc.format?.match(/(\d+)\s*min/);
+  return m ? Number(m[1]) : null;
+}
+
+// ───────────── Lecture dans l'app ─────────────
+
+export function seancesDuJour(p: Programme | null, jour: string): SeancePrevue[] {
+  return p ? p.seances.filter((s) => s.jour === jour) : [];
+}
+
+// La prochaine séance d'open gym à partir d'aujourd'hui (comprise).
+export function prochainOpenGym(p: Programme | null, jour: string): SeancePrevue | undefined {
+  if (!p) return undefined;
+  return p.seances
+    .filter((s) => s.nature === 'open-gym' && s.jour >= jour)
+    .sort((a, b) => a.jour.localeCompare(b.jour))[0];
+}
+
+export type JourProgramme = { jour: string; seances: SeancePrevue[] };
+export type SemaineProgramme = { du: string; jours: JourProgramme[] };
+
+export function semainesDuProgramme(p: Programme): SemaineProgramme[] {
+  return Array.from({ length: 4 }, (_, semaine) => {
+    const du = ajouterJours(p.du, semaine * 7);
+    return {
+      du,
+      jours: Array.from({ length: 7 }, (_, i) => {
+        const jour = ajouterJours(du, i);
+        return { jour, seances: p.seances.filter((s) => s.jour === jour) };
+      }),
+    };
+  });
+}
+
+// Le programme est épuisé quand sa dernière journée est passée : l'app le dit, n'invente rien.
+export function programmeEpuise(p: Programme | null, jour: string): boolean {
+  return p !== null && jour > p.au;
+}
+
+// Seconde barrière dans l'app : un exercice dont la fiche n'est pas permise au profil (absente de
+// SA bibliothèque) n'est pas montré. Pour un profil prudent, un exercice hors bibliothèque non plus.
+export function exercicesVisibles(
+  bloc: Bloc,
+  prudent: boolean,
+  fichePermise: (numero: number) => boolean,
+): { visibles: ExercicePrevu[]; retires: number } {
+  const visibles = bloc.exercices.filter((e) => (e.numero === null ? !prudent : fichePermise(e.numero)));
+  return { visibles, retires: bloc.exercices.length - visibles.length };
+}
+
+export function programmeValide(valeur: unknown): valeur is Programme {
+  if (typeof valeur !== 'object' || valeur === null) return false;
+  const p = valeur as Partial<Programme>;
+  return (
+    typeof p.id === 'string' &&
+    typeof p.du === 'string' &&
+    typeof p.au === 'string' &&
+    Array.isArray(p.seances) &&
+    p.seances.every((s) => typeof s?.id === 'string' && typeof s.jour === 'string' && Array.isArray(s.blocs))
+  );
+}
+
+// « Aujourd'hui », « Demain », ou « jeudi 3 décembre ». Sans Intl : même résultat sur tous les iPhone.
+const NOMS_JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+// Sans « aujourdhui » (null), toujours la date complète : pour « préparé le… », « du… au… ».
+const FORMAT_JOUR = /^\d{4}-\d{2}-\d{2}$/;
+
+export function jourEnClair(jour: string, aujourdhui: string | null): string {
+  if (!FORMAT_JOUR.test(jour)) return jour;
+  if (aujourdhui !== null && FORMAT_JOUR.test(aujourdhui)) {
+    if (jour === aujourdhui) return 'Aujourd’hui';
+    if (jour === ajouterJours(aujourdhui, 1)) return 'Demain';
+  }
+  const d = versDate(jour);
+  const n = d.getUTCDate();
+  return `${NOMS_JOURS[d.getUTCDay()]} ${n === 1 ? '1er' : n} ${NOMS_MOIS[d.getUTCMonth()]}`;
+}
+
+export function nombreExercices(seance: Pick<SeancePrevue, 'blocs'>): number {
+  return seance.blocs.reduce((n, b) => n + b.exercices.length, 0);
+}

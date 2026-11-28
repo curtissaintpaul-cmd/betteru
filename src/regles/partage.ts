@@ -1,8 +1,10 @@
 // Ce qui part dans le casier commun, et ce que l'autre profil a le droit de voir (PRD, section 9).
 // Fonctions pures : la règle de confidentialité est écrite ici une seule fois, et testée.
 //
-//   séance faite (privée)  : tout, y compris la raison d'une absence, le ressenti, les problèmes ;
+//   séance faite (privée)  : tout, y compris la raison d'une absence, le ressenti, les problèmes,
+//                            les charges notées et la durée ;
 //   vitrine Duo (partagée) : faite ou non, jour, type, durée, bien passée. RIEN d'autre.
+import type { Charge } from './charges';
 import type { Probleme, RaisonNonFaite, Ressenti, Validation } from './validation';
 
 // Une validation telle qu'elle est gardée sur l'iPhone : un identifiant créé sur place (pour qu'un
@@ -11,7 +13,8 @@ export type Enregistrement = Validation & {
   id: string;
   noteeLe: string; // date et heure ISO de la validation
   type?: string; // type de séance, seulement s'il est connu
-  dureeMin?: number; // durée prévue, seulement si elle est connue
+  dureeMin?: number; // durée mesurée (« Ouvrir ma séance » → « Terminer »), seulement si elle est connue
+  charges?: readonly Charge[]; // charges notées pendant la séance (privées)
 };
 
 // Colonnes de la table privée « seances_faites ». Le propriétaire n'est pas envoyé : la base le
@@ -26,6 +29,8 @@ export type LigneSeance = {
   bien_passee: boolean | null;
   problemes: Probleme[];
   notee_le: string;
+  charges: Charge[];
+  duree_min: number | null;
 };
 
 // Colonnes de la vitrine partagée « duo ».
@@ -50,6 +55,9 @@ export function versLigneSeance(e: Enregistrement): LigneSeance {
     bien_passee: e.faite ? (e.bienPassee ?? null) : null,
     problemes: e.faite && e.bienPassee === false ? [...(e.problemes ?? [])] : [],
     notee_le: e.noteeLe,
+    // Pas faite : ni charge ni durée, même si l'écran en avait gardé.
+    charges: e.faite ? [...(e.charges ?? [])] : [],
+    duree_min: e.faite ? (e.dureeMin ?? null) : null,
   };
 }
 
@@ -60,7 +68,7 @@ export function versLigneDuo(e: Enregistrement): LigneDuo {
     jour: e.date,
     faite: e.faite,
     type: e.type ?? null,
-    duree_min: e.dureeMin ?? null,
+    duree_min: e.faite ? (e.dureeMin ?? null) : null,
     bien_passee: e.faite ? (e.bienPassee ?? null) : null,
     notee_le: e.noteeLe,
   };
@@ -73,8 +81,20 @@ export function depuisLigneSeance(l: LigneSeance): Enregistrement {
   return {
     ...base,
     faite: true,
+    // Seulement si la séance en a : une séance sans charge revient exactement comme elle est partie.
+    ...(chargesLues(l.charges).length > 0 ? { charges: chargesLues(l.charges) } : {}),
+    ...(l.duree_min ? { dureeMin: l.duree_min } : {}),
     ressenti: l.ressenti ?? undefined,
     bienPassee: l.bien_passee ?? undefined,
     problemes: l.bien_passee === false ? l.problemes : undefined,
   };
+}
+
+// Les charges reçues du casier : on ne garde que ce qui a la bonne forme.
+function chargesLues(valeur: unknown): Charge[] {
+  if (!Array.isArray(valeur)) return [];
+  return valeur.filter(
+    (c): c is Charge =>
+      typeof c === 'object' && c !== null && typeof (c as Charge).exercice_id === 'string' && typeof (c as Charge).tout_fait === 'boolean',
+  );
 }

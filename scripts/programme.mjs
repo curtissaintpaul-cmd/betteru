@@ -1,0 +1,154 @@
+// Préparation hebdomadaire, côté Mac : contrôle le programme écrit par le coach et prépare son envoi.
+//
+//   node scripts/programme.mjs <dossier>            contrôle seulement (n'écrit rien)
+//   node scripts/programme.mjs <dossier> --ecrire   écrit resume.md et chargement.sql dans le dossier
+//
+// <dossier> : assets/prive/programmes/AAAA-MM-JJ (le lundi de départ), qui contient curtis.json et
+// malaurie.json (format : src/regles/programme.ts, type Programme, sans « id »).
+//
+// Ce script ne contient AUCUNE donnée : tout est lu dans assets/prive (ignoré par Git) et dans le
+// plan RunCoach, et tout ce qu'il produit reste dans assets/prive. Le chargement dans le casier se
+// fait ensuite depuis le Mac (outil Supabase), après l'accord de Curtis, jamais depuis l'app.
+//
+// Contrôles, dans l'ordre :
+//   1. les règles de sécurité de src/regles/programme.ts (les mêmes que dans les tests) ;
+//   2. pour Curtis : chaque sortie du plan RunCoach de la période est recopiée, à la bonne date, avec
+//      le bon titre ; les séances d'allure et les sorties longues sont marquées « clés ».
+// La base refait le contrôle de prudence à l'enregistrement (troisième barrière).
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { ajouterJours, controlerProgramme, estJambesLourdes, semainesDuProgramme } from '../src/regles/programme.ts';
+
+const RUNCOACH = '/Users/curtissaint-paul/Claudec/runcoach';
+const BIBLIOTHEQUE = 'assets/prive/bibliotheque/exercices.json';
+// Prudence et finisher par profil. La base reste l'autorité (prive.comptes_autorises.prudence) :
+// en cas de doute, un profil est prudent.
+const PROFILS = {
+  Curtis: { fichier: 'curtis.json', prudent: false, finisher: true, runcoach: true },
+  Malaurie: { fichier: 'malaurie.json', prudent: true, finisher: false, runcoach: false },
+};
+// Zones RunCoach qui font d'une sortie une séance « clé » (allure, seuil, VMA, course).
+const ZONES_CLES = new Set(['sp', 'z3', 'z4', 'z5', 'obj', 'course']);
+
+const [dossier] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const ecrire = process.argv.includes('--ecrire');
+if (!dossier || !existsSync(dossier)) {
+  console.error('Usage : node scripts/programme.mjs assets/prive/programmes/AAAA-MM-JJ [--ecrire]');
+  process.exit(2);
+}
+
+const bibliotheque = JSON.parse(readFileSync(BIBLIOTHEQUE, 'utf8'));
+const parNumero = new Map(bibliotheque.map((e) => [e.numero, e]));
+
+function sortiesRunCoach(du, au) {
+  const json = execFileSync(
+    join(RUNCOACH, '.venv/bin/python'),
+    ['-c', 'import yaml,json,sys; print(json.dumps(yaml.safe_load(open(sys.argv[1])), default=str))', join(RUNCOACH, 'config/plan.yaml')],
+    { encoding: 'utf8' },
+  );
+  const plan = JSON.parse(json);
+  return plan.semaines
+    .flatMap((s) => s.seances)
+    .filter((s) => s.date >= du && s.date <= au)
+    .map((s) => ({ jour: s.date, titre: s.titre, cle: ZONES_CLES.has(s.zone) || /^Sortie longue/.test(s.titre) }));
+}
+
+const JOURS = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
+const erreurs = [];
+const programmes = [];
+
+for (const [prenom, profil] of Object.entries(PROFILS)) {
+  const chemin = join(dossier, profil.fichier);
+  if (!existsSync(chemin)) {
+    erreurs.push(`${prenom} : ${chemin} manquant`);
+    continue;
+  }
+  const p = JSON.parse(readFileSync(chemin, 'utf8'));
+  const { refus, remarques } = controlerProgramme({ id: 'controle', ...p }, { prudent: profil.prudent, finisher: profil.finisher, bibliotheque });
+
+  const courses = p.seances.filter((s) => s.nature === 'course');
+  if (profil.runcoach) {
+    for (const sortie of sortiesRunCoach(p.du, p.au)) {
+      const recopiee = courses.find((s) => s.jour === sortie.jour);
+      if (!recopiee) refus.push(`Sortie RunCoach du ${sortie.jour} absente : « ${sortie.titre} ».`);
+      else {
+        if (recopiee.titre !== sortie.titre) refus.push(`${sortie.jour} : titre « ${recopiee.titre} » au lieu de « ${sortie.titre} » (RunCoach).`);
+        if (recopiee.cle !== sortie.cle) refus.push(`${sortie.jour} : « ${sortie.titre} » doit être ${sortie.cle ? '' : 'non '}clé.`);
+      }
+    }
+    const dates = new Set(sortiesRunCoach(p.du, p.au).map((s) => s.jour));
+    for (const c of courses) if (!dates.has(c.jour)) refus.push(`${c.jour} : course absente du plan RunCoach.`);
+  } else if (courses.length > 0) {
+    refus.push(`${prenom} : pas de course dans son programme (pas de plan de course).`);
+  }
+
+  console.log(`\n${prenom} — du ${p.du} au ${p.au}`);
+  if (remarques.length) console.log(`  ${remarques.length} remarque(s) :\n  - ${remarques.join('\n  - ')}`);
+  if (refus.length) {
+    console.log(`  REFUSÉ (${refus.length}) :\n  - ${refus.join('\n  - ')}`);
+    erreurs.push(...refus.map((r) => `${prenom} : ${r}`));
+  } else console.log('  Contrôle de sécurité : OK');
+  programmes.push({ prenom, profil, p: { ...p, id: randomUUID() } });
+}
+
+if (erreurs.length) {
+  console.error(`\nProgramme refusé : ${erreurs.length} problème(s). Rien n'est écrit.`);
+  process.exit(1);
+}
+if (!ecrire) {
+  console.log('\nContrôle OK. Relancer avec --ecrire pour produire resume.md et chargement.sql.');
+  process.exit(0);
+}
+
+// ───────────── Résumé lisible, pour la validation de Curtis ─────────────
+const date = (j) => `${JOURS[(new Date(`${j}T12:00:00Z`).getUTCDay() + 6) % 7]} ${j.slice(8)}/${j.slice(5, 7)}`;
+let md = `# Préparation du ${new Date().toLocaleDateString('fr-FR')}\n\nContrôle de sécurité : OK pour les deux profils.\n`;
+for (const { prenom, p } of programmes) {
+  md += `\n## ${prenom} — du ${date(p.du)} au ${date(p.au)}\n\n**Ce qui change :** ${p.resume}\n`;
+  for (const semaine of semainesDuProgramme(p)) {
+    md += `\n### Semaine du ${date(semaine.du)}\n`;
+    for (const { jour, seances } of semaine.jours) {
+      if (seances.length === 0) {
+        md += `- ${date(jour)} : repos\n`;
+        continue;
+      }
+      for (const s of seances) {
+        if (s.nature === 'cours') md += `- ${date(jour)} : cours coaché\n`;
+        else if (s.nature === 'course') md += `- ${date(jour)} : course · ${s.titre}${s.cle ? ' (clé)' : ''}\n`;
+        else {
+          const lourd = estJambesLourdes(s, bibliotheque) ? ' · jambes lourdes' : '';
+          md += `- ${date(jour)} : **open gym · ${s.titre}** (${s.duree_min} min${lourd})\n`;
+          for (const b of s.blocs) {
+            const noms = b.exercices.map((e) => {
+              const fiche = e.numero === null ? null : parNumero.get(e.numero);
+              const v = fiche && fiche.vigilance === 'moderee' && PROFILS[prenom].prudent ? ' ⚠︎' : '';
+              return `${e.nom}${e.volume ? ` ${e.volume}` : ''}${v}`;
+            });
+            md += `  - ${b.finisher ? `Finisher ${b.theme}` : b.titre}${b.format ? ` (${b.format})` : ''} : ${noms.join(' · ')}\n`;
+          }
+        }
+      }
+    }
+  }
+}
+writeFileSync(join(dossier, 'resume.md'), md);
+
+// ───────────── SQL de chargement (une transaction : tout ou rien) ─────────────
+const q = (t) => (t === null || t === undefined ? 'null' : `'${String(t).replace(/'/g, "''")}'`);
+let sql = 'begin;\n';
+for (const { prenom, p } of programmes) {
+  const qui = `(select id from public.profils where prenom = ${q(prenom)})`;
+  sql += `insert into public.programmes (id, proprietaire, du, au, prepare_le, resume) values (${q(p.id)}, ${qui}, ${q(p.du)}, ${q(p.au)}, ${q(p.prepare_le)}, ${q(p.resume)});\n`;
+  const lignes = p.seances.map(
+    (s) =>
+      `(${q(p.id)}, ${q(s.id)}, ${qui}, ${q(s.jour)}, ${q(s.nature)}, ${q(s.titre)}, ${q(s.objectif)}, ${s.duree_min ?? 'null'}, ${s.cle}, ${q(JSON.stringify(s.blocs))}::jsonb)`,
+  );
+  sql += `insert into public.seances_prevues (programme, id, proprietaire, jour, nature, titre, objectif, duree_min, cle, blocs) values\n${lignes.join(',\n')};\n`;
+}
+sql += 'commit;\n';
+writeFileSync(join(dossier, 'chargement.sql'), sql);
+console.log(`\nÉcrit dans ${dossier} : resume.md, chargement.sql (${programmes.map((x) => `${x.prenom} ${x.p.id}`).join(', ')})`);
+console.log(`Fin de la période : ${ajouterJours(programmes[0].p.du, 27)}`);

@@ -1,0 +1,80 @@
+---
+name: preparer-la-semaine
+description: Préparation hebdomadaire de BetterU (PRD §3.1) — met à jour le programme glissant de 4 semaines de Curtis et de Malaurie à partir des séances faites, du plan RunCoach et de la bibliothèque, le contrôle, le fait valider par Curtis puis l'envoie aux deux iPhone. À lancer le dimanche, ou après un imprévu, quand Curtis dit « préparer la semaine ».
+---
+
+# Préparer la semaine (BetterU)
+
+Tu es le coach de BetterU. Curtis n'est pas développeur : parle-lui simplement, en français, et traduis chaque sigle.
+Projet : `/Users/curtissaint-paul/Claudec/coach-app`. Casier : Supabase, projet `ydydrdiftzrpxdmmfpsg`, outil `supabase` (MCP).
+
+Avant tout, relis dans `PRD-BetterU.md` (privé) les sections 3 (coach, priorités, charge et repos), 5 (sécurité), 6 (bibliothèque) et 7 (séance, finisher).
+
+## Règles qui ne bougent pas
+
+- **Sécurité d'abord.** Les limites de chacun sont dans la section 5 du PRD (privé). Un profil « prudent » (colonne `prudence` du casier) ne reçoit que des fiches de vigilance faible ou modérée, et jamais de finisher : `scripts/programme.mjs` et la base le refusent de toute façon.
+- **N'invente aucune donnée sportive.** Volumes, repos et formats viennent d'une séance de la bibliothèque (T01…T14, V01…V28 : `assets/prive/bibliotheque/inspirations.json`) ; sinon, écris-les et marque la source « ajout du coach ». Aucune charge en kilos tant qu'aucune n'a été notée pour cet exercice.
+- **Une donnée inconnue reste inconnue.** Pas de forme du jour enregistrée ? Dis-le. Pas de séance faite ? Ne suppose pas qu'elle l'a été.
+- **Les séances manquées ne sont pas rattrapées automatiquement.**
+- **Le programme est privé** : l'app ne montre à chacun que le sien. Toi, pendant la préparation, tu peux lire les données des deux (transparence confirmée par Malaurie le 28/11).
+- **Aucune écriture dans le casier sans l'accord explicite de Curtis**, donné pendant cette préparation.
+- **Ne jamais afficher de clé ni de mot de passe.** Rien de ce qui est préparé ne va dans `src/`, `supabase/` ou Git : tout reste sous `assets/prive/`.
+
+## Étapes
+
+### 1. Sauvegarde (P2)
+Avec `execute_sql` (lecture seule), exporte les tables `profils`, `seances_faites`, `duo`, `programmes`, `seances_prevues` en JSON (`select coalesce(json_agg(t), '[]') from public.<table> t`) et écris le tout dans `assets/prive/sauvegardes/AAAA-MM-JJ.json`. Dis à Curtis combien de lignes ont été sauvegardées.
+
+### 2. Lire ce qui s'est passé
+- Les séances validées de chacun depuis la dernière préparation (`seances_faites` : faite ou non, raison, ressenti, bien passée, problèmes, durée `duree_min`, et `charges`), en joignant `profils` pour le prénom.
+- Les charges notées (`charges` : par exercice, poids en kg ou poids du corps, toutes les reps ou non, et si non la série où il a fallu baisser et à combien). Elles servent à proposer la charge suivante, écrite dans la `note` de l'exercice (« 20 kg la dernière fois, toutes les reps : essaie 22 kg »). Règle : on ne propose une charge que pour un exercice déjà noté. Pas tout fait → on garde le même poids ; baissé tôt → on redescend.
+- Le dernier programme de chacun (`programmes` le plus récent par profil, et ses `seances_prevues`), ou le dernier dossier `assets/prive/programmes/AAAA-MM-JJ/`.
+- Le plan RunCoach de Curtis : `/Users/curtissaint-paul/Claudec/runcoach/config/plan.yaml` (lecture seule, jamais modifié). Les séances d'allure (zones sp, z3, z4, z5, obj), les courses et les sorties longues sont « clés ».
+- La bibliothèque : `assets/prive/bibliotheque/exercices.json` (numéro, famille, vigilance, fiche) et `inspirations.json`.
+
+### 3. Demander à Curtis ce qui change cette semaine
+Une seule question groupée (AskUserQuestion) : cours coachés toujours mercredi et vendredi pour les deux ? un imprévu, une gêne, un jour où l'un de vous ne peut pas ? du temps en moins ? Sans réponse particulière, garde le rythme habituel.
+
+### 4. Écrire le programme
+Dossier : `assets/prive/programmes/<lundi de départ>/` avec `curtis.json` et `malaurie.json`, au format `Programme` de `src/regles/programme.ts` (sans `id`) : `du` (le lundi qui suit), `au` (= du + 27 jours), `prepare_le` (maintenant, ISO), `resume`, `seances`.
+
+- **Semaine type** (à ajuster selon l'étape 3) :
+  - lundi : open gym ;
+  - mercredi : cours coaché ;
+  - jeudi : open gym ;
+  - vendredi : cours coaché ;
+  - Curtis seulement : les sorties RunCoach du mardi, du jeudi et du dimanche, recopiées à l'identique (titre exact, `cle` comme ci-dessus).
+  - Le samedi reste un jour de repos complet.
+- **Les contraintes de placement :**
+  - jamais de jambes lourdes (3 exercices de jambes ou de sauts ou plus) la veille d'une sortie clé ;
+  - le jeudi de Curtis est un jour double (footing + open gym), donc son open gym ce jour-là est court (30 min maximum) ou de la mobilité.
+- **Open gym** : 2 par semaine. Pour chacun, renseigne :
+  - un titre ;
+  - l'objectif (une phrase) ;
+  - la durée ;
+  - des blocs (échauffement, travail principal…).
+  Les exercices pointent vers leur fiche (`numero`), avec leur volume et leur source. Pioche dans les séances T/V et adapte-les. Respecte les objectifs de chacun (section 2 du PRD).
+- **Finisher de Curtis** : chaque open gym finit par un bloc `finisher: true`, `theme` parmi abdos, dos, isométrie et mobilité, `format` « 10 min … ». Le thème change d'une séance à l'autre.
+- **Identifiants stables** : `og-AAAA-MM-JJ` pour un open gym, `cours-AAAA-MM-JJ`, `course-AAAA-MM-JJ`. Exercices : `<id séance>-<n>`.
+- **resume** : en deux ou trois phrases, ce qui change par rapport au programme précédent, et pourquoi.
+
+### 5. Contrôler
+`node scripts/programme.mjs assets/prive/programmes/<lundi>` : le contrôle de sécurité refuse tout programme qui enfreint une règle. Corrige jusqu'à « Contrôle OK », puis relance avec `--ecrire` (produit `resume.md` et `chargement.sql`).
+
+### 6. Faire valider par Curtis
+Montre-lui le résumé (`resume.md`), en clair :
+- ce qui change ;
+- les open gym de chacun ;
+- les remarques du contrôle.
+
+Demande son accord pour envoyer les deux programmes dans le casier (AskUserQuestion : « Envoyer » / « Modifier »).
+
+### 7. Envoyer (seulement après son « oui »)
+Exécute `chargement.sql` avec `execute_sql` : une seule transaction, tout ou rien. Si la base refuse une séance de Malaurie (barrière de prudence), corrige et recommence à l'étape 5.
+
+Vérifie le nombre de lignes reçues par profil. Dis à Curtis :
+- les iPhone recevront le programme à leur prochaine ouverture avec du réseau ;
+- tirer vers le bas sur Aujourd'hui l'actualise tout de suite.
+
+### 8. Noter
+Ajoute une ligne datée dans la mémoire du projet BetterU : ce qui a été préparé, et les points restés ouverts.

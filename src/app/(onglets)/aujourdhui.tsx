@@ -7,7 +7,7 @@
 import * as Haptics from 'expo-haptics';
 import { Link, Redirect, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated as AnimatedRN, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated as AnimatedRN, Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutUp, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,7 +16,9 @@ import { styleTexte, styleTitre } from '../../apparence/polices';
 import { FORMES, THEME, type Forme } from '../../apparence/themes';
 import { useBibliotheque } from '../../donnees/bibliotheque';
 import { useEtat } from '../../donnees/etat';
-import { SEANCES } from '../../donnees/seances';
+import { useProgramme } from '../../donnees/programme';
+import { SEANCE_EXEMPLE, type Seance } from '../../donnees/seances';
+import { jourEnClair, nombreExercices, prochainOpenGym, seancesDuJour } from '../../regles/programme';
 import { jourLocal, seancesFaites, semaineEnCours } from '../../regles/validation';
 import { DefilementContexte } from '../../ui/Defilement';
 import { FondFlou } from '../../ui/FondFlou';
@@ -26,7 +28,6 @@ import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 
 const ORDRE_FORMES: Forme[] = ['en-forme', 'fatigue', 'pas-bien'];
-const SEANCE_DU_JOUR = SEANCES[0];
 // Le temps que la séance se referme en zoom : la carte se met à jour juste après, quand on la voit.
 const APRES_RETOUR = 450;
 
@@ -36,15 +37,35 @@ export default function Aujourdhui() {
   const [defilement] = useState(() => new AnimatedRN.Value(0));
   const [forme, setForme] = useState<Forme>('en-forme');
   const bibliotheque = useBibliotheque();
+  const programme = useProgramme();
+  const [actualisation, setActualisation] = useState(false);
   const etat = FORMES[forme];
   const maintenant = new Date();
   const date = maintenant.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
+  const aujourdhui = jourLocal(maintenant);
   const semaine = semaineEnCours(maintenant, validations);
   const faites = seancesFaites(semaine);
-  const validationDuJour = validations.findLast(
-    (v) => v.seanceId === SEANCE_DU_JOUR.id && v.date === jourLocal(maintenant),
-  );
+  // La carte montre la prochaine séance du programme (aujourd'hui ou plus tard). Sans programme
+  // reçu, la séance d'exemple T01 ; programme terminé, rien d'inventé.
+  const prochaine = prochainOpenGym(programme.programme, aujourdhui);
+  const seance: Seance | undefined = programme.programme
+    ? prochaine && { ...prochaine, exemple: false }
+    : programme.statut === 'chargement'
+      ? undefined
+      : SEANCE_EXEMPLE;
+  const duJour = seancesDuJour(programme.programme, aujourdhui);
+  const ceJour = duJour.find((s) => s.nature === 'cours')
+    ? 'cours coaché'
+    : duJour.find((s) => s.nature === 'course')?.titre;
+  const prevus = new Set((programme.programme?.seances ?? []).filter((s) => s.nature === 'open-gym').map((s) => s.jour));
+  const validationDuJour = seance && validations.findLast((v) => v.seanceId === seance.id && v.date === aujourdhui);
+
+  const actualiser = async () => {
+    setActualisation(true);
+    await Promise.all([programme.actualiser(), bibliotheque.actualiser()]);
+    setActualisation(false);
+  };
 
   const changerForme = () => setForme(ORDRE_FORMES[(ORDRE_FORMES.indexOf(forme) + 1) % ORDRE_FORMES.length]);
 
@@ -63,6 +84,7 @@ export default function Aujourdhui() {
           contentContainerStyle={{ paddingTop: marges.top + 12, paddingBottom: marges.bottom + 100, paddingHorizontal: 20 }}
           showsVerticalScrollIndicator={false}
           scrollEventThrottle={16}
+          refreshControl={<RefreshControl refreshing={actualisation} onRefresh={actualiser} tintColor={THEME.texteDoux} />}
           onScroll={AnimatedRN.event([{ nativeEvent: { contentOffset: { y: defilement } } }], { useNativeDriver: true })}
         >
           {/* Salutation, posée directement sur le fond */}
@@ -94,58 +116,77 @@ export default function Aujourdhui() {
 
           {/* Séance du jour : toute la carte s'ouvre en zoom */}
           <Animated.View entering={arrivee(2)}>
-            <Link href={`/seance/${SEANCE_DU_JOUR.id}`} asChild>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Ouvrir la séance du jour"
-                onPressIn={() => Haptics.selectionAsync()}
-                style={({ pressed }) => ({ opacity: pressed ? 0.94 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}
-              >
-                <Link.AppleZoom>
-                  {/* Un seul bloc natif (collapsable={false}) : sinon le zoom ne garde que la première
-                      couche de la carte, le verre, et le texte disparaît. */}
-                  <View collapsable={false}>
-                  <Verre theme={THEME} rayon={28} intensite={70} relief style={styles.carteSeance}>
-                    <View style={styles.ligne}>
-                      <Text style={[petit(true), styles.capitale, { flex: 1 }]}>Séance du jour</Text>
-                      {SEANCE_DU_JOUR.exemple && (
-                        <View style={[styles.badge, { borderColor: THEME.texteDoux }]}>
-                          <Text style={[styleTexte(11, true), { color: THEME.texteDoux }]}>EXEMPLE</Text>
-                        </View>
-                      )}
-                    </View>
-                    <Text style={[styleTitre(32), { color: THEME.texte, marginTop: 10 }]}>{SEANCE_DU_JOUR.titre}</Text>
-                    <Text style={[petit(), { marginTop: 2 }]}>{SEANCE_DU_JOUR.exercices.length} exercices</Text>
-
-                    <Animated.View layout={GLISSEMENT} style={[styles.ligne, styles.pied, { borderColor: THEME.bordure }]}>
-                      {validationDuJour ? (
-                        <Animated.View key="validee" entering={ZoomIn.delay(APRES_RETOUR).duration(DUREE.normale).easing(COURBE)} style={[styles.ligne, { flex: 1 }]}>
-                          <View style={[styles.coche, { backgroundColor: THEME.accent }]}>
-                            <Icone nom={validationDuJour.faite ? 'check' : 'x'} couleur={THEME.surAccent} taille={14} epaisseur={2.6} />
+            {seance ? (
+              <Link href={`/seance/${seance.id}`} asChild>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ouvrir la séance ${seance.titre}`}
+                  onPressIn={() => Haptics.selectionAsync()}
+                  style={({ pressed }) => ({ opacity: pressed ? 0.94 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}
+                >
+                  <Link.AppleZoom>
+                    {/* Un seul bloc natif (collapsable={false}) : sinon le zoom ne garde que la première
+                        couche de la carte, le verre, et le texte disparaît. */}
+                    <View collapsable={false}>
+                    <Verre theme={THEME} rayon={28} intensite={70} relief style={styles.carteSeance}>
+                      <View style={styles.ligne}>
+                        <Text style={[petit(true), styles.capitale, { flex: 1 }]}>
+                          {seance.exemple || seance.jour === aujourdhui ? 'Séance du jour' : `Prochaine · ${jourEnClair(seance.jour, aujourdhui)}`}
+                        </Text>
+                        {seance.exemple && (
+                          <View style={[styles.badge, { borderColor: THEME.texteDoux }]}>
+                            <Text style={[styleTexte(11, true), { color: THEME.texteDoux }]}>EXEMPLE</Text>
                           </View>
-                          <Text style={[corps(true), { flex: 1 }]}>
-                            {validationDuJour.faite ? 'Faite aujourd’hui' : 'Notée comme non faite'}
-                          </Text>
-                        </Animated.View>
-                      ) : (
-                        <View style={[styles.ligne, { flex: 1 }]}>
-                          <View style={[styles.pastille, { backgroundColor: etat.couleur }]} />
-                          <Text style={[petit(), { flex: 1 }]}>{etat.seance}</Text>
-                        </View>
+                        )}
+                      </View>
+                      <Text style={[styleTitre(32), { color: THEME.texte, marginTop: 10 }]}>{seance.titre}</Text>
+                      <Text style={[petit(), { marginTop: 2 }]}>
+                        {[seance.duree_min ? `${seance.duree_min} min` : undefined, `${nombreExercices(seance)} exercices`].filter(Boolean).join(' · ')}
+                      </Text>
+                      {ceJour && !seance.exemple && seance.jour !== aujourdhui && (
+                        <Text style={[petit(true), { marginTop: 8 }]}>Aujourd’hui : {ceJour}</Text>
                       )}
-                      <Text style={corps(true)}>Voir</Text>
-                      <Icone nom="chevron-right" couleur={THEME.texte} taille={18} />
-                    </Animated.View>
-                  </Verre>
-                  </View>
-                </Link.AppleZoom>
-              </Pressable>
-            </Link>
+
+                      <Animated.View layout={GLISSEMENT} style={[styles.ligne, styles.pied, { borderColor: THEME.bordure }]}>
+                        {validationDuJour ? (
+                          <Animated.View key="validee" entering={ZoomIn.delay(APRES_RETOUR).duration(DUREE.normale).easing(COURBE)} style={[styles.ligne, { flex: 1 }]}>
+                            <View style={[styles.coche, { backgroundColor: THEME.accent }]}>
+                              <Icone nom={validationDuJour.faite ? 'check' : 'x'} couleur={THEME.surAccent} taille={14} epaisseur={2.6} />
+                            </View>
+                            <Text style={[corps(true), { flex: 1 }]}>
+                              {validationDuJour.faite ? 'Faite aujourd’hui' : 'Notée comme non faite'}
+                            </Text>
+                          </Animated.View>
+                        ) : (
+                          <View style={[styles.ligne, { flex: 1 }]}>
+                            <View style={[styles.pastille, { backgroundColor: etat.couleur }]} />
+                            <Text style={[petit(), { flex: 1 }]}>{etat.seance}</Text>
+                          </View>
+                        )}
+                        <Text style={corps(true)}>Voir</Text>
+                        <Icone nom="chevron-right" couleur={THEME.texte} taille={18} />
+                      </Animated.View>
+                    </Verre>
+                    </View>
+                  </Link.AppleZoom>
+                </Pressable>
+              </Link>
+            ) : (
+              <Verre theme={THEME} rayon={28} intensite={70} relief style={styles.carteSeance}>
+                <Text style={[petit(true), styles.capitale]}>Séance du jour</Text>
+                <Text style={[styleTitre(26), { color: THEME.texte, marginTop: 10 }]}>
+                  {programme.statut === 'chargement' ? 'Ouverture…' : 'Programme terminé'}
+                </Text>
+                {programme.statut !== 'chargement' && (
+                  <Text style={[petit(), { marginTop: 4 }]}>Plus de séance prévue. La suite arrive avec la prochaine préparation.</Text>
+                )}
+              </Verre>
+            )}
           </Animated.View>
 
           {/* Suivi de la semaine : uniquement ce qui a réellement été validé */}
           <Animated.View entering={arrivee(3)}>
-            <CarteSemaine semaine={semaine} faites={faites} enAttente={enAttente} />
+            <CarteSemaine semaine={semaine} faites={faites} enAttente={enAttente} prevus={prevus} />
           </Animated.View>
 
           {/* Bibliothèque : toutes les fiches exercices permises à ce profil */}
@@ -175,9 +216,9 @@ export default function Aujourdhui() {
   );
 }
 
-type PropsSemaine = { semaine: ReturnType<typeof semaineEnCours>; faites: number; enAttente: number };
+type PropsSemaine = { semaine: ReturnType<typeof semaineEnCours>; faites: number; enAttente: number; prevus: ReadonlySet<string> };
 
-function CarteSemaine({ semaine, faites, enAttente }: PropsSemaine) {
+function CarteSemaine({ semaine, faites, enAttente, prevus }: PropsSemaine) {
   // Animations de base de React Native (pas useAnimatedStyle de Reanimated : il plante dans le
   // moteur de Snack, vu au banc d'essai le 27/11).
   const [echelle] = useState(() => new AnimatedRN.Value(1));
@@ -200,6 +241,7 @@ function CarteSemaine({ semaine, faites, enAttente }: PropsSemaine) {
 
   return (
     <AnimatedRN.View style={{ transform: [{ scale: echelle }] }}>
+      <Touchable libelle="Voir mes 4 semaines" onPress={() => router.push('/programme')}>
       <Verre theme={THEME} rayon={24} relief style={styles.carte}>
         <View style={styles.ligne}>
           <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, flex: 1 }]}>Cette semaine</Text>
@@ -238,6 +280,8 @@ function CarteSemaine({ semaine, faites, enAttente }: PropsSemaine) {
                   </Animated.View>
                 )}
               </View>
+              {/* Point discret : un open gym est prévu ce jour-là */}
+              <View style={[styles.prevu, { backgroundColor: prevus.has(jour.date) && !jour.faite ? THEME.texteDoux : 'transparent' }]} />
             </View>
           ))}
         </View>
@@ -248,7 +292,13 @@ function CarteSemaine({ semaine, faites, enAttente }: PropsSemaine) {
               ? 'Rien de validé pour l’instant cette semaine.'
               : 'Seulement ce que tu as validé dans l’app.'}
         </Text>
+        <View style={[styles.ligne, styles.pied, { borderColor: THEME.bordure }]}>
+          <Icone nom="calendar-week" couleur={THEME.texte} taille={18} />
+          <Text style={[styleTexte(16, true), { color: THEME.texte, flex: 1 }]}>Mes 4 semaines</Text>
+          <Icone nom="chevron-right" couleur={THEME.texte} taille={18} />
+        </View>
       </Verre>
+      </Touchable>
     </AnimatedRN.View>
   );
 }
@@ -269,6 +319,7 @@ const styles = StyleSheet.create({
   compteur: { height: 26, overflow: 'hidden', justifyContent: 'center' },
   semaine: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
   jour: { alignItems: 'center', gap: 8 },
+  prevu: { width: 5, height: 5, borderRadius: 2.5, marginTop: -3 },
   rond: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   rondPlein: { position: 'absolute', top: -2, left: -2, right: -2, bottom: -2, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
 });

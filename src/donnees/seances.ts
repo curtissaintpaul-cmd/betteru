@@ -1,39 +1,43 @@
-// Séances disponibles. En attendant la préparation hebdomadaire (étape suivante de la marche 1B),
-// une seule séance d'exemple : la séance T01 reçue par Curtis (« mini circuit genoux »), telle
-// qu'elle est écrite, rien d'ajouté. Chaque exercice renvoie à sa fiche de la bibliothèque
-// (numéro), dont le contenu vit dans le casier commun, pas ici.
+// Les séances que l'app peut ouvrir : celles du programme de 4 semaines (préparation hebdomadaire)
+// et, tant qu'aucun programme n'est arrivé, une séance d'exemple : la séance T01 reçue par Curtis
+// (« mini circuit genoux »), telle qu'elle est écrite, rien d'ajouté. Chaque exercice renvoie à sa
+// fiche de la bibliothèque (numéro), dont le contenu vit dans le casier commun, pas ici.
+import type { Programme, SeancePrevue } from '../regles/programme';
 
-export type Exercice = {
-  id: string;
-  nom: string;
-  numero?: number; // numéro de la fiche dans la bibliothèque, s'il y en a une
-  volume?: string; // séries × répétitions, seulement s'il est connu
+export type Seance = SeancePrevue & { exemple: boolean };
+
+export const SEANCE_EXEMPLE: Seance = {
+  id: 't01',
+  jour: '',
+  nature: 'open-gym',
+  titre: 'Mini circuit genoux',
+  objectif: null,
+  duree_min: null,
+  cle: false,
+  exemple: true,
+  blocs: [
+    {
+      titre: 'Circuit',
+      format: null,
+      finisher: false,
+      theme: null,
+      exercices: [
+        { id: 't01-1', nom: 'Demi-fente avec montée sur la pointe', numero: 1, volume: '3 × 10', repos: null, note: null, source: 'T01' },
+        { id: 't01-2', nom: 'Step-down, talon au sol', numero: 2, volume: '3 × 10', repos: null, note: null, source: 'T01' },
+        { id: 't01-3', nom: 'Sissy squat', numero: 3, volume: '3 × 10', repos: null, note: null, source: 'T01' },
+      ],
+    },
+  ],
 };
 
-export type Seance = {
-  id: string;
-  titre: string;
-  exemple: boolean; // affiché « Exemple » à l'écran
-  exercices: readonly Exercice[];
-  // Partagés avec l'autre profil (vitrine Duo) une fois la séance validée. Absents tant qu'ils ne
-  // sont pas connus : la vitrine reste vide plutôt que d'inventer.
-  type?: string;
-  dureeMin?: number;
-};
+export function trouverSeance(id: string | undefined, programme: Programme | null): Seance | undefined {
+  const prevue = programme?.seances.find((s) => s.id === id && s.nature === 'open-gym');
+  if (prevue) return { ...prevue, exemple: false };
+  return id === SEANCE_EXEMPLE.id ? SEANCE_EXEMPLE : undefined;
+}
 
-export const SEANCES: readonly Seance[] = [
-  {
-    id: 't01',
-    titre: 'Mini circuit genoux',
-    exemple: true,
-    exercices: [
-      { id: 't01-1', nom: 'Demi-fente avec montée sur la pointe', numero: 1, volume: '3 × 10' },
-      { id: 't01-2', nom: 'Step-down, talon au sol', numero: 2, volume: '3 × 10' },
-      { id: 't01-3', nom: 'Sissy squat', numero: 3, volume: '3 × 10' },
-    ],
-  },
-];
-
-export function trouverSeance(id: string | undefined): Seance | undefined {
-  return SEANCES.find((seance) => seance.id === id);
+// Ce que la vitrine Duo montre à l'autre : le type, connu ; la durée réelle n'est pas encore notée,
+// donc rien plutôt qu'une durée prévue présentée comme faite.
+export function pourLaVitrine(seance: Seance): { type?: string; dureeMin?: number } {
+  return { type: seance.exemple ? undefined : 'Open gym', dureeMin: undefined };
 }

@@ -11,14 +11,18 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 
 import type { Profil } from '../apparence/images';
+import type { Charge } from '../regles/charges';
 import { profilDeAdresse } from '../regles/code';
 import type { Enregistrement } from '../regles/partage';
 import type { Validation } from '../regles/validation';
 import { creerCode, entrerCode, type ResultatEntree } from './comptes';
 import { lire, ranger, type EnAttente } from './poche';
-import type { Seance } from './seances';
 import { supabase } from './supabase';
 import { synchroniser } from './synchro';
+
+// Ce qui accompagne une validation : type et durée (aussi visibles dans la vitrine Duo), et les
+// charges notées (privées, jamais dans la vitrine).
+export type Complements = { type?: string; dureeMin?: number; charges?: readonly Charge[] };
 
 const NOUVEL_ESSAI = 20_000; // ms entre deux essais d'envoi quand le réseau manque
 
@@ -26,10 +30,10 @@ type Etat = {
   pret: boolean; // la session de l'iPhone a été lue
   profil: Profil | null; // profil connecté sur cet iPhone
   compte: string | null; // son identifiant dans le casier
-  validations: readonly Validation[]; // celles du profil connecté seulement
+  validations: readonly Enregistrement[]; // celles du profil connecté seulement (charges comprises)
   enAttente: number; // validations pas encore arrivées au casier
   entrer: (profil: Profil, code: string, premiereFois: boolean) => Promise<ResultatEntree>;
-  ajouterValidation: (validation: Validation, seance: Pick<Seance, 'type' | 'dureeMin'>) => Promise<void>;
+  ajouterValidation: (validation: Validation, complements: Complements) => Promise<void>;
 };
 
 const EtatContexte = createContext<Etat | null>(null);
@@ -111,14 +115,15 @@ export function EtatProvider({ children }: { children: ReactNode }) {
 
   // Écrit d'abord sur l'iPhone (si ça échoue, l'appelant le dit à l'écran), puis tente l'envoi.
   const ajouterValidation = useCallback(
-    async (validation: Validation, seance: Pick<Seance, 'type' | 'dureeMin'>) => {
+    async (validation: Validation, complements: Complements) => {
       if (!compte) throw new Error('Aucun profil connecté');
       const enregistrement: Enregistrement = {
         ...validation,
         id: Crypto.randomUUID(),
         noteeLe: new Date().toISOString(),
-        type: seance.type,
-        dureeMin: seance.dureeMin,
+        type: complements.type,
+        dureeMin: validation.faite ? complements.dureeMin : undefined,
+        ...(validation.faite && complements.charges?.length ? { charges: complements.charges } : {}),
       };
       await ranger(compte, enregistrement);
       setPoche((avant) =>

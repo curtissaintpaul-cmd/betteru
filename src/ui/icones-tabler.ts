@@ -422,6 +422,40 @@ export const ICONES = {
         "d": "M3 3l18 18"
       }
     ]
+  ],
+  "moon": [
+    [
+      "path",
+      {
+        "d": "M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008"
+      }
+    ]
+  ],
+  "run": [
+    [
+      "path",
+      {
+        "d": "M11.007 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M4 17l5 1l.75 -1.5"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M15 21v-4l-4 -3l1 -6"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M7 12v-3l5 -1l3 3l3 1"
+      }
+    ]
   ]
 } as const satisfies Record<string, readonly ElementIcone[]>;
 

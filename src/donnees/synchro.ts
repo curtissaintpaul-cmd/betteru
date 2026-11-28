@@ -76,7 +76,7 @@ async function rapatrier(proprietaire: string): Promise<boolean> {
   const depuis = new Date(Date.now() - 60 * 24 * 3600 * 1000).toISOString().slice(0, 10);
   const { data, error } = await supabase
     .from('seances_faites')
-    .select('id, seance_id, jour, faite, raison, ressenti, bien_passee, problemes, notee_le')
+    .select('id, seance_id, jour, faite, raison, ressenti, bien_passee, problemes, notee_le, charges, duree_min')
     .eq('proprietaire', proprietaire) // si un autre profil est connecté : rien (la base le garantit aussi)
     .gte('jour', depuis);
   if (error) {

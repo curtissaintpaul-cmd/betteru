@@ -1,5 +1,6 @@
 // Fin de séance (PRD, section 7, « Après »), dans une feuille qui monte du bas.
-// Faite ou non (et pourquoi, en privé), ressenti, bien passée. « Valider » ramène à Aujourd'hui,
+// Faite ou non (et pourquoi, en privé), ressenti, bien passée. Les charges notées pendant la séance
+// et la durée mesurée partent avec la validation (si elle est faite). « Valider » ramène à Aujourd'hui,
 // où la carte de la semaine se met à jour.
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -10,10 +11,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { styleTexte, styleTitre } from '../../apparence/polices';
 import { THEME } from '../../apparence/themes';
+import { cleBrouillon, oublierBrouillon, useBrouillon } from '../../donnees/brouillon';
 import { useEtat } from '../../donnees/etat';
-import { trouverSeance } from '../../donnees/seances';
+import { useProgramme } from '../../donnees/programme';
+import { pourLaVitrine, trouverSeance } from '../../donnees/seances';
+import { dureeMesuree } from '../../regles/charges';
 import {
   basculerProbleme,
+  jourLocal,
   reponsesCompletes,
   versValidation,
   type Probleme,
@@ -22,9 +27,9 @@ import {
   type Ressenti,
 } from '../../regles/validation';
 import { COURBE, DUREE, GLISSEMENT } from '../../ui/mouvement';
+import { Choix, type Option } from '../../ui/Choix';
 import { Touchable } from '../../ui/Touchable';
 
-type Option<T> = { valeur: T; libelle: string };
 
 const OUI_NON: Option<boolean>[] = [
   { valeur: true, libelle: 'Oui' },
@@ -51,9 +56,16 @@ const PROBLEMES: Option<Probleme>[] = [
 
 export default function Valider() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const seance = trouverSeance(id);
+  const { programme } = useProgramme();
+  const seance = trouverSeance(id, programme);
   const marges = useSafeAreaInsets();
-  const { ajouterValidation } = useEtat();
+  const { ajouterValidation, compte } = useEtat();
+  const cle = compte && seance ? cleBrouillon(compte, seance.id, jourLocal(new Date())) : null;
+  const [brouillon] = useBrouillon(cle);
+  // Seulement les notes des exercices encore cochés.
+  const charges = Object.values(brouillon.charges).filter((c) => brouillon.cochees.includes(c.exercice_id));
+  const [fin] = useState(() => new Date()); // « Terminer » : la fin de la séance
+  const duree = dureeMesuree(brouillon.commenceLe, fin);
   const [reponses, setReponses] = useState<Reponses>({});
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState(false);
@@ -70,7 +82,7 @@ export default function Valider() {
     setEnvoi(true);
     setErreur(false);
     try {
-      await ajouterValidation(validation, seance);
+      await ajouterValidation(validation, { ...pourLaVitrine(seance), dureeMin: duree ?? undefined, charges });
     } catch (probleme) {
       console.warn(`Séance non enregistrée sur l'iPhone : ${probleme instanceof Error ? probleme.message : String(probleme)}`);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -79,13 +91,22 @@ export default function Valider() {
       return;
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (cle) await oublierBrouillon(cle).catch((e: unknown) => console.warn(`Brouillon non effacé : ${String(e)}`));
     router.dismissTo('/aujourdhui');
   };
 
   return (
     <View style={[styles.feuille, { paddingBottom: marges.bottom + 16 }]}>
       <Text style={[styleTitre(28), { color: THEME.texte }]}>Fin de séance</Text>
-      <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 4 }]}>{seance?.titre ?? 'Séance introuvable'}</Text>
+      <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 4 }]}>
+        {[
+          seance?.titre ?? 'Séance introuvable',
+          duree ? `${duree} min` : undefined,
+          charges.length > 0 ? `${charges.length} exercice${charges.length > 1 ? 's' : ''} noté${charges.length > 1 ? 's' : ''}` : undefined,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </Text>
 
       <Question titre="Tu l’as faite ?">
         <Choix options={OUI_NON} valeur={reponses.faite} onChoisir={(faite) => repondre({ faite })} />
@@ -153,26 +174,6 @@ function Question({ titre, note, children }: { titre: string; note?: string; chi
   );
 }
 
-function Choix<T>({ options, valeur, onChoisir }: { options: Option<T>[]; valeur: T | undefined; onChoisir: (valeur: T) => void }) {
-  return (
-    <View style={styles.choix}>
-      {options.map((option) => {
-        const choisi = option.valeur === valeur;
-        return (
-          <Touchable
-            key={option.libelle}
-            libelle={option.libelle}
-            onPress={() => onChoisir(option.valeur)}
-            style={[styles.pastille, { borderColor: choisi ? THEME.accent : 'rgba(12,13,16,0.14)', backgroundColor: choisi ? THEME.accent : 'transparent' }]}
-          >
-            <Text style={[styleTexte(16, true), { color: choisi ? THEME.surAccent : THEME.texte }]}>{option.libelle}</Text>
-          </Touchable>
-        );
-      })}
-    </View>
-  );
-}
-
 function ChoixMultiple<T>({ options, valeurs, onBasculer }: { options: Option<T>[]; valeurs: readonly T[]; onBasculer: (valeur: T) => void }) {
   return (
     <View style={styles.choixMultiple}>
@@ -196,9 +197,7 @@ function ChoixMultiple<T>({ options, valeurs, onBasculer }: { options: Option<T>
 const styles = StyleSheet.create({
   feuille: { paddingHorizontal: 24, paddingTop: 28 },
   question: { marginTop: 22 },
-  choix: { flexDirection: 'row', gap: 10 },
   choixMultiple: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   etiquette: { height: 44, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  pastille: { flex: 1, height: 50, borderRadius: 16, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   bouton: { height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginTop: 28 },
 });

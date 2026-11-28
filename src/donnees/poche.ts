@@ -5,6 +5,7 @@
 // dans la file d'envoi. Une ligne n'est jamais modifiée ni effacée, seules ces cases changent.
 import * as SQLite from 'expo-sqlite';
 
+import type { Charge } from '../regles/charges';
 import type { Enregistrement } from '../regles/partage';
 import type { Probleme, RaisonNonFaite, Ressenti } from '../regles/validation';
 
@@ -22,6 +23,7 @@ type Ligne = {
   notee_le: string;
   type: string | null;
   duree_min: number | null;
+  charges: string | null;
   seance_envoyee: number;
   duo_envoye: number;
 };
@@ -41,6 +43,7 @@ CREATE TABLE IF NOT EXISTS validations (
   notee_le        TEXT NOT NULL,
   type            TEXT,
   duree_min       INTEGER,
+  charges         TEXT NOT NULL DEFAULT '[]', -- JSON : charges notées pendant la séance
   seance_envoyee  INTEGER NOT NULL DEFAULT 0,
   duo_envoye      INTEGER NOT NULL DEFAULT 0,
   derniere_erreur TEXT
@@ -53,6 +56,19 @@ CREATE TABLE IF NOT EXISTS bibliotheque (
   contenu      TEXT NOT NULL,                -- JSON : exercices et prudences
   recue_le     TEXT NOT NULL
 );
+-- Séance en cours (cases cochées, charges notées, heure de début) : si Expo Go se ferme en pleine
+-- séance, on la retrouve. Effacée à la validation.
+CREATE TABLE IF NOT EXISTS brouillons (
+  cle        TEXT PRIMARY KEY NOT NULL,      -- compte | séance | jour
+  contenu    TEXT NOT NULL,
+  mis_a_jour TEXT NOT NULL
+);
+-- Dernier programme de 4 semaines reçu du casier, par profil. Remplacé en entier à chaque réception.
+CREATE TABLE IF NOT EXISTS programme (
+  proprietaire TEXT PRIMARY KEY NOT NULL,
+  contenu      TEXT NOT NULL,                -- JSON : le programme et ses séances prévues
+  recu_le      TEXT NOT NULL
+);
 `;
 
 let ouverture: Promise<SQLite.SQLiteDatabase> | undefined;
@@ -61,6 +77,11 @@ function base(): Promise<SQLite.SQLiteDatabase> {
   ouverture ??= (async () => {
     const db = await SQLite.openDatabaseAsync('betteru.db');
     await db.execAsync(STRUCTURE);
+    // iPhone qui avait déjà la poche avant les charges (28/11) : on ajoute la colonne, rien n'est effacé.
+    const colonnes = await db.getAllAsync<{ name: string }>('PRAGMA table_info(validations)');
+    if (!colonnes.some((c) => c.name === 'charges')) {
+      await db.execAsync("ALTER TABLE validations ADD COLUMN charges TEXT NOT NULL DEFAULT '[]'");
+    }
     return db;
   })().catch((erreur: unknown) => {
     ouverture = undefined; // on retentera à la prochaine demande
@@ -71,6 +92,7 @@ function base(): Promise<SQLite.SQLiteDatabase> {
 
 function depuisLigne(l: Ligne): EnAttente {
   const problemes = JSON.parse(l.problemes) as Probleme[];
+  const charges = JSON.parse(l.charges ?? '[]') as Charge[];
   return {
     id: l.id,
     seanceId: l.seance_id,
@@ -83,6 +105,7 @@ function depuisLigne(l: Ligne): EnAttente {
     noteeLe: l.notee_le,
     type: l.type ?? undefined,
     dureeMin: l.duree_min ?? undefined,
+    ...(charges.length > 0 ? { charges } : {}),
     seanceEnvoyee: l.seance_envoyee === 1,
     duoEnvoye: l.duo_envoye === 1,
   };
@@ -94,8 +117,8 @@ export async function ranger(proprietaire: string, e: Enregistrement, dejaEnvoye
   const db = await base();
   await db.runAsync(
     `INSERT OR IGNORE INTO validations
-       (id, proprietaire, seance_id, jour, faite, raison, ressenti, bien_passee, problemes, notee_le, type, duree_min, seance_envoyee, duo_envoye)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, proprietaire, seance_id, jour, faite, raison, ressenti, bien_passee, problemes, notee_le, type, duree_min, charges, seance_envoyee, duo_envoye)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     e.id,
     proprietaire,
     e.seanceId,
@@ -108,6 +131,7 @@ export async function ranger(proprietaire: string, e: Enregistrement, dejaEnvoye
     e.noteeLe,
     e.type ?? null,
     e.dureeMin ?? null,
+    JSON.stringify(e.faite ? (e.charges ?? []) : []),
     dejaEnvoyee ? 1 : 0,
     dejaEnvoyee ? 1 : 0,
   );
@@ -144,7 +168,7 @@ export async function noterErreur(id: string, message: string): Promise<void> {
 
 // ───────────── Bibliothèque gardée sur l'iPhone (pour marcher sans réseau) ─────────────
 
-export type BibliothequeGardee = { contenu: string; recueLe: string };
+export type BibliothequeGardee = { contenu: string; recueLe: string }; // aussi utilisé pour le programme
 
 export async function lireBibliotheque(proprietaire: string): Promise<BibliothequeGardee | null> {
   const db = await base();
@@ -163,4 +187,43 @@ export async function rangerBibliotheque(proprietaire: string, contenu: string, 
     contenu,
     recueLe,
   );
+}
+
+// ───────────── Programme gardé sur l'iPhone (pour marcher sans réseau) ─────────────
+
+export async function lireProgramme(proprietaire: string): Promise<BibliothequeGardee | null> {
+  const db = await base();
+  const ligne = await db.getFirstAsync<{ contenu: string; recu_le: string }>(
+    'SELECT contenu, recu_le FROM programme WHERE proprietaire = ?',
+    proprietaire,
+  );
+  return ligne ? { contenu: ligne.contenu, recueLe: ligne.recu_le } : null;
+}
+
+export async function rangerProgramme(proprietaire: string, contenu: string, recuLe: string): Promise<void> {
+  const db = await base();
+  await db.runAsync(
+    'INSERT OR REPLACE INTO programme (proprietaire, contenu, recu_le) VALUES (?, ?, ?)',
+    proprietaire,
+    contenu,
+    recuLe,
+  );
+}
+
+// ───────────── Brouillon de la séance en cours ─────────────
+
+export async function lireBrouillon(cle: string): Promise<string | null> {
+  const db = await base();
+  const ligne = await db.getFirstAsync<{ contenu: string }>('SELECT contenu FROM brouillons WHERE cle = ?', cle);
+  return ligne?.contenu ?? null;
+}
+
+export async function rangerBrouillon(cle: string, contenu: string): Promise<void> {
+  const db = await base();
+  await db.runAsync('INSERT OR REPLACE INTO brouillons (cle, contenu, mis_a_jour) VALUES (?, ?, ?)', cle, contenu, new Date().toISOString());
+}
+
+export async function effacerBrouillon(cle: string): Promise<void> {
+  const db = await base();
+  await db.runAsync('DELETE FROM brouillons WHERE cle = ?', cle);
 }

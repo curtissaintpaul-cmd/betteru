@@ -1,0 +1,136 @@
+// Le programme de 4 semaines sur l'iPhone (PRD, sections 3.1 et 13).
+//
+// - Il vient du casier commun, où la préparation hebdomadaire le range depuis le Mac. Chacun ne
+//   reçoit que le sien (règle de la base).
+// - Il est gardé dans la poche de l'iPhone, par profil : à la salle sans réseau, la séance du jour
+//   s'ouvre quand même.
+// - À la connexion et à chaque retour dans l'app, une petite question au casier : « quel est mon
+//   dernier programme ? ». Ses séances ne sont téléchargées que si c'est un nouveau.
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
+
+import { programmeValide, type Programme, type SeancePrevue } from '../regles/programme';
+import { useEtat } from './etat';
+import { lireProgramme, rangerProgramme } from './poche';
+import { supabase } from './supabase';
+
+export type EtatProgramme = {
+  statut: 'chargement' | 'pret' | 'aucun' | 'indisponible'; // aucun = le casier n'en a pas encore
+  programme: Programme | null;
+  recuLe: string | null;
+  actualiser: () => Promise<boolean>;
+};
+
+const Contexte = createContext<EtatProgramme | null>(null);
+
+type Gardee = { proprietaire: string; programme: Programme | null; recuLe: string };
+
+async function dernierProgramme(): Promise<Programme | null> {
+  const entete = await supabase
+    .from('programmes')
+    .select('id, du, au, prepare_le, resume')
+    .order('prepare_le', { ascending: false })
+    .limit(1);
+  if (entete.error) throw new Error(entete.error.message);
+  const ligne = entete.data?.[0] as Omit<Programme, 'seances'> | undefined;
+  return ligne ? { ...ligne, seances: [] } : null;
+}
+
+async function seancesDe(programmeId: string): Promise<SeancePrevue[]> {
+  const { data, error } = await supabase
+    .from('seances_prevues')
+    .select('id, jour, nature, titre, objectif, duree_min, cle, blocs')
+    .eq('programme', programmeId)
+    .order('jour');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as SeancePrevue[];
+}
+
+function lireContenu(texte: string): Programme | null | undefined {
+  try {
+    const brut = JSON.parse(texte) as unknown;
+    if (brut === null) return null; // « pas de programme » est aussi une réponse gardée
+    return programmeValide(brut) ? brut : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function ProgrammeProvider({ children }: { children: ReactNode }) {
+  const { compte } = useEtat();
+  const [gardee, setGardee] = useState<Gardee | null>(null);
+  const [cherche, setCherche] = useState<string | null>(null);
+  const compteActuel = useRef(compte);
+  const idGarde = useRef<{ proprietaire: string; id: string | null } | null>(null);
+  const enCours = useRef(false);
+  useEffect(() => {
+    compteActuel.current = compte;
+  }, [compte]);
+
+  const rafraichir = useCallback(async (proprietaire: string): Promise<boolean> => {
+    if (enCours.current) return false;
+    enCours.current = true;
+    try {
+      const entete = await dernierProgramme();
+      const connu = idGarde.current?.proprietaire === proprietaire ? idGarde.current.id : undefined;
+      if (connu !== undefined && (entete?.id ?? null) === connu) return true; // rien de neuf
+      const programme = entete ? { ...entete, seances: await seancesDe(entete.id) } : null;
+      if (compteActuel.current !== proprietaire) return false; // changement de profil entre-temps
+      const maintenant = new Date().toISOString();
+      await rangerProgramme(proprietaire, JSON.stringify(programme), maintenant);
+      idGarde.current = { proprietaire, id: programme?.id ?? null };
+      setGardee({ proprietaire, programme, recuLe: maintenant });
+      return true;
+    } catch (erreur) {
+      // Pas de réseau ou casier en pause : on garde la version de la poche.
+      console.warn(`Programme non rafraîchi : ${erreur instanceof Error ? erreur.message : String(erreur)}`);
+      return false;
+    } finally {
+      enCours.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!compte) return;
+    let actif = true;
+    (async () => {
+      try {
+        const ligne = await lireProgramme(compte);
+        const programme = ligne ? lireContenu(ligne.contenu) : undefined;
+        if (actif && ligne && programme !== undefined) {
+          idGarde.current = { proprietaire: compte, id: programme?.id ?? null };
+          setGardee({ proprietaire: compte, programme, recuLe: ligne.recueLe });
+        }
+      } catch (erreur) {
+        console.warn(`Programme de l'iPhone illisible : ${String(erreur)}`);
+      }
+      await rafraichir(compte);
+      if (actif) setCherche(compte);
+    })();
+    const abonnement = AppState.addEventListener('change', (etat) => {
+      if (etat === 'active') void rafraichir(compte);
+    });
+    return () => {
+      actif = false;
+      abonnement.remove();
+    };
+  }, [compte, rafraichir]);
+
+  const valeur = useMemo<EtatProgramme>(() => {
+    const aMoi = gardee && gardee.proprietaire === compte ? gardee : null;
+    return {
+      statut: aMoi ? (aMoi.programme ? 'pret' : 'aucun') : cherche === compte ? 'indisponible' : 'chargement',
+      programme: aMoi?.programme ?? null,
+      recuLe: aMoi?.recuLe ?? null,
+      actualiser: () => (compte ? rafraichir(compte) : Promise.resolve(false)),
+    };
+  }, [gardee, compte, cherche, rafraichir]);
+
+  return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>;
+}
+
+export function useProgramme(): EtatProgramme {
+  const valeur = useContext(Contexte);
+  if (!valeur) throw new Error('useProgramme doit être utilisé sous ProgrammeProvider');
+  return valeur;
+}
