@@ -2,9 +2,11 @@
 // « Avant » (les blocs et leurs exercices) → « Pendant » (une case à cocher par exercice).
 // On la referme en glissant vers le bas ou avec la croix : elle repart dans sa carte.
 //
-// Pendant la séance, cocher un exercice du travail principal ouvre sa note (poids, toutes les reps
-// ou non). Cases et notes sont gardées sur l'iPhone au fur et à mesure (brouillon) : refermer la
-// séance ou quitter Expo Go ne perd rien, on reprend en la rouvrant le même jour.
+// Pendant la séance, toucher un exercice du travail principal ouvre sa note, tour par tour (poids,
+// toutes les reps ou non) : on le touche après chaque tour, il se coche tout seul au dernier. Les
+// autres exercices se cochent simplement. Cases et notes sont gardées sur l'iPhone au fur et à
+// mesure (brouillon) : refermer la séance ou quitter Expo Go ne perd rien, on reprend en la
+// rouvrant le même jour.
 //
 // Seconde barrière de prudence : un exercice dont la fiche n'est pas permise au profil n'est pas
 // montré (la préparation et la base l'ont déjà écarté ; ceci au cas où).
@@ -22,7 +24,7 @@ import { useEtat } from '../../donnees/etat';
 import { useProgramme } from '../../donnees/programme';
 import { trouverSeance } from '../../donnees/seances';
 import { avecAvertissement } from '../../regles/bibliotheque';
-import { aNoter, resumeCharge } from '../../regles/charges';
+import { aNoter, maxSeries, resumeCharge, seriesPrevues } from '../../regles/charges';
 import { exercicesVisibles, jourEnClair, type Bloc, type ExercicePrevu } from '../../regles/programme';
 import { jourLocal } from '../../regles/validation';
 import { FondFlou } from '../../ui/FondFlou';
@@ -71,13 +73,12 @@ export default function EcranSeance() {
   const noter = (exercice: ExercicePrevu) =>
     router.push({ pathname: '/seance/noter', params: { id: seance.id, exercice: exercice.id } });
 
-  // Exercice à noter : on le coche et sa note s'ouvre (déjà coché : on rouvre la note pour la
-  // corriger ou le décocher). Les autres (échauffement, mobilité…) se cochent simplement.
+  // Exercice à noter : sa note s'ouvre sur le tour suivant (elle le coche au dernier tour, ou avec
+  // « Fait, sans noter »). Les autres (échauffement, mobilité…) se cochent simplement.
   const basculer = (exercice: ExercicePrevu, avecNote: boolean) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const deja = cochees.has(exercice.id);
     if (avecNote) {
-      if (!deja) modifier((b) => ({ ...b, cochees: [...b.cochees, exercice.id] }));
       noter(exercice);
       return;
     }
@@ -153,6 +154,8 @@ export default function EcranSeance() {
                     const avertir = fiche ? avecAvertissement(fiche, bibliotheque.prudent) : false;
                     const avecNote = aNoter(exercice, bloc, fiche?.famille);
                     const note = brouillon.charges[exercice.id];
+                    const prevu = seriesPrevues(exercice, bloc);
+                    const enPartie = !cochee && note !== undefined; // des tours notés, pas encore tous
                     const sous = [exercice.volume, exercice.repos ? `repos ${exercice.repos}` : undefined, avertir ? 'si ça tire, on arrête' : undefined].filter(Boolean);
                     return (
                       <View key={exercice.id} style={[styles.exercice, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: THEME.bordure }]}>
@@ -167,11 +170,13 @@ export default function EcranSeance() {
                         >
                           {enCours && (
                             <Animated.View entering={APPARITION.delay(index * 40)} style={[styles.case, { borderColor: THEME.texte }, cochee && { backgroundColor: THEME.accent, borderColor: THEME.accent }]}>
-                              {cochee && (
+                              {cochee ? (
                                 <Animated.View entering={APPARITION}>
                                   <Icone nom="check" couleur={THEME.surAccent} taille={16} epaisseur={2.6} />
                                 </Animated.View>
-                              )}
+                              ) : enPartie ? (
+                                <Text style={[styleTexte(12, true), { color: THEME.texte }]}>{note.series.length}</Text>
+                              ) : null}
                             </Animated.View>
                           )}
                           <Animated.View layout={GLISSEMENT} style={{ flex: 1, opacity: cochee && !note ? 0.45 : 1 }}>
@@ -179,9 +184,13 @@ export default function EcranSeance() {
                             {sous.length > 0 && <Text style={[styleTexte(14), { color: THEME.texteDoux }]}>{sous.join(' · ')}</Text>}
                             {exercice.note ? <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 2 }]}>{exercice.note}</Text> : null}
                             {note ? (
-                              <Text style={[styleTexte(14, true), { color: THEME.texte, marginTop: 4 }]}>{resumeCharge(note)}</Text>
-                            ) : enCours && avecNote && cochees.has(exercice.id) ? (
-                              <Text style={[styleTexte(13), { color: THEME.texteDoux, marginTop: 4 }]}>Pas de note · toucher pour noter</Text>
+                              <Text style={[styleTexte(14, true), { color: THEME.texte, marginTop: 4 }]}>
+                                {enPartie && prevu ? `${note.series.length} sur ${maxSeries(prevu)} · ${resumeCharge(note, prevu, false)}` : resumeCharge(note, prevu)}
+                              </Text>
+                            ) : enCours && avecNote && !cochee ? (
+                              <Text style={[styleTexte(13), { color: THEME.texteDoux, marginTop: 4 }]}>
+                                À noter après chaque {prevu?.unite === 'série' ? 'série' : 'tour'}
+                              </Text>
                             ) : null}
                           </Animated.View>
                         </Pressable>

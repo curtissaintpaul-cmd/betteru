@@ -90,11 +90,18 @@ export function depuisLigneSeance(l: LigneSeance): Enregistrement {
   };
 }
 
-// Les charges reçues du casier : on ne garde que ce qui a la bonne forme.
+// Les charges reçues du casier : on ne garde que ce qui a la forme d'aujourd'hui (un poids par
+// tour). La base vérifie déjà tout ; ceci au cas où. (Pas d'import de « charges » à l'exécution :
+// les tests chargent ce fichier tel quel.)
 function chargesLues(valeur: unknown): Charge[] {
   if (!Array.isArray(valeur)) return [];
   return valeur.filter(
     (c): c is Charge =>
-      typeof c === 'object' && c !== null && typeof (c as Charge).exercice_id === 'string' && typeof (c as Charge).tout_fait === 'boolean',
+      typeof c === 'object' &&
+      c !== null &&
+      typeof (c as Charge).exercice_id === 'string' &&
+      Array.isArray((c as Charge).series) &&
+      (c as Charge).series.length > 0 &&
+      (c as Charge).series.every((x) => typeof x === 'object' && x !== null && typeof x.tout_fait === 'boolean'),
   );
 }

@@ -5,7 +5,7 @@
 // dans la file d'envoi. Une ligne n'est jamais modifiée ni effacée, seules ces cases changent.
 import * as SQLite from 'expo-sqlite';
 
-import type { Charge } from '../regles/charges';
+import { chargesLues } from '../regles/charges';
 import type { Enregistrement } from '../regles/partage';
 import type { Probleme, RaisonNonFaite, Ressenti } from '../regles/validation';
 
@@ -92,7 +92,7 @@ function base(): Promise<SQLite.SQLiteDatabase> {
 
 function depuisLigne(l: Ligne): EnAttente {
   const problemes = JSON.parse(l.problemes) as Probleme[];
-  const charges = JSON.parse(l.charges ?? '[]') as Charge[];
+  const charges = chargesLues(JSON.parse(l.charges ?? '[]'));
   return {
     id: l.id,
     seanceId: l.seance_id,

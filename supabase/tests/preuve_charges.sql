@@ -1,4 +1,4 @@
--- Preuve des règles des charges, à lancer sur le vrai projet (après la migration « charges »).
+-- Preuve des règles des charges, à lancer sur le vrai projet (après la migration « charges_par_tour »).
 --
 -- Un seul bloc qui finit par une erreur volontaire : la base ANNULE tout ce qu'il a écrit (des
 -- séances faites de test). Rien ne reste. Le message d'erreur contient le compte rendu.
@@ -9,9 +9,8 @@ declare
   n integer;
   compte_rendu text := '';
   echecs integer := 0;
-  bonne jsonb := '[{"exercice_id":"og-test-4","numero":30,"nom":"Rowing","poids_kg":20,"tout_fait":true,"baisse_serie":null,"baisse_kg":null},
-                   {"exercice_id":"og-test-5","numero":29,"nom":"Développé","poids_kg":24,"tout_fait":false,"baisse_serie":3,"baisse_kg":20},
-                   {"exercice_id":"og-test-6","numero":51,"nom":"Pompe","poids_kg":null,"tout_fait":false,"baisse_serie":2,"baisse_kg":null}]';
+  bonne jsonb := '[{"exercice_id":"og-test-4","numero":30,"nom":"Rowing","series":[{"poids_kg":12,"tout_fait":true},{"poids_kg":12,"tout_fait":true},{"poids_kg":10,"tout_fait":false}]},
+                   {"exercice_id":"og-test-5","numero":51,"nom":"Pompe","series":[{"poids_kg":null,"tout_fait":true}]}]';
   essai record;
 begin
   select id into moi from public.profils order by prenom limit 1;
@@ -25,15 +24,16 @@ begin
 
   insert into public.seances_faites (id, seance_id, jour, faite, ressenti, bien_passee, notee_le, charges, duree_min)
     values (gen_random_uuid(), 'og-test', current_date, true, 'moyen', true, now(), bonne, 52);
-  compte_rendu := compte_rendu || E'\nOK     séance faite avec 3 charges et 52 min : acceptée';
+  compte_rendu := compte_rendu || E'\nOK     séance faite avec 2 charges (4 tours) et 52 min : acceptée';
 
   for essai in
     select * from (values
-      ('poids de 500 kg', '[{"exercice_id":"x","poids_kg":500,"tout_fait":true,"baisse_serie":null,"baisse_kg":null}]'::jsonb),
-      ('tout fait mais avec une baisse', '[{"exercice_id":"x","poids_kg":20,"tout_fait":true,"baisse_serie":2,"baisse_kg":null}]'::jsonb),
-      ('pas tout fait sans la série', '[{"exercice_id":"x","poids_kg":20,"tout_fait":false,"baisse_serie":null,"baisse_kg":16}]'::jsonb),
-      ('clé « tout_fait » absente', '[{"exercice_id":"x","poids_kg":20,"baisse_serie":null,"baisse_kg":null}]'::jsonb),
-      ('poids écrit en texte', '[{"exercice_id":"x","poids_kg":"20","tout_fait":true,"baisse_serie":null,"baisse_kg":null}]'::jsonb),
+      ('poids de 500 kg', '[{"exercice_id":"x","series":[{"poids_kg":500,"tout_fait":true}]}]'::jsonb),
+      ('aucun tour', '[{"exercice_id":"x","series":[]}]'::jsonb),
+      ('21 tours', jsonb_build_array(jsonb_build_object('exercice_id','x','series',(select jsonb_agg(jsonb_build_object('poids_kg',10,'tout_fait',true)) from generate_series(1,21))))),
+      ('ancienne forme (une note par exercice)', '[{"exercice_id":"x","poids_kg":20,"tout_fait":true,"baisse_serie":null,"baisse_kg":null}]'::jsonb),
+      ('clé « tout_fait » absente d''un tour', '[{"exercice_id":"x","series":[{"poids_kg":20}]}]'::jsonb),
+      ('poids écrit en texte', '[{"exercice_id":"x","series":[{"poids_kg":"20","tout_fait":true}]}]'::jsonb),
       ('pas un tableau', '{"exercice_id":"x"}'::jsonb)
     ) as t(nom, charges)
   loop

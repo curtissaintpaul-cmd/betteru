@@ -5,13 +5,18 @@ import { test } from 'node:test';
 import {
   aNoter,
   chargeValide,
+  chargesLues,
   derniereCharge,
   dureeMesuree,
   lirePoids,
-  nombreSeries,
+  maxSeries,
+  nomSerie,
+  poidsPropose,
   resumeCharge,
+  seriesCompletes,
+  seriesPrevues,
 } from '../../src/regles/charges.ts';
-import { versLigneDuo, versLigneSeance } from '../../src/regles/partage.ts';
+import { depuisLigneSeance, versLigneDuo, versLigneSeance } from '../../src/regles/partage.ts';
 
 const travail = { titre: 'Haut du corps', finisher: false, format: '3 séries par exercice' };
 
@@ -24,11 +29,25 @@ test('à noter : travail et finisher, pas l’échauffement, la mobilité ni le 
   assert.equal(aNoter({ numero: 73 }, travail, 'cardio'), false);
 });
 
-test('nombre de séries : volume, puis format du bloc', () => {
-  assert.equal(nombreSeries({ volume: '3 × 10' }, travail), 3);
-  assert.equal(nombreSeries({ volume: '12' }, { format: '3 tours' }), 3);
-  assert.equal(nombreSeries({ volume: '15' }, { format: '3 à 4 tours, 1 min de repos' }), 4);
-  assert.equal(nombreSeries({ volume: '12' }, { format: 'AMRAP 20 min' }), null);
+test('tours prévus : volume, puis format du bloc', () => {
+  assert.deepEqual(seriesPrevues({ volume: '3 × 10' }, travail), { min: 3, max: 3, unite: 'série' });
+  assert.deepEqual(seriesPrevues({ volume: '12' }, { format: '3 tours' }), { min: 3, max: 3, unite: 'tour' });
+  assert.deepEqual(seriesPrevues({ volume: '15' }, { format: '3 à 4 tours, 1 min de repos' }), { min: 3, max: 4, unite: 'tour' });
+  assert.deepEqual(seriesPrevues({ volume: '30 s' }, { format: '2 à 3 tours de l’enchaînement' }), { min: 2, max: 3, unite: 'tour' });
+  assert.equal(seriesPrevues({ volume: '12' }, { format: 'AMRAP 20 min' }), null);
+  assert.equal(nomSerie(seriesPrevues({ volume: '3 × 10' }, travail), 2), 'Série 2');
+  assert.equal(nomSerie(null, 4), 'Tour 4');
+});
+
+test('coché au dernier tour : le minimum prévu, ou dès le premier tour d’un AMRAP', () => {
+  const trois = { min: 3, max: 3, unite: 'tour' };
+  const troisQuatre = { min: 3, max: 4, unite: 'tour' };
+  assert.equal(seriesCompletes(2, trois), false);
+  assert.equal(seriesCompletes(3, trois), true);
+  assert.equal(seriesCompletes(3, troisQuatre), true); // le 4e tour reste possible
+  assert.equal(maxSeries(troisQuatre), 4);
+  assert.equal(seriesCompletes(1, null), true);
+  assert.equal(maxSeries(null), 20);
 });
 
 test('poids saisi : virgule, vide = poids du corps, refus de l’illisible', () => {
@@ -40,34 +59,54 @@ test('poids saisi : virgule, vide = poids du corps, refus de l’illisible', () 
   assert.equal(lirePoids('400'), undefined);
 });
 
-const base = { exercice_id: 'og-1', numero: 30, nom: 'Rowing', poids_kg: 20, tout_fait: true, baisse_serie: null, baisse_kg: null };
+const tour = (poids_kg, tout_fait = true) => ({ poids_kg, tout_fait });
+const base = { exercice_id: 'og-1', numero: 30, nom: 'Rowing', series: [tour(12), tour(12), tour(12)] };
+const TOURS = { min: 3, max: 3, unite: 'tour' };
+const SERIES = { min: 3, max: 3, unite: 'série' };
 
 test('note valable', () => {
-  assert.equal(chargeValide(base, 3), true);
-  assert.equal(chargeValide({ ...base, poids_kg: null }, 3), true);
-  assert.equal(chargeValide({ ...base, tout_fait: false }, 3), false); // il faut la série
-  assert.equal(chargeValide({ ...base, tout_fait: false, baisse_serie: 3, baisse_kg: 16 }, 3), true);
-  assert.equal(chargeValide({ ...base, tout_fait: false, baisse_serie: 4 }, 3), false); // 3 séries seulement
-  assert.equal(chargeValide({ ...base, tout_fait: false, baisse_serie: 2, baisse_kg: 24 }, 3), false); // pas une baisse
-  assert.equal(chargeValide({ ...base, tout_fait: false, baisse_serie: 2 }, 3), true); // kg facultatif
-  assert.equal(chargeValide({ ...base, baisse_serie: 2 }, 3), false); // tout fait : pas de baisse
+  assert.equal(chargeValide(base), true);
+  assert.equal(chargeValide({ ...base, series: [tour(null)] }), true); // poids du corps
+  assert.equal(chargeValide({ ...base, series: [] }), false);
+  assert.equal(chargeValide({ ...base, series: [tour(400)] }), false);
+  assert.equal(chargeValide({ ...base, series: [tour(0)] }), false);
+  assert.equal(chargeValide({ ...base, series: Array.from({ length: 21 }, () => tour(10)) }), false);
+  assert.equal(chargeValide({ ...base, exercice_id: '' }), false);
 });
 
-test('résumé en clair', () => {
-  assert.equal(resumeCharge(base), '20 kg · tout fait');
-  assert.equal(resumeCharge({ ...base, poids_kg: 12.5 }), '12,5 kg · tout fait');
-  assert.equal(resumeCharge({ ...base, poids_kg: null }), 'Poids du corps · tout fait');
-  assert.equal(resumeCharge({ ...base, tout_fait: false, baisse_serie: 3, baisse_kg: 16 }), '20 kg · baissé à 16 kg à la série 3');
-  assert.equal(resumeCharge({ ...base, tout_fait: false, baisse_serie: 2 }), '20 kg · pas tout fait, à partir de la série 2');
+test('résumé en clair, tour par tour', () => {
+  assert.equal(resumeCharge(base, TOURS), '3 tours · 12 kg · tout fait');
+  assert.equal(resumeCharge({ ...base, series: [tour(12.5)] }, SERIES), '1 série · 12,5 kg · tout fait');
+  assert.equal(resumeCharge({ ...base, series: [tour(null), tour(null)] }, TOURS), '2 tours · poids du corps · tout fait');
+  assert.equal(resumeCharge({ ...base, series: [tour(12)] }, SERIES, false), '12 kg · tout fait');
+  assert.equal(resumeCharge({ ...base, series: [tour(null)] }, SERIES, false), 'Poids du corps · tout fait');
+  assert.equal(
+    resumeCharge({ ...base, series: [tour(12), tour(12), tour(10, false)] }, TOURS),
+    'T1 12 kg · T2 12 kg · T3 10 kg, pas tout fait',
+  );
+  assert.equal(resumeCharge({ ...base, series: [tour(20), tour(18)] }, SERIES), 'S1 20 kg · S2 18 kg');
+});
+
+test('poids proposé : le tour d’avant, sinon la dernière fois, sinon rien', () => {
+  assert.equal(poidsPropose([tour(12), tour(10)], { ...base, series: [tour(20)] }), 10);
+  assert.equal(poidsPropose([], { ...base, series: [tour(14), tour(12)] }), 14);
+  assert.equal(poidsPropose([], undefined), undefined);
+  assert.equal(poidsPropose([tour(null)], undefined), null);
+});
+
+test('relecture : l’ancienne forme (une note par exercice) est ignorée', () => {
+  const ancienne = { exercice_id: 'og-1', numero: 30, nom: 'Rowing', poids_kg: 20, tout_fait: true, baisse_serie: null, baisse_kg: null };
+  assert.deepEqual(chargesLues([ancienne, base]), [base]);
+  assert.deepEqual(chargesLues('pas un tableau'), []);
 });
 
 test('la dernière fois : seulement une séance faite, la plus récente', () => {
   const historique = [
-    { faite: true, noteeLe: '2026-11-30T18:00:00Z', charges: [{ ...base, poids_kg: 18 }] },
-    { faite: true, noteeLe: '2026-12-07T18:00:00Z', charges: [{ ...base, poids_kg: 20 }] },
-    { faite: false, noteeLe: '2026-12-10T18:00:00Z', charges: [{ ...base, poids_kg: 99 }] },
+    { faite: true, noteeLe: '2026-11-30T18:00:00Z', charges: [{ ...base, series: [tour(18)] }] },
+    { faite: true, noteeLe: '2026-12-07T18:00:00Z', charges: [{ ...base, series: [tour(20)] }] },
+    { faite: false, noteeLe: '2026-12-10T18:00:00Z', charges: [{ ...base, series: [tour(99)] }] },
   ];
-  assert.equal(derniereCharge(historique, 30)?.poids_kg, 20);
+  assert.equal(derniereCharge(historique, 30)?.series[0].poids_kg, 20);
   assert.equal(derniereCharge(historique, 31), undefined);
   assert.equal(derniereCharge(historique, null), undefined);
 });
@@ -93,4 +132,6 @@ test('confidentialité : les charges vont dans la séance privée, jamais dans l
   const pasFaite = { ...e, faite: false, raison: 'autre', ressenti: undefined, bienPassee: undefined };
   assert.deepEqual(versLigneSeance(pasFaite).charges, []);
   assert.equal(versLigneSeance(pasFaite).duree_min, null);
+  // Aller-retour par le casier : les tours reviennent tels quels.
+  assert.deepEqual(depuisLigneSeance(versLigneSeance(e)).charges, [base]);
 });

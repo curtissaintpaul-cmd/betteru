@@ -63,7 +63,8 @@ export default function Valider() {
   const cle = compte && seance ? cleBrouillon(compte, seance.id, jourLocal(new Date())) : null;
   const [brouillon] = useBrouillon(cle);
   // Seulement les notes des exercices encore cochés.
-  const charges = Object.values(brouillon.charges).filter((c) => brouillon.cochees.includes(c.exercice_id));
+  // Tout tour noté part, même si l'exercice n'a pas été fini : c'est ce qui a vraiment été fait.
+  const charges = Object.values(brouillon.charges).filter((c) => c.series.length > 0);
   const [fin] = useState(() => new Date()); // « Terminer » : la fin de la séance
   const duree = dureeMesuree(brouillon.commenceLe, fin);
   const [reponses, setReponses] = useState<Reponses>({});

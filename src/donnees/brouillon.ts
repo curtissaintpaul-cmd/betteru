@@ -1,11 +1,11 @@
-// La séance en cours, gardée sur l'iPhone : heure de début, cases cochées, charges notées.
+// La séance en cours, gardée sur l'iPhone : heure de début, cases cochées, charges notées tour par tour.
 //
 // Partagée entre l'écran de séance et le panneau de note (deux écrans, un seul brouillon), et
 // rangée dans la poche à chaque changement : si Expo Go se ferme en pleine séance, on reprend là
 // où on en était. Un brouillon par profil, par séance et par jour. Effacé à la validation.
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
-import type { Charge } from '../regles/charges';
+import { estCharge, type Charge } from '../regles/charges';
 import { effacerBrouillon, lireBrouillon, rangerBrouillon } from './poche';
 
 export type Brouillon = {
@@ -39,7 +39,11 @@ function lireTexte(texte: string): Brouillon | null {
     return {
       commenceLe: typeof b.commenceLe === 'string' ? b.commenceLe : null,
       cochees: Array.isArray(b.cochees) ? b.cochees.filter((c) => typeof c === 'string') : [],
-      charges: b.charges && typeof b.charges === 'object' ? b.charges : {},
+      // Une note d'essai de l'ancienne forme (une seule par exercice, 28/11) est ignorée.
+      charges:
+        b.charges && typeof b.charges === 'object'
+          ? Object.fromEntries(Object.entries(b.charges).filter(([, c]) => estCharge(c)))
+          : {},
     };
   } catch {
     return null;
