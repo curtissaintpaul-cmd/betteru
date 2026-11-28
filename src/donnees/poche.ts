@@ -64,6 +64,11 @@ CREATE TABLE IF NOT EXISTS brouillons (
   contenu    TEXT NOT NULL,
   mis_a_jour TEXT NOT NULL
 );
+-- Réglages de cet iPhone, par profil (rappel du matin…). Valeur JSON.
+CREATE TABLE IF NOT EXISTS reglages (
+  cle    TEXT PRIMARY KEY NOT NULL,          -- « rappel|<compte> »
+  valeur TEXT NOT NULL
+);
 -- Formes du jour (privées). On ajoute, on ne modifie pas : la plus récente du jour fait foi.
 CREATE TABLE IF NOT EXISTS formes (
   id           TEXT PRIMARY KEY NOT NULL,
@@ -282,4 +287,17 @@ export async function formesAEnvoyer(proprietaire: string): Promise<FormeDuJour[
 export async function cocherFormeEnvoyee(id: string): Promise<void> {
   const db = await base();
   await db.runAsync('UPDATE formes SET envoyee = 1 WHERE id = ?', id);
+}
+
+// ───────────── Réglages de cet iPhone ─────────────
+
+export async function lireReglage(cle: string): Promise<string | null> {
+  const db = await base();
+  const ligne = await db.getFirstAsync<{ valeur: string }>('SELECT valeur FROM reglages WHERE cle = ?', cle);
+  return ligne?.valeur ?? null;
+}
+
+export async function rangerReglage(cle: string, valeur: string): Promise<void> {
+  const db = await base();
+  await db.runAsync('INSERT OR REPLACE INTO reglages (cle, valeur) VALUES (?, ?)', cle, valeur);
 }

@@ -107,7 +107,7 @@ export default function Aujourdhui() {
               <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux }]}>{date}</Text>
               <Text style={[styleTitre(34), { color: THEME.texte, marginTop: 4 }]}>Bonjour {profil}</Text>
             </View>
-            <Touchable libelle="Changer de profil" onPress={() => router.replace('/')}>
+            <Touchable libelle="Ouvrir mon profil" onPress={() => router.push('/profil')}>
               <Image source={AVATARS[profil]} style={[styles.avatar, { borderColor: THEME.bordure }]} />
             </Touchable>
           </Animated.View>

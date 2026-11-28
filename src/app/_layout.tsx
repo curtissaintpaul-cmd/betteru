@@ -19,6 +19,7 @@ import { useChargerPolices } from '../apparence/polices';
 import { BibliothequeProvider } from '../donnees/bibliotheque';
 import { EtatProvider } from '../donnees/etat';
 import { FormeProvider } from '../donnees/forme';
+import { RappelProvider } from '../donnees/rappel';
 import { ProgrammeProvider } from '../donnees/programme';
 
 export default function Racine() {
@@ -31,6 +32,7 @@ export default function Racine() {
       <BibliothequeProvider>
       <ProgrammeProvider>
       <FormeProvider>
+      <RappelProvider>
       <StatusBar style="dark" />
       {/* Sous chaque écran : la couleur moyenne de la photo, jamais du blanc (pendant les fondus) */}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: fond.teinte } }}>
@@ -60,7 +62,17 @@ export default function Racine() {
         <Stack.Screen name="exercice/[numero]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="programme" options={{ presentation: 'modal' }} />
         <Stack.Screen name="forme" options={{ presentation: 'modal' }} />
+        <Stack.Screen
+          name="profil"
+          options={{
+            presentation: 'formSheet',
+            sheetAllowedDetents: 'fitToContents',
+            sheetGrabberVisible: true,
+            sheetCornerRadius: 32,
+          }}
+        />
       </Stack>
+      </RappelProvider>
       </FormeProvider>
       </ProgrammeProvider>
       </BibliothequeProvider>

@@ -127,10 +127,17 @@ test('gêne au genou : squat retiré, le reste allégé, rien d’ajouté', () =
   assert.ok(tous(a.seance).every((e) => avant.has(e.id))); // jamais un exercice nouveau
 });
 
-test('gêne à l’épaule : rowing, développé et échauffement du haut du dos retirés', () => {
+test('gêne à l’épaule : rowing et développé retirés, l’échauffement gardé en douceur', () => {
   const a = adapterSeance(seance(), forme({ gene: true, zone: 'epaule' }), ctx());
-  for (const n of ['Rowing haltère', 'Développé couché', 'Ouverture du dos']) assert.ok(!noms(a.seance).includes(n), n);
+  for (const n of ['Rowing haltère', 'Développé couché']) assert.ok(!noms(a.seance).includes(n), n);
   assert.ok(noms(a.seance).includes('Squat goblet'));
+  // L'échauffement reste, toujours (Curtis, 28/11) ; ce qui y sollicite la zone se fait en douceur.
+  const echauffement = a.seance.blocs[0];
+  assert.equal(echauffement.titre, 'Échauffement');
+  assert.deepEqual(echauffement.exercices.map((e) => e.nom), ['Ouverture du dos']);
+  assert.ok(echauffement.exercices[0].note.includes('En douceur à l’épaule'));
+  assert.ok(!a.retires.some((r) => r.nom === 'Ouverture du dos'));
+  assert.ok(a.changements.some((c) => c.startsWith('Échauffement gardé')));
 });
 
 test('gêne au ventre : abdos retirés (et le finisher l’est déjà en jaune)', () => {

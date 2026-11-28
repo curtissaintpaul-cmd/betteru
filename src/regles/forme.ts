@@ -7,7 +7,8 @@
 //                                        un cran plus léger sur la charge ;
 //   bleu   (deux ou trois mauvais)     → la récupération de la semaine (mobilité douce), ou repos.
 // La gêne passe avant tout : avec une zone, les exercices qui la sollicitent sont retirés et la
-// couleur est au mieux jaune ; sans zone, version récupération.
+// couleur est au mieux jaune ; sans zone, version récupération. L'échauffement est toujours gardé :
+// ce qui y sollicite la zone se fait en douceur.
 // Le temps disponible raccourcit ensuite [P6] : finisher, puis retour au calme, puis une série de
 // moins au travail principal. L'échauffement n'est jamais retiré.
 //
@@ -266,16 +267,32 @@ export function adapterSeance(seance: SeancePrevue, forme: FormeDuJour | null, c
     base = seance;
   }
 
-  // 1. Gêne : on retire ce qui sollicite la zone (partout, échauffement compris).
+  // 1. Gêne : on retire ce qui sollicite la zone, dans le doute aussi. Sauf l'échauffement, qu'on
+  //    garde toujours (Curtis, 28/11) : ses exercices qui sollicitent la zone se font en douceur.
   let blocs: Bloc[] = base.blocs.map((b) => ({ ...b, exercices: [...b.exercices] }));
   if (forme.gene && forme.zone) {
     const zone = forme.zone;
     const raison = `gêne ${NOM_ZONE[zone]}`;
-    blocs = blocs.map((b) => {
+    const premierTravail = blocs.findIndex((b) => ctx.estBlocDeTravail(b));
+    const estEchauffement = (i: number) => premierTravail > 0 && i < premierTravail; // avant le travail
+    let enDouceur = 0;
+    blocs = blocs.map((b, i) => {
+      const touche = (ex: ExercicePrevu) => sollicite(ex, ex.numero === null ? undefined : ctx.fiche(ex.numero), zone);
+      if (estEchauffement(i)) {
+        return {
+          ...b,
+          exercices: b.exercices.map((ex) => {
+            if (!touche(ex)) return ex;
+            enDouceur += 1;
+            const conseil = `En douceur ${NOM_ZONE[zone]} : sans douleur, sinon passe-le.`;
+            return { ...ex, note: [ex.note, conseil].filter(Boolean).join(' ') };
+          }),
+        };
+      }
       const gardes = b.exercices.filter((ex) => {
-        const touche = sollicite(ex, ex.numero === null ? undefined : ctx.fiche(ex.numero), zone);
-        if (touche) retires.push({ nom: ex.nom, raison });
-        return !touche;
+        const t = touche(ex);
+        if (t) retires.push({ nom: ex.nom, raison });
+        return !t;
       });
       // Les minutes du bloc suivent ce qui reste.
       const part = b.exercices.length === 0 ? 1 : gardes.length / b.exercices.length;
@@ -287,6 +304,7 @@ export function adapterSeance(seance: SeancePrevue, forme: FormeDuJour | null, c
     });
     blocs = blocs.filter((b) => b.exercices.length > 0);
     if (retires.length > 0) changements.push(`${retires.length} exercice${retires.length > 1 ? 's' : ''} retiré${retires.length > 1 ? 's' : ''} : ${raison}.`);
+    if (enDouceur > 0) changements.push(`Échauffement gardé : ${enDouceur > 1 ? 'les mouvements qui sollicitent' : 'le mouvement qui sollicite'} la zone se ${enDouceur > 1 ? 'font' : 'fait'} en douceur.`);
   }
 
   const plusLeger = (b: Bloc) => (ex: ExercicePrevu) => ctx.aNoter(ex, b);
