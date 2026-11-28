@@ -52,6 +52,7 @@ Dossier : `assets/prive/programmes/<lundi de départ>/` avec `curtis.json` et `m
   - un titre ;
   - l'objectif (une phrase) ;
   - la durée ;
+  - la difficulté (`difficulte`) : `facile` (mobilité, séance courte, charges légères), `moyenne` (travail complet à charge modérée) ou `soutenue` (volume ou intensité élevés, peu de repos). Elle s'affiche avant la séance : juge-la sur le contenu, pas sur une impression ;
   - des blocs (échauffement, travail principal…).
   Les exercices pointent vers leur fiche (`numero`), avec leur volume et leur source. Pioche dans les séances T/V et adapte-les. Respecte les objectifs de chacun (section 2 du PRD).
 - **Finisher de Curtis** : chaque open gym finit par un bloc `finisher: true`, `theme` parmi abdos, dos, isométrie et mobilité, `format` « 10 min … ». Le thème change d'une séance à l'autre.

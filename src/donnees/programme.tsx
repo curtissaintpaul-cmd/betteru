@@ -4,8 +4,8 @@
 //   reçoit que le sien (règle de la base).
 // - Il est gardé dans la poche de l'iPhone, par profil : à la salle sans réseau, la séance du jour
 //   s'ouvre quand même.
-// - À la connexion et à chaque retour dans l'app, une petite question au casier : « quel est mon
-//   dernier programme ? ». Ses séances ne sont téléchargées que si c'est un nouveau.
+// - À la connexion et à chaque retour dans l'app, on relit au casier le dernier programme et ses
+//   séances ; la poche et l'écran ne changent que si quelque chose a changé.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
@@ -39,7 +39,7 @@ async function dernierProgramme(): Promise<Programme | null> {
 async function seancesDe(programmeId: string): Promise<SeancePrevue[]> {
   const { data, error } = await supabase
     .from('seances_prevues')
-    .select('id, jour, nature, titre, objectif, duree_min, cle, blocs')
+    .select('id, jour, nature, titre, objectif, duree_min, difficulte, cle, blocs')
     .eq('programme', programmeId)
     .order('jour');
   if (error) throw new Error(error.message);
@@ -61,7 +61,7 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
   const [gardee, setGardee] = useState<Gardee | null>(null);
   const [cherche, setCherche] = useState<string | null>(null);
   const compteActuel = useRef(compte);
-  const idGarde = useRef<{ proprietaire: string; id: string | null } | null>(null);
+  const contenuGarde = useRef<{ proprietaire: string; contenu: string } | null>(null);
   const enCours = useRef(false);
   useEffect(() => {
     compteActuel.current = compte;
@@ -72,13 +72,15 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
     enCours.current = true;
     try {
       const entete = await dernierProgramme();
-      const connu = idGarde.current?.proprietaire === proprietaire ? idGarde.current.id : undefined;
-      if (connu !== undefined && (entete?.id ?? null) === connu) return true; // rien de neuf
+      // On relit toujours les séances (28 lignes au plus) : un programme corrigé en gardant le même
+      // identifiant (difficultés ajoutées le 28/11, correction en cours de semaine) arrive aussi.
       const programme = entete ? { ...entete, seances: await seancesDe(entete.id) } : null;
       if (compteActuel.current !== proprietaire) return false; // changement de profil entre-temps
+      const contenu = JSON.stringify(programme);
+      if (contenuGarde.current?.proprietaire === proprietaire && contenuGarde.current.contenu === contenu) return true; // rien de neuf
       const maintenant = new Date().toISOString();
-      await rangerProgramme(proprietaire, JSON.stringify(programme), maintenant);
-      idGarde.current = { proprietaire, id: programme?.id ?? null };
+      await rangerProgramme(proprietaire, contenu, maintenant);
+      contenuGarde.current = { proprietaire, contenu };
       setGardee({ proprietaire, programme, recuLe: maintenant });
       return true;
     } catch (erreur) {
@@ -98,7 +100,7 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
         const ligne = await lireProgramme(compte);
         const programme = ligne ? lireContenu(ligne.contenu) : undefined;
         if (actif && ligne && programme !== undefined) {
-          idGarde.current = { proprietaire: compte, id: programme?.id ?? null };
+          contenuGarde.current = { proprietaire: compte, contenu: ligne.contenu };
           setGardee({ proprietaire: compte, programme, recuLe: ligne.recueLe });
         }
       } catch (erreur) {

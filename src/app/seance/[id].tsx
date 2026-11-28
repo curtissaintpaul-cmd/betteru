@@ -1,5 +1,9 @@
 // La séance (PRD, section 7). Elle s'ouvre en zoom depuis sa carte, puis se transforme sur place :
-// « Avant » (les blocs et leurs exercices) → « Pendant » (une case à cocher par exercice).
+// « Avant » (expliquée : difficulté, muscles ciblés, à quoi sert chaque exercice, charge de la
+// dernière fois) → « Pendant » (liste allégée, une case à cocher par exercice).
+// Tant que rien n'est coché ni noté, on peut revenir à « Avant » (« Revoir les explications »), et
+// refermer la séance la remet d'elle-même à « Avant » (Curtis, 28/11 : séance ouverte pour voir,
+// les explications n'étaient plus accessibles).
 // On la referme en glissant vers le bas ou avec la croix : elle repart dans sa carte.
 //
 // Pendant la séance, toucher un exercice du travail principal ouvre sa note, tour par tour (poids,
@@ -12,19 +16,21 @@
 // montré (la préparation et la base l'ont déjà écarté ; ceci au cas où).
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { styleTexte, styleTitre } from '../../apparence/polices';
 import { THEME } from '../../apparence/themes';
 import { useBibliotheque } from '../../donnees/bibliotheque';
-import { cleBrouillon, useBrouillon } from '../../donnees/brouillon';
+import { cleBrouillon, lireBrouillonEnMemoire, useBrouillon } from '../../donnees/brouillon';
 import { useEtat } from '../../donnees/etat';
 import { useProgramme } from '../../donnees/programme';
 import { trouverSeance } from '../../donnees/seances';
 import { avecAvertissement } from '../../regles/bibliotheque';
-import { aNoter, maxSeries, resumeCharge, seriesPrevues } from '../../regles/charges';
+import { aNoter, derniereCharge, estBlocDeTravail, maxSeries, resumeCharge, seriesPrevues } from '../../regles/charges';
+import { difficulteEnClair, musclesCibles } from '../../regles/explication';
 import { exercicesVisibles, jourEnClair, type Bloc, type ExercicePrevu } from '../../regles/programme';
 import { jourLocal } from '../../regles/validation';
 import { FondFlou } from '../../ui/FondFlou';
@@ -43,11 +49,28 @@ export default function EcranSeance() {
   const { programme } = useProgramme();
   const seance = trouverSeance(id, programme);
   const marges = useSafeAreaInsets();
-  const { compte } = useEtat();
+  const { compte, validations } = useEtat();
   const aujourdhui = jourLocal(new Date());
-  const [brouillon, modifier] = useBrouillon(compte && seance ? cleBrouillon(compte, seance.id, aujourdhui) : null);
+  const cleSeance = compte && seance ? cleBrouillon(compte, seance.id, aujourdhui) : null;
+  const [brouillon, modifier] = useBrouillon(cleSeance);
   const enCours = brouillon.commenceLe !== null;
   const cochees = new Set(brouillon.cochees);
+  // Rien de fait : aucune case cochée, aucun tour noté.
+  const rienFait = brouillon.cochees.length === 0 && Object.keys(brouillon.charges).length === 0;
+  const pasCommencee = () => modifier((b) => ({ ...b, commenceLe: null }));
+
+  // Refermer une séance ouverte sans rien y faire la remet à « Avant » (lu dans le brouillon au
+  // moment de refermer, pas dans l'écran, qui peut avoir un temps de retard).
+  useEffect(
+    () => () => {
+      if (!cleSeance) return;
+      const b = lireBrouillonEnMemoire(cleSeance);
+      if (b.commenceLe !== null && b.cochees.length === 0 && Object.keys(b.charges).length === 0) {
+        modifier((avant) => ({ ...avant, commenceLe: null }));
+      }
+    },
+    [cleSeance, modifier],
+  );
   const bibliotheque = useBibliotheque();
 
   if (!seance) {
@@ -97,9 +120,18 @@ export default function EcranSeance() {
   const quand = seance.exemple ? 'Séance du jour · exemple' : jourEnClair(seance.jour, aujourdhui);
   const details = [
     seance.duree_min ? `${seance.duree_min} min` : undefined,
+    difficulteEnClair(seance.difficulte),
     `${total} exercice${total > 1 ? 's' : ''}`,
     seance.exemple ? 'séance T01 reçue, en attendant ton programme' : undefined,
   ].filter(Boolean);
+  // Muscles ciblés : d'après les fiches du travail principal (rien si les fiches ne disent rien).
+  const muscles = prudentSansBibliotheque
+    ? []
+    : musclesCibles(
+        blocs.map(({ bloc, visibles }) => ({ ...bloc, exercices: visibles })),
+        (numero) => bibliotheque.trouver(numero)?.fiche.muscles.liste,
+        estBlocDeTravail,
+      );
 
   return (
     <View style={styles.page}>
@@ -118,7 +150,7 @@ export default function EcranSeance() {
         </View>
 
         {/* L'étiquette change quand la séance commence */}
-        <View style={styles.etiquette}>
+        <View style={[styles.etiquette, styles.ligneEtiquette]}>
           {enCours ? (
             <Animated.Text key="en-cours" entering={FONDU_ENTREE} exiting={FONDU_SORTIE} style={[styleTexte(13, true), styles.capitale, { color: THEME.texte }]}>
               En cours · {cochees.size} sur {total}
@@ -128,10 +160,24 @@ export default function EcranSeance() {
               {quand}
             </Animated.Text>
           )}
+          {enCours && rienFait && (
+            <Animated.View entering={FONDU_ENTREE} exiting={FONDU_SORTIE}>
+              <Touchable libelle="Revoir les explications de la séance" onPress={pasCommencee}>
+                <Text style={[styleTexte(13, true), { color: THEME.texteDoux }]}>Revoir les explications</Text>
+              </Touchable>
+            </Animated.View>
+          )}
         </View>
         <Text style={[styleTitre(40), { color: THEME.texte, marginTop: 6 }]}>{seance.titre}</Text>
         {seance.objectif ? <Text style={[styleTexte(17), { color: THEME.texte, marginTop: 8 }]}>{seance.objectif}</Text> : null}
         <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 6 }]}>{details.join(' · ')}</Text>
+        {/* Sans animation de sortie : sur le web, elle laissait les blocs figés plus bas (banc, 28/11) */}
+        {!enCours && muscles.length > 0 && (
+          <Text style={[styleTexte(15), { color: THEME.texte, marginTop: 6 }]}>
+            <Text style={styleTexte(15, true)}>Muscles : </Text>
+            {muscles.join(', ')}
+          </Text>
+        )}
 
         {prudentSansBibliotheque ? (
           <Verre theme={THEME} rayon={24} relief style={[styles.bloc, { padding: 20 }]}>
@@ -142,7 +188,9 @@ export default function EcranSeance() {
         ) : (
           // Une seule arrivée pour tous les blocs : sur le web, une animation d'entrée par bloc
           // sort chaque bloc du flux et ils se chevauchent quand les cases apparaissent (banc, 28/11).
-          <Animated.View entering={arrivee(1)}>
+          // Sur le web, même une seule laisse les blocs figés (position absolue) : quand la ligne
+          // « Muscles » disparaît à l'ouverture, un trou restait au-dessus. Arrivée sur iPhone seulement.
+          <Animated.View entering={Platform.OS === 'web' ? undefined : arrivee(1)}>
           {blocs.map(({ bloc, visibles }, numeroBloc) =>
             visibles.length === 0 ? null : (
               <View key={numeroBloc}>
@@ -156,6 +204,8 @@ export default function EcranSeance() {
                     const note = brouillon.charges[exercice.id];
                     const prevu = seriesPrevues(exercice, bloc);
                     const enPartie = !cochee && note !== undefined; // des tours notés, pas encore tous
+                    const derniere = avecNote ? derniereCharge(validations, exercice.numero) : undefined;
+                    const sert = !enCours ? fiche?.fiche.objectif.texte : undefined; // à quoi il sert, avant seulement
                     const sous = [exercice.volume, exercice.repos ? `repos ${exercice.repos}` : undefined, avertir ? 'si ça tire, on arrête' : undefined].filter(Boolean);
                     return (
                       <View key={exercice.id} style={[styles.exercice, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: THEME.bordure }]}>
@@ -182,7 +232,13 @@ export default function EcranSeance() {
                           <Animated.View layout={GLISSEMENT} style={{ flex: 1, opacity: cochee && !note ? 0.45 : 1 }}>
                             <Text style={[styleTexte(18, true), { color: THEME.texte }]}>{exercice.nom}</Text>
                             {sous.length > 0 && <Text style={[styleTexte(14), { color: THEME.texteDoux }]}>{sous.join(' · ')}</Text>}
+                            {sert ? <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 4 }]}>{sert}</Text> : null}
                             {exercice.note ? <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 2 }]}>{exercice.note}</Text> : null}
+                            {derniere && !note ? (
+                              <Text style={[styleTexte(14, !enCours), { color: enCours ? THEME.texteDoux : THEME.texte, marginTop: 4 }]}>
+                                Dernière fois : {resumeCharge(derniere, prevu)}
+                              </Text>
+                            ) : null}
                             {note ? (
                               <Text style={[styleTexte(14, true), { color: THEME.texte, marginTop: 4 }]}>
                                 {enPartie && prevu ? `${note.series.length} sur ${maxSeries(prevu)} · ${resumeCharge(note, prevu, false)}` : resumeCharge(note, prevu)}
@@ -254,6 +310,7 @@ const styles = StyleSheet.create({
   barreHaut: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 12 },
   rond: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   etiquette: { height: 20, justifyContent: 'center' },
+  ligneEtiquette: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   capitale: { textTransform: 'uppercase', letterSpacing: 0.8 },
   bloc: { marginTop: 18, paddingHorizontal: 20, paddingTop: 16 },
   titreBloc: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 10 },

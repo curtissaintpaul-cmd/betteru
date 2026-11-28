@@ -26,12 +26,17 @@ export const SERIES_MAX = 20;
 const TITRES_SANS_CHARGE = /échauffement|retour au calme|étirement|mobilité/i;
 
 // À noter : un exercice de travail ou du finisher, hors mobilité et cardio (pas de kg qui ait du sens).
+// Bloc de travail : tout sauf l'échauffement, le retour au calme et les étirements (le finisher compte).
+export function estBlocDeTravail(bloc: Pick<Bloc, 'titre' | 'finisher'>): boolean {
+  return bloc.finisher || !TITRES_SANS_CHARGE.test(bloc.titre);
+}
+
 export function aNoter(
   exercice: Pick<ExercicePrevu, 'numero'>,
   bloc: Pick<Bloc, 'titre' | 'finisher'>,
   famille: Exercice['famille'] | undefined,
 ): boolean {
-  if (!bloc.finisher && TITRES_SANS_CHARGE.test(bloc.titre)) return false;
+  if (!estBlocDeTravail(bloc)) return false;
   if (exercice.numero === null) return true;
   return famille !== 'mobilite' && famille !== 'cardio';
 }

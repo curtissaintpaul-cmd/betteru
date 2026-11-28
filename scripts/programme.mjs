@@ -120,7 +120,7 @@ for (const { prenom, p } of programmes) {
         else if (s.nature === 'course') md += `- ${date(jour)} : course · ${s.titre}${s.cle ? ' (clé)' : ''}\n`;
         else {
           const lourd = estJambesLourdes(s, bibliotheque) ? ' · jambes lourdes' : '';
-          md += `- ${date(jour)} : **open gym · ${s.titre}** (${s.duree_min} min${lourd})\n`;
+          md += `- ${date(jour)} : **open gym · ${s.titre}** (${s.duree_min} min · ${s.difficulte ?? 'difficulté ?'}${lourd})\n`;
           for (const b of s.blocs) {
             const noms = b.exercices.map((e) => {
               const fiche = e.numero === null ? null : parNumero.get(e.numero);
@@ -144,9 +144,9 @@ for (const { prenom, p } of programmes) {
   sql += `insert into public.programmes (id, proprietaire, du, au, prepare_le, resume) values (${q(p.id)}, ${qui}, ${q(p.du)}, ${q(p.au)}, ${q(p.prepare_le)}, ${q(p.resume)});\n`;
   const lignes = p.seances.map(
     (s) =>
-      `(${q(p.id)}, ${q(s.id)}, ${qui}, ${q(s.jour)}, ${q(s.nature)}, ${q(s.titre)}, ${q(s.objectif)}, ${s.duree_min ?? 'null'}, ${s.cle}, ${q(JSON.stringify(s.blocs))}::jsonb)`,
+      `(${q(p.id)}, ${q(s.id)}, ${qui}, ${q(s.jour)}, ${q(s.nature)}, ${q(s.titre)}, ${q(s.objectif)}, ${s.duree_min ?? 'null'}, ${q(s.difficulte ?? null)}, ${s.cle}, ${q(JSON.stringify(s.blocs))}::jsonb)`,
   );
-  sql += `insert into public.seances_prevues (programme, id, proprietaire, jour, nature, titre, objectif, duree_min, cle, blocs) values\n${lignes.join(',\n')};\n`;
+  sql += `insert into public.seances_prevues (programme, id, proprietaire, jour, nature, titre, objectif, duree_min, difficulte, cle, blocs) values\n${lignes.join(',\n')};\n`;
 }
 sql += 'commit;\n';
 writeFileSync(join(dossier, 'chargement.sql'), sql);

@@ -25,7 +25,7 @@ const BIBLIO = [
 
 const ex = (id, numero, source = 'T01') => ({ id, numero, nom: `exo ${id}`, volume: '3 × 10', repos: null, note: null, source });
 const bloc = (exercices, extra = {}) => ({ titre: 'Bloc', format: '3 tours', finisher: false, theme: null, exercices, ...extra });
-const og = (id, jour, blocs, extra = {}) => ({ id, jour, nature: 'open-gym', titre: id, objectif: 'objectif', duree_min: 45, cle: false, blocs, ...extra });
+const og = (id, jour, blocs, extra = {}) => ({ id, jour, nature: 'open-gym', titre: id, objectif: 'objectif', duree_min: 45, difficulte: 'moyenne', cle: false, blocs, ...extra });
 const cours = (jour) => ({ id: `cours-${jour}`, jour, nature: 'cours', titre: 'WOD', objectif: null, duree_min: 60, cle: false, blocs: [] });
 const course = (jour, cle) => ({ id: `course-${jour}`, jour, nature: 'course', titre: cle ? 'Sortie longue' : 'Footing', objectif: null, duree_min: null, cle, blocs: [] });
 
@@ -179,4 +179,13 @@ test('dates en clair sans « aujourd’hui » : jamais de plantage', async () =>
   assert.equal(jourEnClair('2026-12-03', null), 'jeudi 3 décembre');
   assert.equal(jourEnClair('2026-12-03', ''), 'jeudi 3 décembre');
   assert.equal(jourEnClair('pas une date', '2026-12-03'), 'pas une date');
+});
+
+test('difficulté : écrite pour chaque open gym, et seulement pour eux', () => {
+  const sans = programme((s) => s.map((x, i) => (i === 0 ? { ...x, difficulte: null } : x)));
+  assert.ok(controlerProgramme(sans, CURTIS).refus.some((m) => m.includes('difficulté manquante')));
+  const inventee = programme((s) => s.map((x, i) => (i === 0 ? { ...x, difficulte: 'extrême' } : x)));
+  assert.ok(controlerProgramme(inventee, CURTIS).refus.some((m) => m.includes('difficulté manquante')));
+  const surUnCours = programme((s) => s.map((x) => (x.nature === 'cours' ? { ...x, difficulte: 'facile' } : x)));
+  assert.ok(controlerProgramme(surUnCours, CURTIS).refus.some((m) => m.includes('réservée aux open gym')));
 });

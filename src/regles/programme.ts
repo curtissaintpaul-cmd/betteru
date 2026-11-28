@@ -12,6 +12,9 @@ import type { Exercice, Famille, Vigilance } from './bibliotheque';
 // course : une sortie du plan RunCoach (Curtis seulement), recopiée pour placer le reste autour.
 export type Nature = 'open-gym' | 'cours' | 'course';
 export type ThemeFinisher = 'abdos' | 'dos' | 'isometrie' | 'mobilite';
+// Écrite par le coach à la préparation, pour chaque open gym (PRD, section 7 « Avant »).
+export type Difficulte = 'facile' | 'moyenne' | 'soutenue';
+export const DIFFICULTES: readonly Difficulte[] = ['facile', 'moyenne', 'soutenue'];
 
 export type ExercicePrevu = {
   id: string;
@@ -38,6 +41,7 @@ export type SeancePrevue = {
   titre: string;
   objectif: string | null;
   duree_min: number | null;
+  difficulte?: Difficulte | null; // open gym seulement ; absente d'un programme gardé avant le 28/11
   cle: boolean; // course : séance d'allure ou sortie longue (pas de jambes lourdes la veille)
   blocs: Bloc[];
 };
@@ -123,6 +127,7 @@ export function controlerProgramme(p: Programme, ctx: Contexte): Controle {
     if (s.jour < p.du || s.jour > p.au) refus.push(`${s.id} : le ${s.jour} est hors du programme.`);
     if (s.nature !== 'course' && s.cle) refus.push(`${s.id} : seule une course peut être « clé ».`);
     if (s.nature !== 'open-gym' && s.blocs.length > 0) refus.push(`${s.id} : un ${s.nature} n'a pas de contenu préparé.`);
+    if (s.nature !== 'open-gym' && s.difficulte) refus.push(`${s.id} : la difficulté est réservée aux open gym.`);
   }
 
   // Par semaine : 2 open gym, au moins un jour de repos complet.
@@ -144,6 +149,7 @@ export function controlerProgramme(p: Programme, ctx: Contexte): Controle {
     if (s.duree_min === null || s.duree_min < 10 || s.duree_min > 120) refus.push(`${s.id} : durée prévue manquante ou hors limites.`);
     if (!s.objectif) remarques.push(`${s.id} : pas d'objectif écrit.`);
     if (s.blocs.length === 0) refus.push(`${s.id} : séance vide.`);
+    if (!s.difficulte || !DIFFICULTES.includes(s.difficulte)) refus.push(`${s.id} : difficulté manquante (facile, moyenne ou soutenue).`);
 
     // Jour double (P4) : course + open gym → l'open gym est court (30 min max) ou de la mobilité.
     if (memeJour.some((x) => x.nature === 'course')) {
