@@ -5,7 +5,7 @@
 // - la carte de séance s'ouvre en zoom (le zoom natif d'iOS) ;
 // - au retour d'une séance validée, la carte « Cette semaine » se met à jour sous tes yeux.
 import * as Haptics from 'expo-haptics';
-import { Link, router } from 'expo-router';
+import { Link, Redirect, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated as AnimatedRN, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutUp, ZoomIn } from 'react-native-reanimated';
@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AVATARS } from '../../apparence/images';
 import { styleTexte, styleTitre } from '../../apparence/polices';
 import { FORMES, THEME, type Forme } from '../../apparence/themes';
+import { useBibliotheque } from '../../donnees/bibliotheque';
 import { useEtat } from '../../donnees/etat';
 import { SEANCES } from '../../donnees/seances';
 import { jourLocal, seancesFaites, semaineEnCours } from '../../regles/validation';
@@ -31,9 +32,10 @@ const APRES_RETOUR = 450;
 
 export default function Aujourdhui() {
   const marges = useSafeAreaInsets();
-  const { profil, validations } = useEtat();
+  const { pret, profil, validations, enAttente } = useEtat();
   const [defilement] = useState(() => new AnimatedRN.Value(0));
   const [forme, setForme] = useState<Forme>('en-forme');
+  const bibliotheque = useBibliotheque();
   const etat = FORMES[forme];
   const maintenant = new Date();
   const date = maintenant.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -45,6 +47,9 @@ export default function Aujourdhui() {
   );
 
   const changerForme = () => setForme(ORDRE_FORMES[(ORDRE_FORMES.indexOf(forme) + 1) % ORDRE_FORMES.length]);
+
+  // Personne n'est connecté sur cet iPhone : retour à l'accueil pour choisir son profil.
+  if (!profil) return pret ? <Redirect href="/" /> : null;
 
   const petit = (fort = false) => [styleTexte(13, fort), { color: THEME.texteDoux }];
   const corps = (fort = false) => [styleTexte(16, fort), { color: THEME.texte }];
@@ -140,7 +145,29 @@ export default function Aujourdhui() {
 
           {/* Suivi de la semaine : uniquement ce qui a réellement été validé */}
           <Animated.View entering={arrivee(3)}>
-            <CarteSemaine semaine={semaine} faites={faites} />
+            <CarteSemaine semaine={semaine} faites={faites} enAttente={enAttente} />
+          </Animated.View>
+
+          {/* Bibliothèque : toutes les fiches exercices permises à ce profil */}
+          <Animated.View entering={arrivee(4)}>
+            <Touchable libelle="Ouvrir les exercices" onPress={() => router.push('/exercices')}>
+              <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+                <View style={styles.ligne}>
+                  <Icone nom="book-2" couleur={THEME.texte} taille={22} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={corps(true)}>Exercices</Text>
+                    <Text style={petit()}>
+                      {bibliotheque.statut === 'prete'
+                        ? `${bibliotheque.exercices.length} fiches · comment faire chaque mouvement`
+                        : bibliotheque.statut === 'indisponible'
+                          ? 'Arrive à la première ouverture avec du réseau'
+                          : 'Ouverture…'}
+                    </Text>
+                  </View>
+                  <Icone nom="chevron-right" couleur={THEME.texte} taille={18} />
+                </View>
+              </Verre>
+            </Touchable>
           </Animated.View>
         </AnimatedRN.ScrollView>
       </View>
@@ -148,9 +175,9 @@ export default function Aujourdhui() {
   );
 }
 
-type PropsSemaine = { semaine: ReturnType<typeof semaineEnCours>; faites: number };
+type PropsSemaine = { semaine: ReturnType<typeof semaineEnCours>; faites: number; enAttente: number };
 
-function CarteSemaine({ semaine, faites }: PropsSemaine) {
+function CarteSemaine({ semaine, faites, enAttente }: PropsSemaine) {
   // Animations de base de React Native (pas useAnimatedStyle de Reanimated : il plante dans le
   // moteur de Snack, vu au banc d'essai le 27/11).
   const [echelle] = useState(() => new AnimatedRN.Value(1));
@@ -215,7 +242,11 @@ function CarteSemaine({ semaine, faites }: PropsSemaine) {
           ))}
         </View>
         <Text style={[styleTexte(13), { color: THEME.texteDoux, marginTop: 12 }]}>
-          {faites === 0 ? 'Rien de validé pour l’instant cette semaine.' : 'Seulement ce que tu as validé dans l’app.'}
+          {enAttente > 0
+            ? 'Enregistré sur l’iPhone. Envoi au casier dès que le réseau revient.'
+            : faites === 0
+              ? 'Rien de validé pour l’instant cette semaine.'
+              : 'Seulement ce que tu as validé dans l’app.'}
         </Text>
       </Verre>
     </AnimatedRN.View>

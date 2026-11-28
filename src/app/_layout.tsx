@@ -4,6 +4,8 @@
 //   (onglets)/         la barre d'onglets ; pour l'instant seulement Aujourd'hui
 //   seance/[id]        la séance : ouverte en zoom depuis sa carte, puis « en cours »
 //   seance/valider     la feuille de fin de séance (faite, ressenti, bien passée)
+//   exercices          la liste des exercices (bibliothèque), depuis Aujourd'hui
+//   exercice/[numero]  une fiche exercice, en feuille, depuis la séance ou la liste
 // En tout premier : complète le nom d'adresse avant que la navigation démarre (voir le fichier).
 import '../plateforme/nomAdresse';
 
@@ -12,6 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { useFond } from '../apparence/images';
 import { useChargerPolices } from '../apparence/polices';
+import { BibliothequeProvider } from '../donnees/bibliotheque';
 import { EtatProvider } from '../donnees/etat';
 
 export default function Racine() {
@@ -21,6 +24,7 @@ export default function Racine() {
 
   return (
     <EtatProvider>
+      <BibliothequeProvider>
       <StatusBar style="dark" />
       {/* Sous chaque écran : la couleur moyenne de la photo, jamais du blanc (pendant les fondus) */}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: fond.teinte } }}>
@@ -36,7 +40,11 @@ export default function Racine() {
             sheetCornerRadius: 32,
           }}
         />
+        <Stack.Screen name="exercices/index" />
+        {/* Feuille iOS classique : elle glisse par-dessus et se referme en la tirant vers le bas */}
+        <Stack.Screen name="exercice/[numero]" options={{ presentation: 'modal' }} />
       </Stack>
+      </BibliothequeProvider>
     </EtatProvider>
   );
 }

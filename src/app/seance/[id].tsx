@@ -10,7 +10,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { styleTexte, styleTitre } from '../../apparence/polices';
 import { THEME } from '../../apparence/themes';
+import { useBibliotheque } from '../../donnees/bibliotheque';
 import { trouverSeance, type Exercice } from '../../donnees/seances';
+import { avecAvertissement } from '../../regles/bibliotheque';
 import { FondFlou } from '../../ui/FondFlou';
 import { Icone } from '../../ui/Icone';
 import { APPARITION, arrivee, COURBE, DUREE, GLISSEMENT } from '../../ui/mouvement';
@@ -26,6 +28,7 @@ export default function EcranSeance() {
   const marges = useSafeAreaInsets();
   const [enCours, setEnCours] = useState(false);
   const [cochees, setCochees] = useState<ReadonlySet<string>>(new Set());
+  const bibliotheque = useBibliotheque();
 
   if (!seance) {
     return (
@@ -48,6 +51,8 @@ export default function EcranSeance() {
       return apres;
     });
   };
+
+  const ouvrirFiche = (numero: number) => router.push(`/exercice/${numero}`);
 
   const commencer = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -86,37 +91,50 @@ export default function EcranSeance() {
         </View>
         <Text style={[styleTitre(40), { color: THEME.texte, marginTop: 6 }]}>{seance.titre}</Text>
         <Text style={[styleTexte(16), { color: THEME.texteDoux, marginTop: 4 }]}>
-          {seance.exercices.length} exercices{seance.exemple ? ' neutres, pour essayer le mouvement' : ''}
+          {seance.exercices.length} exercices{seance.exemple ? ' · séance T01 reçue, en attendant ton programme' : ''}
         </Text>
 
         <Animated.View entering={arrivee(1)}>
           <Verre theme={THEME} rayon={26} relief style={styles.liste}>
             {seance.exercices.map((exercice, index) => {
               const cochee = cochees.has(exercice.id);
+              const fiche = exercice.numero !== undefined ? bibliotheque.trouver(exercice.numero) : undefined;
+              const avertir = fiche ? avecAvertissement(fiche, bibliotheque.prudent) : false;
               return (
-                <Pressable
-                  key={exercice.id}
-                  disabled={!enCours}
-                  accessibilityRole={enCours ? 'checkbox' : undefined}
-                  accessibilityState={enCours ? { checked: cochee } : undefined}
-                  accessibilityLabel={exercice.nom}
-                  onPress={() => basculer(exercice)}
-                  style={[styles.exercice, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: THEME.bordure }]}
-                >
-                  {enCours && (
-                    <Animated.View entering={APPARITION.delay(index * 40)} style={[styles.case, { borderColor: THEME.texte }, cochee && { backgroundColor: THEME.accent, borderColor: THEME.accent }]}>
-                      {cochee && (
-                        <Animated.View entering={APPARITION}>
-                          <Icone nom="check" couleur={THEME.surAccent} taille={16} epaisseur={2.6} />
-                        </Animated.View>
+                <View key={exercice.id} style={[styles.exercice, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: THEME.bordure }]}>
+                  {/* Avant la séance, toucher un exercice ouvre sa fiche ; pendant, il se coche */}
+                  <Pressable
+                    disabled={!enCours && !fiche}
+                    accessibilityRole={enCours ? 'checkbox' : fiche ? 'button' : undefined}
+                    accessibilityState={enCours ? { checked: cochee } : undefined}
+                    accessibilityLabel={enCours ? exercice.nom : `${exercice.nom}, ouvrir la fiche`}
+                    onPress={() => (enCours ? basculer(exercice) : fiche && ouvrirFiche(fiche.numero))}
+                    style={styles.exerciceToucher}
+                  >
+                    {enCours && (
+                      <Animated.View entering={APPARITION.delay(index * 40)} style={[styles.case, { borderColor: THEME.texte }, cochee && { backgroundColor: THEME.accent, borderColor: THEME.accent }]}>
+                        {cochee && (
+                          <Animated.View entering={APPARITION}>
+                            <Icone nom="check" couleur={THEME.surAccent} taille={16} epaisseur={2.6} />
+                          </Animated.View>
+                        )}
+                      </Animated.View>
+                    )}
+                    <Animated.View layout={GLISSEMENT} style={{ flex: 1, opacity: cochee ? 0.45 : 1 }}>
+                      <Text style={[styleTexte(18, true), { color: THEME.texte }]}>{exercice.nom}</Text>
+                      {(exercice.volume || avertir) && (
+                        <Text style={[styleTexte(14), { color: THEME.texteDoux }]}>
+                          {[exercice.volume, avertir ? 'si ça tire, on arrête' : undefined].filter(Boolean).join(' · ')}
+                        </Text>
                       )}
                     </Animated.View>
+                  </Pressable>
+                  {fiche && (
+                    <Touchable libelle={`Fiche de ${exercice.nom}`} onPress={() => ouvrirFiche(fiche.numero)} style={styles.info}>
+                      <Icone nom={avertir ? 'alert-triangle' : 'info-circle'} couleur={avertir ? '#E8833A' : THEME.texteDoux} taille={22} />
+                    </Touchable>
                   )}
-                  <Animated.View layout={GLISSEMENT} style={{ flex: 1 }}>
-                    <Text style={[styleTexte(18, true), { color: THEME.texte, opacity: cochee ? 0.45 : 1 }]}>{exercice.nom}</Text>
-                  </Animated.View>
-                  {!enCours && <Text style={[styleTexte(14), { color: THEME.texteDoux }]}>{index + 1}</Text>}
-                </Pressable>
+                </View>
               );
             })}
           </Verre>
@@ -153,7 +171,9 @@ const styles = StyleSheet.create({
   etiquette: { height: 20, justifyContent: 'center' },
   capitale: { textTransform: 'uppercase', letterSpacing: 0.8 },
   liste: { marginTop: 24, paddingHorizontal: 20 },
-  exercice: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64 },
+  exercice: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 68 },
+  exerciceToucher: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
+  info: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   case: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   pied: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20 },
   bouton: { height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

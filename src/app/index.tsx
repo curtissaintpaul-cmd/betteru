@@ -1,11 +1,13 @@
 // Accueil façon Netflix (PRD, section 10) : la photo en haut, les deux profils sur une vitre
-// dépolie en bas. Toucher un profil ouvre Aujourd'hui, en fondu.
+// dépolie en bas. Toucher le profil connecté sur cet iPhone ouvre Aujourd'hui, en fondu ; toucher
+// un autre profil transforme la vitre en demande de code (voir ui/PanneauCode.tsx).
 //
 // La photo est affichée sur toute la largeur de l'écran, sans être agrandie : on la voit en
 // entier. Son bas se fond dans une version floutée d'elle-même, qui remplit le reste de l'écran.
 import { BlurView } from 'expo-blur';
 import { router } from 'expo-router';
-import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useState } from 'react';
+import { Image, KeyboardAvoidingView, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -17,6 +19,7 @@ import { useEtat } from '../donnees/etat';
 import { ContourIrise } from '../ui/ContourIrise';
 import { Masque } from '../ui/Masque';
 import { arrivee } from '../ui/mouvement';
+import { PanneauCode } from '../ui/PanneauCode';
 import { Touchable } from '../ui/Touchable';
 
 const RAYON_VITRE = 36;
@@ -26,12 +29,15 @@ export default function Accueil() {
   const marges = useSafeAreaInsets();
   const ecran = useWindowDimensions();
   const fond = useFond();
-  const { choisirProfil } = useEtat();
+  const { pret, profil: connecte } = useEtat();
+  const [choisi, setChoisi] = useState<Profil | null>(null);
   const hauteurAffichee = Math.round(ecran.width * fond.proportion);
 
+  const entrer = () => router.replace('/aujourdhui');
   const ouvrir = (profil: Profil) => {
-    choisirProfil(profil);
-    router.replace('/aujourdhui');
+    if (!pret) return; // la session de l'iPhone se lit en une fraction de seconde au lancement
+    if (profil === connecte) entrer();
+    else setChoisi(profil);
   };
 
   return (
@@ -57,33 +63,42 @@ export default function Accueil() {
         <Image source={fond.source} style={{ width: ecran.width, height: hauteurAffichee }} />
       </Masque>
 
-      <View style={[styles.vitre, FORME_VITRE, { paddingBottom: marges.bottom + 40 }]}>
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, FORME_VITRE, styles.coupe]}>
-          <BlurView intensity={40} tint="systemUltraThinMaterialLight" style={StyleSheet.absoluteFill} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: THEME.voile, opacity: 0.62 }]} />
-        </View>
-        <ContourIrise variante="reflet" forme={FORME_VITRE} bordBas={false} suitLeDefilement={false} />
+      {/* Le clavier du code pousse la vitre vers le haut au lieu de la cacher */}
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={[styles.vitre, FORME_VITRE, { paddingBottom: marges.bottom + 40 }]}>
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, FORME_VITRE, styles.coupe]}>
+            <BlurView intensity={40} tint="systemUltraThinMaterialLight" style={StyleSheet.absoluteFill} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: THEME.voile, opacity: 0.62 }]} />
+          </View>
+          <ContourIrise variante="reflet" forme={FORME_VITRE} bordBas={false} suitLeDefilement={false} />
 
-        <Animated.Text entering={arrivee(0)} style={[styleTitre(52), { color: THEME.texte }]}>
-          BetterU
-        </Animated.Text>
-        <Animated.Text entering={arrivee(1)} style={[styleTexte(17), { color: THEME.texteDoux, marginTop: 6 }]}>
-          Qui s’entraîne aujourd’hui ?
-        </Animated.Text>
+          {choisi ? (
+            <PanneauCode key={choisi} profil={choisi} onEntre={entrer} onAnnuler={() => setChoisi(null)} />
+          ) : (
+            <>
+              <Animated.Text entering={arrivee(0)} style={[styleTitre(52), { color: THEME.texte }]}>
+                BetterU
+              </Animated.Text>
+              <Animated.Text entering={arrivee(1)} style={[styleTexte(17), { color: THEME.texteDoux, marginTop: 6 }]}>
+                Qui s’entraîne aujourd’hui ?
+              </Animated.Text>
 
-        <View style={styles.profils}>
-          {(Object.keys(AVATARS) as Profil[]).map((profil, rang) => (
-            <Animated.View key={profil} entering={arrivee(2 + rang)}>
-              <Touchable libelle={`Ouvrir le profil de ${profil}`} onPress={() => ouvrir(profil)}>
-                <View style={styles.profil}>
-                  <Image source={AVATARS[profil]} style={[styles.avatar, { borderColor: THEME.bordure }]} />
-                  <Text style={[styleTexte(16, true), { color: THEME.texte, marginTop: 12 }]}>{profil}</Text>
-                </View>
-              </Touchable>
-            </Animated.View>
-          ))}
+              <View style={styles.profils}>
+                {(Object.keys(AVATARS) as Profil[]).map((profil, rang) => (
+                  <Animated.View key={profil} entering={arrivee(2 + rang)}>
+                    <Touchable libelle={`Ouvrir le profil de ${profil}`} onPress={() => ouvrir(profil)}>
+                      <View style={styles.profil}>
+                        <Image source={AVATARS[profil]} style={[styles.avatar, { borderColor: THEME.bordure }]} />
+                        <Text style={[styleTexte(16, true), { color: THEME.texte, marginTop: 12 }]}>{profil}</Text>
+                      </View>
+                    </Touchable>
+                  </Animated.View>
+                ))}
+              </View>
+            </>
+          )}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </View>
   );
 }

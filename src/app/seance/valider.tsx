@@ -55,15 +55,29 @@ export default function Valider() {
   const marges = useSafeAreaInsets();
   const { ajouterValidation } = useEtat();
   const [reponses, setReponses] = useState<Reponses>({});
-  const complet = reponsesCompletes(reponses);
+  const [envoi, setEnvoi] = useState(false);
+  const [erreur, setErreur] = useState(false);
+  const complet = reponsesCompletes(reponses) && !envoi;
 
   const repondre = (changement: Partial<Reponses>) => setReponses((avant) => ({ ...avant, ...changement }));
 
-  const valider = () => {
-    if (!seance) return;
+  // La séance est d'abord écrite sur l'iPhone (une fraction de seconde), puis envoyée au casier
+  // en arrière-plan. Si l'iPhone n'arrive pas à l'écrire, on le dit au lieu de faire semblant.
+  const valider = async () => {
+    if (!seance || envoi) return;
     const validation = versValidation(seance.id, reponses, new Date());
     if (!validation) return;
-    ajouterValidation(validation);
+    setEnvoi(true);
+    setErreur(false);
+    try {
+      await ajouterValidation(validation, seance);
+    } catch (probleme) {
+      console.warn(`Séance non enregistrée sur l'iPhone : ${probleme instanceof Error ? probleme.message : String(probleme)}`);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setErreur(true);
+      setEnvoi(false);
+      return;
+    }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     router.dismissTo('/aujourdhui');
   };
@@ -114,6 +128,11 @@ export default function Valider() {
         >
           <Text style={[styleTexte(17, true), { color: THEME.surAccent }]}>Valider</Text>
         </Touchable>
+        {erreur && (
+          <Text style={[styleTexte(14, true), { color: THEME.texte, marginTop: 10, textAlign: 'center' }]}>
+            Pas réussi à l’enregistrer sur l’iPhone. Réessaie.
+          </Text>
+        )}
       </Animated.View>
     </View>
   );

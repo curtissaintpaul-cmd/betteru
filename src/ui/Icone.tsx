@@ -32,6 +32,9 @@ export function Icone({ nom, couleur, taille = 22, epaisseur = 1.8 }: Props) {
       strokeWidth={epaisseur}
       strokeLinecap="round"
       strokeLinejoin="round"
+      // Sur le web, une couche floue « positionnée » se peindrait par-dessus une icône qui ne l'est
+      // pas (vu au banc le 28/11). Sur l'iPhone, c'est déjà la valeur par défaut.
+      style={{ position: 'relative' }}
     >
       {ICONES[nom].map(([balise, attributs], index) => {
         const Element = COMPOSANTS[balise];
