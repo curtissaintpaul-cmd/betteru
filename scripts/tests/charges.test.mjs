@@ -35,6 +35,7 @@ test('tours prévus : volume, puis format du bloc', () => {
   assert.deepEqual(seriesPrevues({ volume: '15' }, { format: '3 à 4 tours, 1 min de repos' }), { min: 3, max: 4, unite: 'tour' });
   assert.deepEqual(seriesPrevues({ volume: '30 s' }, { format: '2 à 3 tours de l’enchaînement' }), { min: 2, max: 3, unite: 'tour' });
   assert.equal(seriesPrevues({ volume: '12' }, { format: 'AMRAP 20 min' }), null);
+  assert.deepEqual(seriesPrevues({ volume: '10' }, { format: '1 tour, sans pause' }), { min: 1, max: 1, unite: 'tour' });
   assert.equal(nomSerie(seriesPrevues({ volume: '3 × 10' }, travail), 2), 'Série 2');
   assert.equal(nomSerie(null, 4), 'Tour 4');
 });

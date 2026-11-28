@@ -18,6 +18,7 @@ import { useFond } from '../apparence/images';
 import { useChargerPolices } from '../apparence/polices';
 import { BibliothequeProvider } from '../donnees/bibliotheque';
 import { EtatProvider } from '../donnees/etat';
+import { FormeProvider } from '../donnees/forme';
 import { ProgrammeProvider } from '../donnees/programme';
 
 export default function Racine() {
@@ -29,6 +30,7 @@ export default function Racine() {
     <EtatProvider>
       <BibliothequeProvider>
       <ProgrammeProvider>
+      <FormeProvider>
       <StatusBar style="dark" />
       {/* Sous chaque écran : la couleur moyenne de la photo, jamais du blanc (pendant les fondus) */}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: fond.teinte } }}>
@@ -57,7 +59,9 @@ export default function Racine() {
         {/* Feuille iOS classique : elle glisse par-dessus et se referme en la tirant vers le bas */}
         <Stack.Screen name="exercice/[numero]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="programme" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="forme" options={{ presentation: 'modal' }} />
       </Stack>
+      </FormeProvider>
       </ProgrammeProvider>
       </BibliothequeProvider>
     </EtatProvider>

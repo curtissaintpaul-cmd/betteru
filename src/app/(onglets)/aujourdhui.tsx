@@ -13,11 +13,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AVATARS } from '../../apparence/images';
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { FORMES, THEME, type Forme } from '../../apparence/themes';
+import { FORME_DE_COULEUR, FORMES, GRIS_FORME, THEME } from '../../apparence/themes';
 import { useBibliotheque } from '../../donnees/bibliotheque';
 import { useEtat } from '../../donnees/etat';
+import { useForme, useSeanceDuJour } from '../../donnees/forme';
 import { useProgramme } from '../../donnees/programme';
 import { SEANCE_EXEMPLE, type Seance } from '../../donnees/seances';
+import { couleurForme, phraseVersion, versionDeCouleur } from '../../regles/forme';
 import { jourEnClair, nombreExercices, prochainOpenGym, seancesDuJour } from '../../regles/programme';
 import { jourLocal, seancesFaites, semaineEnCours } from '../../regles/validation';
 import { DefilementContexte } from '../../ui/Defilement';
@@ -27,7 +29,6 @@ import { arrivee, COURBE, COURBE_RN, DUREE, GLISSEMENT, RESSORT } from '../../ui
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 
-const ORDRE_FORMES: Forme[] = ['en-forme', 'fatigue', 'pas-bien'];
 // Le temps que la séance se referme en zoom : la carte se met à jour juste après, quand on la voit.
 const APRES_RETOUR = 450;
 
@@ -35,11 +36,10 @@ export default function Aujourdhui() {
   const marges = useSafeAreaInsets();
   const { pret, profil, validations, enAttente } = useEtat();
   const [defilement] = useState(() => new AnimatedRN.Value(0));
-  const [forme, setForme] = useState<Forme>('en-forme');
+  const { forme } = useForme();
   const bibliotheque = useBibliotheque();
   const programme = useProgramme();
   const [actualisation, setActualisation] = useState(false);
-  const etat = FORMES[forme];
   const maintenant = new Date();
   const date = maintenant.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -49,11 +49,25 @@ export default function Aujourdhui() {
   // La carte montre la prochaine séance du programme (aujourd'hui ou plus tard). Sans programme
   // reçu, la séance d'exemple T01 ; programme terminé, rien d'inventé.
   const prochaine = prochainOpenGym(programme.programme, aujourdhui);
-  const seance: Seance | undefined = programme.programme
+  const prevue: Seance | undefined = programme.programme
     ? prochaine && { ...prochaine, exemple: false }
     : programme.statut === 'chargement'
       ? undefined
       : SEANCE_EXEMPLE;
+  // Aujourd'hui, la version qui tient compte de la forme du jour (allégée, récupération…).
+  const duJourAdaptee = useSeanceDuJour(prevue && !prevue.exemple ? prevue.id : undefined);
+  const seance: Seance | undefined = prevue && !prevue.exemple && duJourAdaptee.seance ? duJourAdaptee.seance : prevue;
+  const adaptation = duJourAdaptee.adaptation;
+  // La forme du jour : sa couleur, ou gris tant qu'elle n'est pas renseignée.
+  const etat = forme
+    ? (() => {
+        const a = FORMES[FORME_DE_COULEUR[adaptation?.couleur ?? couleurForme(forme)]];
+        return { couleur: a.couleur, titre: a.titre };
+      })()
+    : { couleur: GRIS_FORME, titre: 'Comment ça va ?' };
+  const phraseSeance = seance && !seance.exemple && seance.jour !== aujourdhui
+    ? 'Ta forme du jour l’adaptera le jour venu'
+    : phraseVersion(forme ? (adaptation?.version ?? null) : null);
   const duJour = seancesDuJour(programme.programme, aujourdhui);
   const ceJour = duJour.find((s) => s.nature === 'cours')
     ? 'cours coaché'
@@ -67,7 +81,7 @@ export default function Aujourdhui() {
     setActualisation(false);
   };
 
-  const changerForme = () => setForme(ORDRE_FORMES[(ORDRE_FORMES.indexOf(forme) + 1) % ORDRE_FORMES.length]);
+  const ouvrirForme = () => router.push('/forme');
 
   // Personne n'est connecté sur cet iPhone : retour à l'accueil pour choisir son profil.
   if (!profil) return pret ? <Redirect href="/" /> : null;
@@ -100,16 +114,18 @@ export default function Aujourdhui() {
 
           {/* Forme du jour */}
           <Animated.View entering={arrivee(1)}>
-            <Touchable libelle="Modifier la forme du jour" onPress={changerForme}>
+            <Touchable libelle={forme ? 'Modifier la forme du jour' : 'Renseigner la forme du jour'} onPress={ouvrirForme}>
               <Verre theme={THEME} rayon={24} relief style={styles.carte}>
                 <View style={styles.ligne}>
                   <View style={[styles.pastille, { backgroundColor: etat.couleur }]} />
                   <Text style={[petit(true), { flex: 1 }]}>Forme du jour</Text>
-                  <Text style={petit()}>Modifier</Text>
+                  <Text style={petit()}>{forme ? 'Modifier' : '20 secondes'}</Text>
                   <Icone nom="chevron-right" couleur={THEME.texteDoux} taille={16} />
                 </View>
                 <Text style={[styleTitre(26), { color: THEME.texte, marginTop: 10 }]}>{etat.titre}</Text>
-                <Text style={[petit(), { marginTop: 2 }]}>{etat.seance}</Text>
+                <Text style={[petit(), { marginTop: 2 }]}>
+                  {forme ? phraseVersion(adaptation?.version ?? versionDeCouleur(couleurForme(forme))) : 'Énergie, fatigue, gêne, temps : la séance s’adapte.'}
+                </Text>
               </Verre>
             </Touchable>
           </Animated.View>
@@ -160,7 +176,7 @@ export default function Aujourdhui() {
                         ) : (
                           <View style={[styles.ligne, { flex: 1 }]}>
                             <View style={[styles.pastille, { backgroundColor: etat.couleur }]} />
-                            <Text style={[petit(), { flex: 1 }]}>{etat.seance}</Text>
+                            <Text style={[petit(), { flex: 1 }]}>{phraseSeance}</Text>
                           </View>
                         )}
                         <Text style={corps(true)}>Voir</Text>

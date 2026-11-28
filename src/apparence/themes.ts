@@ -33,6 +33,9 @@ export const THEME: Theme = {
 };
 
 export type Forme = 'en-forme' | 'fatigue' | 'pas-bien';
+// La couleur calculée (src/regles/forme.ts) → son apparence.
+export const FORME_DE_COULEUR = { orange: 'en-forme', jaune: 'fatigue', bleu: 'pas-bien' } as const satisfies Record<string, Forme>;
+export const GRIS_FORME = '#B8BCC4'; // forme non renseignée
 
 // Section 4 du PRD : orange = en forme, jaune = fatigué, bleu = pas bien.
 export const FORMES: Record<Forme, { couleur: string; titre: string; seance: string }> = {

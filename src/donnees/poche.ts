@@ -6,6 +6,7 @@
 import * as SQLite from 'expo-sqlite';
 
 import { chargesLues } from '../regles/charges';
+import { formeValide, type FormeDuJour } from '../regles/forme';
 import type { Enregistrement } from '../regles/partage';
 import type { Probleme, RaisonNonFaite, Ressenti } from '../regles/validation';
 
@@ -63,6 +64,16 @@ CREATE TABLE IF NOT EXISTS brouillons (
   contenu    TEXT NOT NULL,
   mis_a_jour TEXT NOT NULL
 );
+-- Formes du jour (privées). On ajoute, on ne modifie pas : la plus récente du jour fait foi.
+CREATE TABLE IF NOT EXISTS formes (
+  id           TEXT PRIMARY KEY NOT NULL,
+  proprietaire TEXT NOT NULL,
+  jour         TEXT NOT NULL,                -- AAAA-MM-JJ
+  contenu      TEXT NOT NULL,                -- JSON : la forme complète
+  notee_le     TEXT NOT NULL,
+  envoyee      INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS formes_proprietaire ON formes (proprietaire, jour);
 -- Dernier programme de 4 semaines reçu du casier, par profil. Remplacé en entier à chaque réception.
 CREATE TABLE IF NOT EXISTS programme (
   proprietaire TEXT PRIMARY KEY NOT NULL,
@@ -226,4 +237,49 @@ export async function rangerBrouillon(cle: string, contenu: string): Promise<voi
 export async function effacerBrouillon(cle: string): Promise<void> {
   const db = await base();
   await db.runAsync('DELETE FROM brouillons WHERE cle = ?', cle);
+}
+
+// ───────────── Forme du jour (privée) ─────────────
+
+export async function rangerForme(proprietaire: string, f: FormeDuJour): Promise<void> {
+  const db = await base();
+  await db.runAsync(
+    'INSERT OR IGNORE INTO formes (id, proprietaire, jour, contenu, notee_le, envoyee) VALUES (?, ?, ?, ?, ?, 0)',
+    f.id,
+    proprietaire,
+    f.jour,
+    JSON.stringify(f),
+    f.noteeLe,
+  );
+}
+
+// La plus récente du jour (une forme corrigée dans la journée remplace la précédente).
+export async function lireForme(proprietaire: string, jour: string): Promise<FormeDuJour | null> {
+  const db = await base();
+  const ligne = await db.getFirstAsync<{ contenu: string }>(
+    'SELECT contenu FROM formes WHERE proprietaire = ? AND jour = ? ORDER BY notee_le DESC LIMIT 1',
+    proprietaire,
+    jour,
+  );
+  if (!ligne) return null;
+  try {
+    const f = JSON.parse(ligne.contenu) as unknown;
+    return formeValide(f) ? f : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function formesAEnvoyer(proprietaire: string): Promise<FormeDuJour[]> {
+  const db = await base();
+  const lignes = await db.getAllAsync<{ contenu: string }>(
+    'SELECT contenu FROM formes WHERE proprietaire = ? AND envoyee = 0 ORDER BY notee_le',
+    proprietaire,
+  );
+  return lignes.map((l) => JSON.parse(l.contenu) as unknown).filter(formeValide);
+}
+
+export async function cocherFormeEnvoyee(id: string): Promise<void> {
+  const db = await base();
+  await db.runAsync('UPDATE formes SET envoyee = 1 WHERE id = ?', id);
 }

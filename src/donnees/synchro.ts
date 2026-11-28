@@ -8,7 +8,8 @@
 //   que son propriétaire revienne. Jamais une séance de l'un n'est rangée chez l'autre.
 // - Au passage, on rapatrie ses propres séances déjà au casier (un autre iPhone, une réinstallation).
 import { depuisLigneSeance, versLigneDuo, versLigneSeance, type LigneSeance } from '../regles/partage';
-import { cocherEnvoi, fileDEnvoi, noterErreur, ranger } from './poche';
+import type { FormeDuJour } from '../regles/forme';
+import { cocherEnvoi, cocherFormeEnvoyee, fileDEnvoi, formesAEnvoyer, noterErreur, ranger } from './poche';
 import { supabase } from './supabase';
 
 export type Bilan = { envoyes: number; restants: number; horsLigne: boolean };
@@ -34,7 +35,36 @@ export function synchroniser(proprietaire: string): Promise<Bilan> {
   return promesse;
 }
 
+// La forme du jour telle qu'elle part au casier (table privée « formes_du_jour »).
+function versLigneForme(f: FormeDuJour, proprietaire: string) {
+  return {
+    id: f.id,
+    proprietaire,
+    jour: f.jour,
+    energie: f.energie,
+    fatigue: f.fatigue,
+    recuperation: f.recuperation,
+    gene: f.gene,
+    zone: f.zone,
+    temps_min: f.temps,
+    notee_le: f.noteeLe,
+  };
+}
+
 async function vider(proprietaire: string): Promise<Bilan> {
+  // D'abord les formes du jour (privées, jamais dans la vitrine).
+  for (const forme of await formesAEnvoyer(proprietaire)) {
+    const { error } = await supabase
+      .from('formes_du_jour')
+      .upsert(versLigneForme(forme, proprietaire), { onConflict: 'id', ignoreDuplicates: true });
+    if (error) {
+      if (horsLigne(error)) return { envoyes: 0, restants: await compter(proprietaire), horsLigne: true };
+      console.warn(`Forme du jour ${forme.id} refusée par le casier : ${error.message}`);
+      continue;
+    }
+    await cocherFormeEnvoyee(forme.id);
+  }
+
   const file = await fileDEnvoi(proprietaire);
   let envoyes = 0;
 

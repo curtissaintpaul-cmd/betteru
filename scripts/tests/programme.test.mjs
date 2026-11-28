@@ -10,6 +10,7 @@ import {
   lundiDe,
   programmeEpuise,
   prochainOpenGym,
+  recuperationDe,
   semainesDuProgramme,
 } from '../../src/regles/programme.ts';
 
@@ -27,6 +28,18 @@ const ex = (id, numero, source = 'T01') => ({ id, numero, nom: `exo ${id}`, volu
 const bloc = (exercices, extra = {}) => ({ titre: 'Bloc', format: '3 tours', finisher: false, theme: null, exercices, ...extra });
 const og = (id, jour, blocs, extra = {}) => ({ id, jour, nature: 'open-gym', titre: id, objectif: 'objectif', duree_min: 45, difficulte: 'moyenne', cle: false, blocs, ...extra });
 const cours = (jour) => ({ id: `cours-${jour}`, jour, nature: 'cours', titre: 'WOD', objectif: null, duree_min: 60, cle: false, blocs: [] });
+const recup = (lundi) => ({
+  id: `recup-${lundi}`, jour: lundi, nature: 'recuperation', titre: 'Récupération', objectif: 'Bouger en douceur.',
+  duree_min: 20, difficulte: 'facile', cle: false, blocs: [bloc([ex(`r-${lundi}`, 5)], { titre: 'Mobilité', format: '1 tour' })],
+});
+// Le coach chiffre chaque bloc : ici, la durée de la séance répartie entre ses blocs (sauf si un
+// test écrit lui-même les minutes).
+function chiffrer(s) {
+  if (!['open-gym', 'recuperation'].includes(s.nature) || s.blocs.some((b) => b.duree_min !== undefined)) return s;
+  const part = Math.floor((s.duree_min ?? 0) / s.blocs.length);
+  s.blocs.forEach((b, i) => (b.duree_min = i === 0 ? (s.duree_min ?? 0) - part * (s.blocs.length - 1) : part));
+  return s;
+}
 const course = (jour, cle) => ({ id: `course-${jour}`, jour, nature: 'course', titre: cle ? 'Sortie longue' : 'Footing', objectif: null, duree_min: null, cle, blocs: [] });
 
 // Un programme correct : lun + jeu open gym, mer + ven cours, sam et dim de repos.
@@ -40,9 +53,10 @@ function programme(modifier = (s) => s) {
       cours(ajouterJours(lundi, 2)),
       og(`og-${k}-b`, ajouterJours(lundi, 3), [bloc([ex(`${k}b1`, 1), ex(`${k}b2`, 2)])]),
       cours(ajouterJours(lundi, 4)),
+      recup(lundi),
     );
   }
-  return { id: 'p1', du, au: ajouterJours(du, 27), prepare_le: '2026-11-29T10:00:00Z', resume: 'Premier programme.', seances: modifier(seances) };
+  return { id: 'p1', du, au: ajouterJours(du, 27), prepare_le: '2026-11-29T10:00:00Z', resume: 'Premier programme.', seances: modifier(seances).map(chiffrer) };
 }
 
 const CURTIS = { prudent: false, finisher: true, bibliotheque: BIBLIO };
@@ -188,4 +202,34 @@ test('difficulté : écrite pour chaque open gym, et seulement pour eux', () => 
   assert.ok(controlerProgramme(inventee, CURTIS).refus.some((m) => m.includes('difficulté manquante')));
   const surUnCours = programme((s) => s.map((x) => (x.nature === 'cours' ? { ...x, difficulte: 'facile' } : x)));
   assert.ok(controlerProgramme(surUnCours, CURTIS).refus.some((m) => m.includes('réservée aux open gym')));
+});
+
+test('minutes des blocs : écrites par le coach, et elles font la durée de la séance', () => {
+  const sans = programme((s) => (s[0].blocs[0].duree_min = null, s));
+  assert.ok(controlerProgramme(sans, CURTIS).refus.some((m) => m.includes('minutes du bloc manquantes')));
+  const fausses = programme((s) => (s[0].blocs[0].duree_min = 30, s)); // séance de 45 min
+  assert.ok(controlerProgramme(fausses, CURTIS).refus.some((m) => m.includes('font 30 min')));
+});
+
+test('récupération : une par semaine, au lundi, mobilité douce seulement', () => {
+  const sans = programme((s) => s.filter((x) => x.id !== 'recup-2026-12-07'));
+  assert.ok(controlerProgramme(sans, CURTIS).refus.some((m) => m.includes('0 séance(s) de récupération')));
+  const mardi = programme((s) => (s.find((x) => x.nature === 'recuperation').jour = '2026-12-01', s));
+  assert.ok(controlerProgramme(mardi, CURTIS).refus.some((m) => m.includes('au lundi')));
+  const jambes = programme((s) => (s.find((x) => x.nature === 'recuperation').blocs[0].exercices.push(ex('rj', 1)), s));
+  assert.ok(controlerProgramme(jambes, CURTIS).refus.some((m) => m.includes('que de la mobilité')));
+  const longue = programme((s) => {
+    const r = s.find((x) => x.nature === 'recuperation');
+    r.duree_min = 45;
+    r.blocs[0].duree_min = 45;
+    return s;
+  });
+  assert.ok(controlerProgramme(longue, CURTIS).refus.some((m) => m.includes('15 à 30 min')));
+  const soutenue = programme((s) => (s.find((x) => x.nature === 'recuperation').difficulte = 'soutenue', s));
+  assert.ok(controlerProgramme(soutenue, CURTIS).refus.some((m) => m.includes('« facile »')));
+  // Elle n'occupe aucun jour : le lundi reste un jour d'open gym, la semaine garde son repos.
+  const p = programme();
+  assert.equal(semainesDuProgramme(p)[0].jours[0].seances.length, 1);
+  assert.equal(recuperationDe(p, '2026-12-03')?.id, 'recup-2026-11-30');
+  assert.equal(recuperationDe(p, '2026-12-28'), undefined);
 });

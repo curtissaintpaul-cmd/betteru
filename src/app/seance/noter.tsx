@@ -17,8 +17,7 @@ import { styleTexte, styleTitre } from '../../apparence/polices';
 import { THEME } from '../../apparence/themes';
 import { cleBrouillon, useBrouillon } from '../../donnees/brouillon';
 import { useEtat } from '../../donnees/etat';
-import { useProgramme } from '../../donnees/programme';
-import { trouverSeance } from '../../donnees/seances';
+import { useSeanceDuJour } from '../../donnees/forme';
 import {
   derniereCharge,
   lirePoids,
@@ -54,8 +53,7 @@ export default function NoterExercice() {
   const { id, exercice: exerciceId } = useLocalSearchParams<{ id: string; exercice: string }>();
   const marges = useSafeAreaInsets();
   const { compte, validations } = useEtat();
-  const { programme } = useProgramme();
-  const seance = trouverSeance(id, programme);
+  const { seance } = useSeanceDuJour(id);
   const cle = compte && seance ? cleBrouillon(compte, seance.id, jourLocal(new Date())) : null;
   const [brouillon, modifier] = useBrouillon(cle);
 

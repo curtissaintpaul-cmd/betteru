@@ -110,6 +110,10 @@ for (const { prenom, p } of programmes) {
   md += `\n## ${prenom} — du ${date(p.du)} au ${date(p.au)}\n\n**Ce qui change :** ${p.resume}\n`;
   for (const semaine of semainesDuProgramme(p)) {
     md += `\n### Semaine du ${date(semaine.du)}\n`;
+    const recup = p.seances.find((s) => s.nature === 'recuperation' && s.jour === semaine.du);
+    md += recup
+      ? `- si « pas bien » : **${recup.titre}** (${recup.duree_min} min) : ${recup.blocs.flatMap((b) => b.exercices.map((e) => e.nom)).join(' · ')}\n`
+      : '- si « pas bien » : aucune récupération (refusé par le contrôle)\n';
     for (const { jour, seances } of semaine.jours) {
       if (seances.length === 0) {
         md += `- ${date(jour)} : repos\n`;
@@ -127,7 +131,7 @@ for (const { prenom, p } of programmes) {
               const v = fiche && fiche.vigilance === 'moderee' && PROFILS[prenom].prudent ? ' ⚠︎' : '';
               return `${e.nom}${e.volume ? ` ${e.volume}` : ''}${v}`;
             });
-            md += `  - ${b.finisher ? `Finisher ${b.theme}` : b.titre}${b.format ? ` (${b.format})` : ''} : ${noms.join(' · ')}\n`;
+            md += `  - ${b.finisher ? `Finisher ${b.theme}` : b.titre}${b.format ? ` (${b.format})` : ''}${b.duree_min ? `, ${b.duree_min} min` : ''} : ${noms.join(' · ')}\n`;
           }
         }
       }

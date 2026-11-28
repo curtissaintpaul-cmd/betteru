@@ -27,6 +27,7 @@ Avec `execute_sql` (lecture seule), exporte les tables `profils`, `seances_faite
 
 ### 2. Lire ce qui s'est passé
 - Les séances validées de chacun depuis la dernière préparation (`seances_faites` : faite ou non, raison, ressenti, bien passée, problèmes, durée `duree_min`, et `charges`), en joignant `profils` pour le prénom.
+- Les formes du jour (`formes_du_jour` : énergie, fatigue, récupération, gêne et zone, temps disponible ; la plus récente du jour fait foi). Plusieurs jours « pas bien » ou une gêne qui revient : allège la semaine et dis-le dans le `resume`. Ne déduis jamais un diagnostic d'une gêne.
 - Les charges notées (`charges` : par exercice, la liste `series` de ses tours ou séries dans l'ordre, chacun avec son poids en kg ou le poids du corps (`null`) et « toutes les reps ? » `tout_fait`). Elles servent à proposer la charge suivante, écrite dans la `note` de l'exercice (« 20 kg la dernière fois, toutes les reps : essaie 22 kg »). Règle : on ne propose une charge que pour un exercice déjà noté. Tous les tours faits au même poids → on peut monter ; dernier tour pas tout fait → on garde le même poids ; baissé ou pas tout fait dès les premiers tours → on redescend.
 - Le dernier programme de chacun (`programmes` le plus récent par profil, et ses `seances_prevues`), ou le dernier dossier `assets/prive/programmes/AAAA-MM-JJ/`.
 - Le plan RunCoach de Curtis : `/Users/curtissaint-paul/Claudec/runcoach/config/plan.yaml` (lecture seule, jamais modifié). Les séances d'allure (zones sp, z3, z4, z5, obj), les courses et les sorties longues sont « clés ».
@@ -53,9 +54,10 @@ Dossier : `assets/prive/programmes/<lundi de départ>/` avec `curtis.json` et `m
   - l'objectif (une phrase) ;
   - la durée ;
   - la difficulté (`difficulte`) : `facile` (mobilité, séance courte, charges légères), `moyenne` (travail complet à charge modérée) ou `soutenue` (volume ou intensité élevés, peu de repos). Elle s'affiche avant la séance : juge-la sur le contenu, pas sur une impression ;
-  - des blocs (échauffement, travail principal…).
+  - des blocs (échauffement, travail principal…), chacun avec ses minutes (`duree_min`). La somme des blocs fait la durée de la séance : c'est ce qui permet à l'app de raccourcir quand le temps manque (finisher, puis retour au calme, puis une série de moins ; jamais l'échauffement).
   Les exercices pointent vers leur fiche (`numero`), avec leur volume et leur source. Pioche dans les séances T/V et adapte-les. Respecte les objectifs de chacun (section 2 du PRD).
 - **Finisher de Curtis** : chaque open gym finit par un bloc `finisher: true`, `theme` parmi abdos, dos, isométrie et mobilité, `format` « 10 min … ». Le thème change d'une séance à l'autre.
+- **Récupération de la semaine** : pour chacun, une séance `nature: "recuperation"`, rangée au lundi de sa semaine, proposée par l'app quand la forme du jour est « pas bien ». Mobilité douce seulement (fiches de la famille mobilité, permises au profil), 15 à 30 min, `difficulte: "facile"`, sans finisher, minutes du bloc écrites. Identifiant `recup-AAAA-MM-JJ`. Pioche dans T11, T13 ou V04 ; laisse de côté les fiches inconnues ou fortes.
 - **Identifiants stables** : `og-AAAA-MM-JJ` pour un open gym, `cours-AAAA-MM-JJ`, `course-AAAA-MM-JJ`. Exercices : `<id séance>-<n>`.
 - **resume** : en deux ou trois phrases, ce qui change par rapport au programme précédent, et pourquoi.
 

@@ -22,15 +22,15 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { THEME } from '../../apparence/themes';
+import { FORME_DE_COULEUR, FORMES, GRIS_FORME, THEME } from '../../apparence/themes';
 import { useBibliotheque } from '../../donnees/bibliotheque';
 import { cleBrouillon, lireBrouillonEnMemoire, useBrouillon } from '../../donnees/brouillon';
 import { useEtat } from '../../donnees/etat';
-import { useProgramme } from '../../donnees/programme';
-import { trouverSeance } from '../../donnees/seances';
+import { useSeanceDuJour } from '../../donnees/forme';
 import { avecAvertissement } from '../../regles/bibliotheque';
 import { aNoter, derniereCharge, estBlocDeTravail, maxSeries, resumeCharge, seriesPrevues } from '../../regles/charges';
 import { difficulteEnClair, musclesCibles } from '../../regles/explication';
+import { phraseVersion } from '../../regles/forme';
 import { exercicesVisibles, jourEnClair, type Bloc, type ExercicePrevu } from '../../regles/programme';
 import { jourLocal } from '../../regles/validation';
 import { FondFlou } from '../../ui/FondFlou';
@@ -46,8 +46,7 @@ const THEMES: Record<string, string> = { abdos: 'abdos', dos: 'dos', isometrie: 
 
 export default function EcranSeance() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { programme } = useProgramme();
-  const seance = trouverSeance(id, programme);
+  const { seance, adaptation, aujourdhui: duJour } = useSeanceDuJour(id);
   const marges = useSafeAreaInsets();
   const { compte, validations } = useEtat();
   const aujourdhui = jourLocal(new Date());
@@ -171,6 +170,39 @@ export default function EcranSeance() {
         <Text style={[styleTitre(40), { color: THEME.texte, marginTop: 6 }]}>{seance.titre}</Text>
         {seance.objectif ? <Text style={[styleTexte(17), { color: THEME.texte, marginTop: 8 }]}>{seance.objectif}</Text> : null}
         <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 6 }]}>{details.join(' · ')}</Text>
+        {/* Forme du jour : ce qui a changé dans la séance, et pourquoi (aujourd'hui seulement) */}
+        {duJour && (
+          adaptation?.couleur ? (
+            <Verre theme={THEME} rayon={22} relief style={styles.adaptation}>
+              <View style={styles.ligneAdaptation}>
+                <View style={[styles.pastille, { backgroundColor: FORMES[FORME_DE_COULEUR[adaptation.couleur]].couleur }]} />
+                <Text style={[styleTexte(15, true), { color: THEME.texte, flex: 1 }]}>{phraseVersion(adaptation.version)}</Text>
+                {!enCours && (
+                  <Touchable libelle="Modifier ma forme du jour" onPress={() => router.push('/forme')}>
+                    <Text style={[styleTexte(13, true), { color: THEME.texteDoux }]}>Modifier</Text>
+                  </Touchable>
+                )}
+              </View>
+              {adaptation.changements.map((c) => (
+                <Text key={c} style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 4 }]}>{c}</Text>
+              ))}
+              {!enCours && adaptation.retires.length > 0 && (
+                <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 4 }]}>
+                  Retiré : {adaptation.retires.map((r) => r.nom).join(', ')}.
+                </Text>
+              )}
+            </Verre>
+          ) : (
+            !enCours && (
+              <Touchable libelle="Renseigner ma forme du jour" onPress={() => router.push('/forme')} style={[styles.ligneAdaptation, { marginTop: 10 }]}>
+                <View style={[styles.pastille, { backgroundColor: GRIS_FORME }]} />
+                <Text style={[styleTexte(14), { color: THEME.texteDoux, flex: 1 }]}>
+                  Forme non renseignée : séance complète. <Text style={styleTexte(14, true)}>Renseigner</Text>
+                </Text>
+              </Touchable>
+            )
+          )
+        )}
         {/* Sans animation de sortie : sur le web, elle laissait les blocs figés plus bas (banc, 28/11) */}
         {!enCours && muscles.length > 0 && (
           <Text style={[styleTexte(15), { color: THEME.texte, marginTop: 6 }]}>
@@ -310,6 +342,9 @@ const styles = StyleSheet.create({
   barreHaut: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 12 },
   rond: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   etiquette: { height: 20, justifyContent: 'center' },
+  adaptation: { marginTop: 14, paddingHorizontal: 16, paddingVertical: 14 },
+  ligneAdaptation: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pastille: { width: 12, height: 12, borderRadius: 6 },
   ligneEtiquette: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   capitale: { textTransform: 'uppercase', letterSpacing: 0.8 },
   bloc: { marginTop: 18, paddingHorizontal: 20, paddingTop: 16 },

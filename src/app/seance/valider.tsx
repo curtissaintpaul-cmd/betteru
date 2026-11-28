@@ -13,8 +13,8 @@ import { styleTexte, styleTitre } from '../../apparence/polices';
 import { THEME } from '../../apparence/themes';
 import { cleBrouillon, oublierBrouillon, useBrouillon } from '../../donnees/brouillon';
 import { useEtat } from '../../donnees/etat';
-import { useProgramme } from '../../donnees/programme';
-import { pourLaVitrine, trouverSeance } from '../../donnees/seances';
+import { useSeanceDuJour } from '../../donnees/forme';
+import { pourLaVitrine } from '../../donnees/seances';
 import { dureeMesuree } from '../../regles/charges';
 import {
   basculerProbleme,
@@ -56,8 +56,7 @@ const PROBLEMES: Option<Probleme>[] = [
 
 export default function Valider() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { programme } = useProgramme();
-  const seance = trouverSeance(id, programme);
+  const { seance } = useSeanceDuJour(id);
   const marges = useSafeAreaInsets();
   const { ajouterValidation, compte } = useEtat();
   const cle = compte && seance ? cleBrouillon(compte, seance.id, jourLocal(new Date())) : null;

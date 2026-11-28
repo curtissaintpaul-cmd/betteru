@@ -10,7 +10,10 @@ import type { Exercice, Famille, Vigilance } from './bibliotheque';
 
 // open-gym : la séance que l'app propose. cours : le cours coaché de la salle (contenu inconnu).
 // course : une sortie du plan RunCoach (Curtis seulement), recopiée pour placer le reste autour.
-export type Nature = 'open-gym' | 'cours' | 'course';
+// recuperation : la séance de mobilité douce de la semaine, proposée à la place de l'open gym quand
+// la forme du jour est « pas bien » (PRD, section 4). Rangée au lundi de sa semaine, elle n'occupe
+// aucun jour du calendrier.
+export type Nature = 'open-gym' | 'cours' | 'course' | 'recuperation';
 export type ThemeFinisher = 'abdos' | 'dos' | 'isometrie' | 'mobilite';
 // Écrite par le coach à la préparation, pour chaque open gym (PRD, section 7 « Avant »).
 export type Difficulte = 'facile' | 'moyenne' | 'soutenue';
@@ -31,6 +34,7 @@ export type Bloc = {
   format: string | null; // « 3 tours », « EMOM 12 min »…
   finisher: boolean;
   theme: ThemeFinisher | null; // seulement pour un finisher
+  duree_min?: number | null; // minutes du bloc, écrites par le coach (pour raccourcir selon le temps)
   exercices: ExercicePrevu[];
 };
 
@@ -41,7 +45,7 @@ export type SeancePrevue = {
   titre: string;
   objectif: string | null;
   duree_min: number | null;
-  difficulte?: Difficulte | null; // open gym seulement ; absente d'un programme gardé avant le 28/11
+  difficulte?: Difficulte | null; // open gym et récupération ; absente d'un programme gardé avant le 28/11
   cle: boolean; // course : séance d'allure ou sortie longue (pas de jambes lourdes la veille)
   blocs: Bloc[];
 };
@@ -57,6 +61,7 @@ export type Programme = {
 
 export const THEMES_FINISHER: readonly ThemeFinisher[] = ['abdos', 'dos', 'isometrie', 'mobilite'];
 export const DUREE_FINISHER = 10; // minutes (choix de Curtis, 28/11)
+export const DUREE_RECUPERATION = { min: 15, max: 30 }; // mobilité douce (PRD, section 4)
 export const OPEN_GYM_PAR_SEMAINE = 2;
 // Un open gym est « jambes lourdes » à partir de ce nombre d'exercices de jambes ou de sauts
 // (finisher non compté). Proposé par Claude, appliqué à la veille d'une séance de course clé.
@@ -126,22 +131,80 @@ export function controlerProgramme(p: Programme, ctx: Contexte): Controle {
     ids.add(s.id);
     if (s.jour < p.du || s.jour > p.au) refus.push(`${s.id} : le ${s.jour} est hors du programme.`);
     if (s.nature !== 'course' && s.cle) refus.push(`${s.id} : seule une course peut être « clé ».`);
-    if (s.nature !== 'open-gym' && s.blocs.length > 0) refus.push(`${s.id} : un ${s.nature} n'a pas de contenu préparé.`);
-    if (s.nature !== 'open-gym' && s.difficulte) refus.push(`${s.id} : la difficulté est réservée aux open gym.`);
+    const prepare = s.nature === 'open-gym' || s.nature === 'recuperation';
+    if (!prepare && s.blocs.length > 0) refus.push(`${s.id} : un ${s.nature} n'a pas de contenu préparé.`);
+    if (!prepare && s.difficulte) refus.push(`${s.id} : la difficulté est réservée aux open gym.`);
   }
 
   // Par semaine : 2 open gym, au moins un jour de repos complet.
   for (let semaine = 0; semaine < 4; semaine++) {
     const debut = ajouterJours(p.du, semaine * 7);
     const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(debut, i));
-    const seances = p.seances.filter((s) => jours.includes(s.jour));
+    const seances = p.seances.filter((s) => jours.includes(s.jour) && s.nature !== 'recuperation');
     const og = seances.filter((s) => s.nature === 'open-gym').length;
     if (og < OPEN_GYM_PAR_SEMAINE) refus.push(`Semaine du ${debut} : ${og} open gym au lieu de ${OPEN_GYM_PAR_SEMAINE}.`);
+    const recups = p.seances.filter((s) => s.nature === 'recuperation' && jours.includes(s.jour));
+    if (recups.length !== 1) refus.push(`Semaine du ${debut} : ${recups.length} séance(s) de récupération au lieu d'une.`);
+    for (const r of recups) if (r.jour !== debut) refus.push(`${r.id} : une récupération se range au lundi de sa semaine (${debut}).`);
     if (!jours.some((j) => !seances.some((s) => s.jour === j))) refus.push(`Semaine du ${debut} : aucun jour de repos complet.`);
   }
 
+  // Exercices d'une séance préparée : dans la bibliothèque, permis au profil.
+  const controlerExercices = (s: SeancePrevue) => {
+    for (const bloc of s.blocs) {
+      if (bloc.exercices.length === 0) refus.push(`${s.id} « ${bloc.titre} » : bloc vide.`);
+      if (bloc.finisher && (bloc.theme === null || !THEMES_FINISHER.includes(bloc.theme))) refus.push(`${s.id} : finisher sans thème valable.`);
+      if (!bloc.finisher && bloc.theme !== null) refus.push(`${s.id} « ${bloc.titre} » : un thème est réservé au finisher.`);
+      if (typeof bloc.duree_min !== 'number' || !Number.isInteger(bloc.duree_min) || bloc.duree_min < 1 || bloc.duree_min > 90) {
+        refus.push(`${s.id} « ${bloc.titre} » : minutes du bloc manquantes (1 à 90).`);
+      }
+
+      for (const ex of bloc.exercices) {
+        const ou = `${s.id} · ${ex.nom}`;
+        if (ex.numero === null) {
+          if (ex.source !== 'ajout du coach') refus.push(`${ou} : hors bibliothèque, il doit être signalé « ajout du coach ».`);
+          if (ctx.prudent) refus.push(`${ou} : hors bibliothèque, donc vigilance inconnue, jamais pour un profil prudent.`);
+          continue;
+        }
+        const fiche = parNumero.get(ex.numero);
+        if (!fiche) {
+          refus.push(`${ou} : fiche n° ${ex.numero} absente de la bibliothèque.`);
+          continue;
+        }
+        if (ctx.prudent && !VIGILANCES_PRUDENTES.includes(fiche.vigilance)) {
+          refus.push(`${ou} : vigilance ${fiche.vigilance}, jamais pour un profil prudent.`);
+        }
+        if (bloc.finisher && bloc.theme === 'abdos' && ctx.prudent) refus.push(`${ou} : jamais d'abdos pour un profil prudent.`);
+        if (!ex.volume) remarques.push(`${ou} : volume non précisé.`);
+      }
+    }
+    // Les minutes des blocs font la durée de la séance : c'est ce qui permet de raccourcir juste.
+    const total = s.blocs.reduce((n, b) => n + (b.duree_min ?? 0), 0);
+    if (s.blocs.every((b) => typeof b.duree_min === 'number') && s.duree_min !== null && total !== s.duree_min) {
+      refus.push(`${s.id} : les blocs font ${total} min pour une séance de ${s.duree_min} min.`);
+    }
+  };
+
   for (const s of p.seances) {
-    const memeJour = p.seances.filter((x) => x.jour === s.jour && x.id !== s.id);
+    if (s.nature !== 'recuperation') continue;
+    // Récupération : mobilité douce seulement, courte, facile, sans finisher.
+    if (s.duree_min === null || s.duree_min < DUREE_RECUPERATION.min || s.duree_min > DUREE_RECUPERATION.max) {
+      refus.push(`${s.id} : une récupération dure de ${DUREE_RECUPERATION.min} à ${DUREE_RECUPERATION.max} min.`);
+    }
+    if (s.difficulte !== 'facile') refus.push(`${s.id} : une récupération est « facile ».`);
+    if (s.blocs.length === 0) refus.push(`${s.id} : séance vide.`);
+    if (s.blocs.some((b) => b.finisher)) refus.push(`${s.id} : pas de finisher dans une récupération.`);
+    for (const bloc of s.blocs) {
+      for (const ex of bloc.exercices) {
+        const famille = ex.numero === null ? undefined : parNumero.get(ex.numero)?.famille;
+        if (famille !== 'mobilite') refus.push(`${s.id} · ${ex.nom} : une récupération ne contient que de la mobilité.`);
+      }
+    }
+    controlerExercices(s);
+  }
+
+  for (const s of p.seances) {
+    const memeJour = p.seances.filter((x) => x.jour === s.jour && x.id !== s.id && x.nature !== 'recuperation');
     if (s.nature !== 'open-gym') continue;
 
     if (memeJour.some((x) => x.nature === 'open-gym')) refus.push(`${s.jour} : deux open gym le même jour.`);
@@ -168,30 +231,7 @@ export function controlerProgramme(p: Programme, ctx: Contexte): Controle {
     if (finishers.length > 1) refus.push(`${s.id} : un seul finisher par séance.`);
     if (finishers.length === 1 && !s.blocs[s.blocs.length - 1].finisher) refus.push(`${s.id} : le finisher vient en dernier.`);
 
-    for (const bloc of s.blocs) {
-      if (bloc.exercices.length === 0) refus.push(`${s.id} « ${bloc.titre} » : bloc vide.`);
-      if (bloc.finisher && (bloc.theme === null || !THEMES_FINISHER.includes(bloc.theme))) refus.push(`${s.id} : finisher sans thème valable.`);
-      if (!bloc.finisher && bloc.theme !== null) refus.push(`${s.id} « ${bloc.titre} » : un thème est réservé au finisher.`);
-
-      for (const ex of bloc.exercices) {
-        const ou = `${s.id} · ${ex.nom}`;
-        if (ex.numero === null) {
-          if (ex.source !== 'ajout du coach') refus.push(`${ou} : hors bibliothèque, il doit être signalé « ajout du coach ».`);
-          if (ctx.prudent) refus.push(`${ou} : hors bibliothèque, donc vigilance inconnue, jamais pour un profil prudent.`);
-          continue;
-        }
-        const fiche = parNumero.get(ex.numero);
-        if (!fiche) {
-          refus.push(`${ou} : fiche n° ${ex.numero} absente de la bibliothèque.`);
-          continue;
-        }
-        if (ctx.prudent && !VIGILANCES_PRUDENTES.includes(fiche.vigilance)) {
-          refus.push(`${ou} : vigilance ${fiche.vigilance}, jamais pour un profil prudent.`);
-        }
-        if (bloc.finisher && bloc.theme === 'abdos' && ctx.prudent) refus.push(`${ou} : jamais d'abdos pour un profil prudent.`);
-        if (!ex.volume) remarques.push(`${ou} : volume non précisé.`);
-      }
-    }
+    controlerExercices(s);
     if (finishers.length === 1) {
       const minutes = finisherMinutes(finishers[0]);
       if (minutes !== null && minutes !== DUREE_FINISHER) refus.push(`${s.id} : finisher de ${minutes} min au lieu de ${DUREE_FINISHER}.`);
@@ -210,7 +250,14 @@ export function finisherMinutes(bloc: Bloc): number | null {
 // ───────────── Lecture dans l'app ─────────────
 
 export function seancesDuJour(p: Programme | null, jour: string): SeancePrevue[] {
-  return p ? p.seances.filter((s) => s.jour === jour) : [];
+  return p ? p.seances.filter((s) => s.jour === jour && s.nature !== 'recuperation') : [];
+}
+
+// La séance de récupération de la semaine de ce jour (rangée au lundi).
+export function recuperationDe(p: Programme | null, jour: string): SeancePrevue | undefined {
+  if (!p || !FORMAT_JOUR.test(jour)) return undefined;
+  const lundi = lundiDe(jour);
+  return p.seances.find((s) => s.nature === 'recuperation' && s.jour === lundi);
 }
 
 // La prochaine séance d'open gym à partir d'aujourd'hui (comprise).
@@ -231,7 +278,7 @@ export function semainesDuProgramme(p: Programme): SemaineProgramme[] {
       du,
       jours: Array.from({ length: 7 }, (_, i) => {
         const jour = ajouterJours(du, i);
-        return { jour, seances: p.seances.filter((s) => s.jour === jour) };
+        return { jour, seances: p.seances.filter((s) => s.jour === jour && s.nature !== 'recuperation') };
       }),
     };
   });

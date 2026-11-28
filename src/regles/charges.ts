@@ -48,10 +48,11 @@ export type Prevu = { min: number; max: number; unite: 'tour' | 'série' } | nul
 export function seriesPrevues(exercice: Pick<ExercicePrevu, 'volume'>, bloc: Pick<Bloc, 'format'>): Prevu {
   const parVolume = exercice.volume?.match(/^\s*(\d+)\s*×/);
   if (parVolume) return { min: Number(parVolume[1]), max: Number(parVolume[1]), unite: 'série' };
-  const parFormat = bloc.format?.match(/(\d+)(?:\s*à\s*(\d+))?\s*(tours|séries)/);
+  // « 1 tour » au singulier aussi : c'est ce que donne une version allégée de « 2 tours ».
+  const parFormat = bloc.format?.match(/(\d+)(?:\s*à\s*(\d+))?\s*(tours?|séries?)\b/);
   if (parFormat) {
     const min = Number(parFormat[1]);
-    return { min, max: Number(parFormat[2] ?? min), unite: parFormat[3] === 'tours' ? 'tour' : 'série' };
+    return { min, max: Number(parFormat[2] ?? min), unite: parFormat[3].startsWith('tour') ? 'tour' : 'série' };
   }
   return null;
 }
