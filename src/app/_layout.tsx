@@ -60,7 +60,15 @@ export default function Racine() {
         <Stack.Screen name="exercices/index" />
         {/* Feuille iOS classique : elle glisse par-dessus et se referme en la tirant vers le bas */}
         <Stack.Screen name="exercice/[numero]" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="programme" options={{ presentation: 'modal' }} />
+        <Stack.Screen
+          name="deplacer"
+          options={{
+            presentation: 'formSheet',
+            sheetAllowedDetents: 'fitToContents',
+            sheetGrabberVisible: true,
+            sheetCornerRadius: 32,
+          }}
+        />
         <Stack.Screen name="forme" options={{ presentation: 'modal' }} />
         <Stack.Screen
           name="profil"

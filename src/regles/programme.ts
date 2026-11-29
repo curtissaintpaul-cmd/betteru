@@ -48,6 +48,7 @@ export type SeancePrevue = {
   difficulte?: Difficulte | null; // open gym et récupération ; absente d'un programme gardé avant le 28/11
   cle: boolean; // course : séance d'allure ou sortie longue (pas de jambes lourdes la veille)
   blocs: Bloc[];
+  deplaceDe?: string; // posé par l'app : le jour prévu par la préparation, si l'open gym a été déplacé
 };
 
 export type Programme = {
@@ -332,4 +333,103 @@ export function jourEnClair(jour: string, aujourdhui: string | null): string {
 
 export function nombreExercices(seance: Pick<SeancePrevue, 'blocs'>): number {
   return seance.blocs.reduce((n, b) => n + b.exercices.length, 0);
+}
+
+// ───────────── Déplacer un open gym (PRD, section 8 ; choix de Curtis, 29/11) ─────────────
+//
+// Un open gym peut changer de jour dans SA semaine, vers un jour qui respecte les mêmes règles que
+// la préparation : pas de cours ni d'autre open gym ce jour-là, au moins un jour de repos complet,
+// jour double avec une course seulement si la séance est courte (30 min) ou de la mobilité, pas de
+// jambes lourdes la veille d'une course clé, pas deux open gym « soutenue » d'affilée.
+// Chaque déplacement est ajouté (jamais modifié) : le plus récent fait foi ; revenir au jour prévu
+// est un déplacement comme un autre.
+
+export type Deplacement = { id: string; seanceId: string; vers: string; noteLe: string };
+
+// Le programme tel qu'on le vit : les open gym à leur jour choisi, le jour prévu gardé dans deplaceDe.
+// Un déplacement qui ne tient plus (séance disparue à la préparation, autre semaine) est ignoré.
+export function appliquerDeplacements(p: Programme, deplacements: readonly Deplacement[]): Programme {
+  if (deplacements.length === 0) return p;
+  const dernier = new Map<string, Deplacement>();
+  for (const d of [...deplacements].sort((a, b) => a.noteLe.localeCompare(b.noteLe))) dernier.set(d.seanceId, d);
+  return {
+    ...p,
+    seances: p.seances.map((s) => {
+      const d = dernier.get(s.id);
+      if (!d || s.nature !== 'open-gym' || !FORMAT_JOUR.test(d.vers) || lundiDe(d.vers) !== lundiDe(s.jour) || d.vers === s.jour) return s;
+      return { ...s, jour: d.vers, deplaceDe: s.jour };
+    }),
+  };
+}
+
+export type JourPossible = { jour: string; possible: boolean; actuel: boolean; raison: string | null };
+
+// Les 7 jours de la semaine de l'open gym, chacun possible ou non (avec la raison, en clair).
+// `p` est le programme déjà déplacé (appliquerDeplacements).
+export function joursPossibles(
+  p: Programme,
+  seanceId: string,
+  aujourdhui: string,
+  bibliotheque: Contexte['bibliotheque'],
+): JourPossible[] {
+  const seance = p.seances.find((s) => s.id === seanceId && s.nature === 'open-gym');
+  if (!seance) return [];
+  const lundi = lundiDe(seance.jour);
+  const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(lundi, i));
+  const autres = p.seances.filter((s) => s.id !== seance.id && s.nature !== 'recuperation' && jours.includes(s.jour));
+  const parNumero = new Map(bibliotheque.map((e) => [e.numero, e]));
+  const mobilite = seance.blocs.length > 0 && seance.blocs.every((b) => b.exercices.every((e) => e.numero !== null && parNumero.get(e.numero)?.famille === 'mobilite'));
+
+  return jours.map((jour) => {
+    const non = (raison: string): JourPossible => ({ jour, possible: false, actuel: false, raison });
+    if (jour === seance.jour) return { jour, possible: true, actuel: true, raison: null };
+    if (jour < aujourdhui) return non('Jour passé.');
+    const ceJour = autres.filter((s) => s.jour === jour);
+    if (ceJour.some((s) => s.nature === 'open-gym')) return non('Déjà un open gym ce jour-là.');
+    if (ceJour.some((s) => s.nature === 'cours')) return non('Cours coaché ce jour-là.');
+    const repos = jours.filter((j) => j !== jour && !autres.some((s) => s.jour === j));
+    if (repos.length === 0) return non('C’est ton seul jour de repos de la semaine.');
+    if (ceJour.some((s) => s.nature === 'course') && !mobilite && (seance.duree_min ?? 99) > 30) {
+      return non('Course ce jour-là : en jour double, l’open gym doit durer 30 min au plus.');
+    }
+    const lendemain = p.seances.find((s) => s.jour === ajouterJours(jour, 1) && s.nature === 'course' && s.cle);
+    if (lendemain && estJambesLourdes(seance, bibliotheque)) return non(`Jambes lourdes la veille de « ${lendemain.titre} ».`);
+    if (seance.difficulte === 'soutenue') {
+      const voisine = autres.find((s) => s.nature === 'open-gym' && s.difficulte === 'soutenue' && (s.jour === ajouterJours(jour, -1) || s.jour === ajouterJours(jour, 1)));
+      if (voisine) return non('Deux séances soutenues d’affilée.');
+    }
+    return { jour, possible: true, actuel: false, raison: null };
+  });
+}
+
+// ───────────── Statut d'une séance dans la semaine (PRD, section 8) ─────────────
+//
+// Seuls les open gym ont un statut : c'est ce que l'app propose et valide. Le contenu des cours et
+// les sorties de course ne sont pas suivis ici (l'app n'invente rien).
+// « Manqué » dès le lendemain, sans reproche ; une validation faite après coup le remplace.
+export type Statut = 'fait' | 'pas-fait' | 'manque' | 'aujourdhui' | 'prevu';
+export type ValidationVue = { seanceId: string; faite: boolean; date: string };
+
+export function statutSeance(s: Pick<SeancePrevue, 'id' | 'jour'>, validations: readonly ValidationVue[], aujourdhui: string): Statut {
+  const v = validations.findLast((x) => x.seanceId === s.id);
+  if (v) return v.faite ? 'fait' : 'pas-fait';
+  if (s.jour < aujourdhui) return 'manque';
+  return s.jour === aujourdhui ? 'aujourdhui' : 'prevu';
+}
+
+// « Open gym : 1 sur 2 cette semaine ».
+export function compteOpenGym(semaine: SemaineProgramme, validations: readonly ValidationVue[], aujourdhui: string): { faits: number; prevus: number } {
+  const og = semaine.jours.flatMap((j) => j.seances).filter((s) => s.nature === 'open-gym');
+  return { faits: og.filter((s) => statutSeance(s, validations, aujourdhui) === 'fait').length, prevus: og.length };
+}
+
+// Un open gym se déplace tant qu'il n'est ni passé ni validé.
+export function deplacable(s: SeancePrevue, validations: readonly ValidationVue[], aujourdhui: string): boolean {
+  return s.nature === 'open-gym' && s.jour >= aujourdhui && !validations.some((v) => v.seanceId === s.id);
+}
+
+export function deplacementValide(v: unknown): v is Deplacement {
+  if (typeof v !== 'object' || v === null) return false;
+  const d = v as Partial<Deplacement>;
+  return typeof d.id === 'string' && typeof d.seanceId === 'string' && typeof d.vers === 'string' && FORMAT_JOUR.test(d.vers) && typeof d.noteLe === 'string';
 }

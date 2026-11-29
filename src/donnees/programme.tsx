@@ -6,19 +6,24 @@
 //   s'ouvre quand même.
 // - À la connexion et à chaque retour dans l'app, on relit au casier le dernier programme et ses
 //   séances ; la poche et l'écran ne changent que si quelque chose a changé.
+// - Les open gym déplacés (écran Semaine) sont appliqués ici : tout le reste de l'app (Aujourd'hui,
+//   forme du jour, rappel du matin) voit l'open gym à son nouveau jour, sans rien savoir du reste.
+import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { programmeValide, type Programme, type SeancePrevue } from '../regles/programme';
+import { appliquerDeplacements, deplacementValide, programmeValide, type Deplacement, type Programme, type SeancePrevue } from '../regles/programme';
 import { useEtat } from './etat';
-import { lireProgramme, rangerProgramme } from './poche';
+import { lireDeplacements, lireProgramme, rangerDeplacement, rangerProgramme } from './poche';
 import { supabase } from './supabase';
+import { synchroniser } from './synchro';
 
 export type EtatProgramme = {
   statut: 'chargement' | 'pret' | 'aucun' | 'indisponible'; // aucun = le casier n'en a pas encore
-  programme: Programme | null;
+  programme: Programme | null; // déplacements appliqués
   recuLe: string | null;
   actualiser: () => Promise<boolean>;
+  deplacer: (seanceId: string, vers: string) => Promise<void>;
 };
 
 const Contexte = createContext<EtatProgramme | null>(null);
@@ -46,6 +51,16 @@ async function seancesDe(programmeId: string): Promise<SeancePrevue[]> {
   return (data ?? []) as SeancePrevue[];
 }
 
+// Ses propres déplacements déjà au casier (autre iPhone, réinstallation) : rapatriés dans la poche.
+async function rapatrierDeplacements(proprietaire: string): Promise<void> {
+  const { data, error } = await supabase.from('deplacements').select('id, seance_id, vers, note_le').order('note_le').limit(500);
+  if (error) throw new Error(error.message);
+  for (const l of data ?? []) {
+    const d = { id: l.id as string, seanceId: l.seance_id as string, vers: l.vers as string, noteLe: l.note_le as string };
+    if (deplacementValide(d)) await rangerDeplacement(proprietaire, d, true);
+  }
+}
+
 function lireContenu(texte: string): Programme | null | undefined {
   try {
     const brut = JSON.parse(texte) as unknown;
@@ -60,6 +75,7 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
   const { compte } = useEtat();
   const [gardee, setGardee] = useState<Gardee | null>(null);
   const [cherche, setCherche] = useState<string | null>(null);
+  const [deplacements, setDeplacements] = useState<{ proprietaire: string; liste: Deplacement[] } | null>(null);
   const compteActuel = useRef(compte);
   const contenuGarde = useRef<{ proprietaire: string; contenu: string } | null>(null);
   const enCours = useRef(false);
@@ -77,6 +93,8 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
       const programme = entete ? { ...entete, seances: await seancesDe(entete.id) } : null;
       if (compteActuel.current !== proprietaire) return false; // changement de profil entre-temps
       const contenu = JSON.stringify(programme);
+      await rapatrierDeplacements(proprietaire).catch((erreur: unknown) => console.warn(`Déplacements non relus : ${String(erreur)}`));
+      if (compteActuel.current === proprietaire) setDeplacements({ proprietaire, liste: await lireDeplacements(proprietaire) });
       if (contenuGarde.current?.proprietaire === proprietaire && contenuGarde.current.contenu === contenu) return true; // rien de neuf
       const maintenant = new Date().toISOString();
       await rangerProgramme(proprietaire, contenu, maintenant);
@@ -97,6 +115,8 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
     let actif = true;
     (async () => {
       try {
+        const liste = await lireDeplacements(compte);
+        if (actif) setDeplacements({ proprietaire: compte, liste });
         const ligne = await lireProgramme(compte);
         const programme = ligne ? lireContenu(ligne.contenu) : undefined;
         if (actif && ligne && programme !== undefined) {
@@ -118,15 +138,29 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
     };
   }, [compte, rafraichir]);
 
+  // Déplacer : rangé dans la poche d'abord (marche sans réseau), puis envoyé au casier.
+  const deplacer = useCallback(
+    async (seanceId: string, vers: string) => {
+      if (!compte) return;
+      const d: Deplacement = { id: Crypto.randomUUID(), seanceId, vers, noteLe: new Date().toISOString() };
+      await rangerDeplacement(compte, d);
+      setDeplacements((avant) => ({ proprietaire: compte, liste: [...(avant?.proprietaire === compte ? avant.liste : []), d] }));
+      synchroniser(compte).catch((erreur: unknown) => console.warn(`Déplacement non envoyé : ${String(erreur)}`));
+    },
+    [compte],
+  );
+
   const valeur = useMemo<EtatProgramme>(() => {
     const aMoi = gardee && gardee.proprietaire === compte ? gardee : null;
+    const mesDeplacements = deplacements?.proprietaire === compte ? deplacements.liste : [];
     return {
       statut: aMoi ? (aMoi.programme ? 'pret' : 'aucun') : cherche === compte ? 'indisponible' : 'chargement',
-      programme: aMoi?.programme ?? null,
+      programme: aMoi?.programme ? appliquerDeplacements(aMoi.programme, mesDeplacements) : null,
       recuLe: aMoi?.recuLe ?? null,
       actualiser: () => (compte ? rafraichir(compte) : Promise.resolve(false)),
+      deplacer,
     };
-  }, [gardee, compte, cherche, rafraichir]);
+  }, [gardee, compte, cherche, rafraichir, deplacements, deplacer]);
 
   return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>;
 }

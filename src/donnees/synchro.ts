@@ -9,7 +9,7 @@
 // - Au passage, on rapatrie ses propres séances déjà au casier (un autre iPhone, une réinstallation).
 import { depuisLigneSeance, versLigneDuo, versLigneSeance, type LigneSeance } from '../regles/partage';
 import type { FormeDuJour } from '../regles/forme';
-import { cocherEnvoi, cocherFormeEnvoyee, fileDEnvoi, formesAEnvoyer, noterErreur, ranger } from './poche';
+import { cocherDeplacementEnvoye, cocherEnvoi, cocherFormeEnvoyee, fileDEnvoi, formesAEnvoyer, lireDeplacements, noterErreur, ranger } from './poche';
 import { supabase } from './supabase';
 
 export type Bilan = { envoyes: number; restants: number; horsLigne: boolean };
@@ -63,6 +63,19 @@ async function vider(proprietaire: string): Promise<Bilan> {
       continue;
     }
     await cocherFormeEnvoyee(forme.id);
+  }
+
+  // Puis les open gym déplacés (privés : l'autre profil ne voit jamais le programme).
+  for (const d of await lireDeplacements(proprietaire, true)) {
+    const { error } = await supabase
+      .from('deplacements')
+      .upsert({ id: d.id, proprietaire, seance_id: d.seanceId, vers: d.vers, note_le: d.noteLe }, { onConflict: 'id', ignoreDuplicates: true });
+    if (error) {
+      if (horsLigne(error)) return { envoyes: 0, restants: await compter(proprietaire), horsLigne: true };
+      console.warn(`Déplacement ${d.id} refusé par le casier : ${error.message}`);
+      continue;
+    }
+    await cocherDeplacementEnvoye(d.id);
   }
 
   const file = await fileDEnvoi(proprietaire);

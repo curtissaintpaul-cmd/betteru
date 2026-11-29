@@ -23,13 +23,14 @@ Avant tout, relis dans `PRD-BetterU.md` (privé) les sections 3 (coach, priorit�
 ## Étapes
 
 ### 1. Sauvegarde (P2)
-Avec `execute_sql` (lecture seule), exporte les tables `profils`, `seances_faites`, `duo`, `programmes`, `seances_prevues` en JSON (`select coalesce(json_agg(t), '[]') from public.<table> t`) et écris le tout dans `assets/prive/sauvegardes/AAAA-MM-JJ.json`. Dis à Curtis combien de lignes ont été sauvegardées.
+Avec `execute_sql` (lecture seule), exporte les tables `profils`, `seances_faites`, `duo`, `programmes`, `seances_prevues`, `formes_du_jour`, `deplacements` en JSON (`select coalesce(json_agg(t), '[]') from public.<table> t`) et écris le tout dans `assets/prive/sauvegardes/AAAA-MM-JJ.json`. Dis à Curtis combien de lignes ont été sauvegardées.
 
 ### 2. Lire ce qui s'est passé
 - Les séances validées de chacun depuis la dernière préparation (`seances_faites` : faite ou non, raison, ressenti, bien passée, problèmes, durée `duree_min`, et `charges`), en joignant `profils` pour le prénom.
 - Les formes du jour (`formes_du_jour` : énergie, fatigue, récupération, gêne et zone, temps disponible ; la plus récente du jour fait foi). Plusieurs jours « pas bien » ou une gêne qui revient : allège la semaine et dis-le dans le `resume`. Ne déduis jamais un diagnostic d'une gêne.
 - Les charges notées (`charges` : par exercice, la liste `series` de ses tours ou séries dans l'ordre, chacun avec son poids en kg ou le poids du corps (`null`) et « toutes les reps ? » `tout_fait`). Elles servent à proposer la charge suivante, écrite dans la `note` de l'exercice (« 20 kg la dernière fois, toutes les reps : essaie 22 kg »). Règle : on ne propose une charge que pour un exercice déjà noté. Tous les tours faits au même poids → on peut monter ; dernier tour pas tout fait → on garde le même poids ; baissé ou pas tout fait dès les premiers tours → on redescend.
 - Le dernier programme de chacun (`programmes` le plus récent par profil, et ses `seances_prevues`), ou le dernier dossier `assets/prive/programmes/AAAA-MM-JJ/`.
+- Les open gym déplacés dans l'onglet Semaine (`deplacements` : `seance_id`, `vers` = le jour choisi ; le plus récent par séance fait foi, un retour au jour prévu compte aussi). Ils disent quels jours conviennent vraiment : si le même open gym est déplacé deux semaines de suite vers le même jour, propose ce jour-là directement et dis-le dans le `resume`. Pour la semaine qui commence, garde les identifiants des séances déjà prévues (`og-AAAA-MM-JJ` du jour prévu) : un déplacement déjà fait par l'app continue alors de s'appliquer. Ne déplace jamais toi-même une séance faite.
 - Le plan RunCoach de Curtis : `/Users/curtissaint-paul/Claudec/runcoach/config/plan.yaml` (lecture seule, jamais modifié). Les séances d'allure (zones sp, z3, z4, z5, obj), les courses et les sorties longues sont « clés ».
 - La bibliothèque : `assets/prive/bibliotheque/exercices.json` (numéro, famille, vigilance, fiche) et `inspirations.json`.
 

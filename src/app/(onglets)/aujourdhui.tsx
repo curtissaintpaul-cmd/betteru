@@ -257,7 +257,7 @@ function CarteSemaine({ semaine, faites, enAttente, prevus }: PropsSemaine) {
 
   return (
     <AnimatedRN.View style={{ transform: [{ scale: echelle }] }}>
-      <Touchable libelle="Voir mes 4 semaines" onPress={() => router.push('/programme')}>
+      <Touchable libelle="Voir la semaine" onPress={() => router.navigate('/semaine')}>
       <Verre theme={THEME} rayon={24} relief style={styles.carte}>
         <View style={styles.ligne}>
           <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, flex: 1 }]}>Cette semaine</Text>
@@ -310,7 +310,7 @@ function CarteSemaine({ semaine, faites, enAttente, prevus }: PropsSemaine) {
         </Text>
         <View style={[styles.ligne, styles.pied, { borderColor: THEME.bordure }]}>
           <Icone nom="calendar-week" couleur={THEME.texte} taille={18} />
-          <Text style={[styleTexte(16, true), { color: THEME.texte, flex: 1 }]}>Mes 4 semaines</Text>
+          <Text style={[styleTexte(16, true), { color: THEME.texte, flex: 1 }]}>Voir la semaine</Text>
           <Icone nom="chevron-right" couleur={THEME.texte} taille={18} />
         </View>
       </Verre>

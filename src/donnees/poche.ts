@@ -8,6 +8,7 @@ import * as SQLite from 'expo-sqlite';
 import { chargesLues } from '../regles/charges';
 import { formeValide, type FormeDuJour } from '../regles/forme';
 import type { Enregistrement } from '../regles/partage';
+import type { Deplacement } from '../regles/programme';
 import type { Probleme, RaisonNonFaite, Ressenti } from '../regles/validation';
 
 export type EnAttente = Enregistrement & { seanceEnvoyee: boolean; duoEnvoye: boolean };
@@ -79,6 +80,16 @@ CREATE TABLE IF NOT EXISTS formes (
   envoyee      INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS formes_proprietaire ON formes (proprietaire, jour);
+-- Open gym déplacés (écran Semaine). On ajoute, on ne modifie pas : le plus récent par séance fait foi.
+CREATE TABLE IF NOT EXISTS deplacements (
+  id           TEXT PRIMARY KEY NOT NULL,
+  proprietaire TEXT NOT NULL,
+  seance_id    TEXT NOT NULL,
+  vers         TEXT NOT NULL,                -- AAAA-MM-JJ, le jour choisi
+  note_le      TEXT NOT NULL,
+  envoye       INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS deplacements_proprietaire ON deplacements (proprietaire, note_le);
 -- Dernier programme de 4 semaines reçu du casier, par profil. Remplacé en entier à chaque réception.
 CREATE TABLE IF NOT EXISTS programme (
   proprietaire TEXT PRIMARY KEY NOT NULL,
@@ -287,6 +298,39 @@ export async function formesAEnvoyer(proprietaire: string): Promise<FormeDuJour[
 export async function cocherFormeEnvoyee(id: string): Promise<void> {
   const db = await base();
   await db.runAsync('UPDATE formes SET envoyee = 1 WHERE id = ?', id);
+}
+
+// ───────────── Open gym déplacés ─────────────
+
+type LigneDeplacement = { id: string; seance_id: string; vers: string; note_le: string };
+const versDeplacement = (l: LigneDeplacement): Deplacement => ({ id: l.id, seanceId: l.seance_id, vers: l.vers, noteLe: l.note_le });
+
+// « dejaEnvoye » : rapatrié du casier (autre iPhone, réinstallation), rien à renvoyer.
+export async function rangerDeplacement(proprietaire: string, d: Deplacement, dejaEnvoye = false): Promise<void> {
+  const db = await base();
+  await db.runAsync(
+    'INSERT OR IGNORE INTO deplacements (id, proprietaire, seance_id, vers, note_le, envoye) VALUES (?, ?, ?, ?, ?, ?)',
+    d.id,
+    proprietaire,
+    d.seanceId,
+    d.vers,
+    d.noteLe,
+    dejaEnvoye ? 1 : 0,
+  );
+}
+
+export async function lireDeplacements(proprietaire: string, aEnvoyerSeulement = false): Promise<Deplacement[]> {
+  const db = await base();
+  const lignes = await db.getAllAsync<LigneDeplacement>(
+    `SELECT id, seance_id, vers, note_le FROM deplacements WHERE proprietaire = ?${aEnvoyerSeulement ? ' AND envoye = 0' : ''} ORDER BY note_le`,
+    proprietaire,
+  );
+  return lignes.map(versDeplacement);
+}
+
+export async function cocherDeplacementEnvoye(id: string): Promise<void> {
+  const db = await base();
+  await db.runAsync('UPDATE deplacements SET envoye = 1 WHERE id = ?', id);
 }
 
 // ───────────── Réglages de cet iPhone ─────────────
