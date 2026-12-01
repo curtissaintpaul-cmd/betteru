@@ -8,11 +8,15 @@
 //   séances ; la poche et l'écran ne changent que si quelque chose a changé.
 // - Les open gym déplacés (écran Semaine) sont appliqués ici : tout le reste de l'app (Aujourd'hui,
 //   forme du jour, rappel du matin) voit l'open gym à son nouveau jour, sans rien savoir du reste.
+// - De même pour « On y va ensemble » : quand la séance à plusieurs a lieu aujourd'hui et que j'y
+//   vais, l'open gym remplacé prend le contenu de ma séance commune (même identifiant, même jour).
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
+import { appliquerEnsemble } from '../regles/ensemble';
 import { appliquerDeplacements, deplacementValide, programmeValide, type Deplacement, type Programme, type SeancePrevue } from '../regles/programme';
+import { useEnsemble } from './ensemble';
 import { useEtat } from './etat';
 import { lireDeplacements, lireProgramme, rangerDeplacement, rangerProgramme } from './poche';
 import { supabase } from './supabase';
@@ -73,6 +77,7 @@ function lireContenu(texte: string): Programme | null | undefined {
 
 export function ProgrammeProvider({ children }: { children: ReactNode }) {
   const { compte } = useEtat();
+  const ensemble = useEnsemble();
   const [gardee, setGardee] = useState<Gardee | null>(null);
   const [cherche, setCherche] = useState<string | null>(null);
   const [deplacements, setDeplacements] = useState<{ proprietaire: string; liste: Deplacement[] } | null>(null);
@@ -155,12 +160,14 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
     const mesDeplacements = deplacements?.proprietaire === compte ? deplacements.liste : [];
     return {
       statut: aMoi ? (aMoi.programme ? 'pret' : 'aucun') : cherche === compte ? 'indisponible' : 'chargement',
-      programme: aMoi?.programme ? appliquerDeplacements(aMoi.programme, mesDeplacements) : null,
+      programme: aMoi?.programme
+        ? appliquerEnsemble(appliquerDeplacements(aMoi.programme, mesDeplacements), ensemble.etat, ensemble.aujourdhui)
+        : null,
       recuLe: aMoi?.recuLe ?? null,
       actualiser: () => (compte ? rafraichir(compte) : Promise.resolve(false)),
       deplacer,
     };
-  }, [gardee, compte, cherche, rafraichir, deplacements, deplacer]);
+  }, [gardee, compte, cherche, rafraichir, deplacements, deplacer, ensemble.etat, ensemble.aujourdhui]);
 
   return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>;
 }

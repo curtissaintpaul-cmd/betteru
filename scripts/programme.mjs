@@ -12,7 +12,8 @@
 //
 // Contrôles, dans l'ordre :
 //   1. les règles de sécurité de src/regles/programme.ts (les mêmes que dans les tests) ;
-//   2. pour Curtis : chaque sortie du plan RunCoach de la période est recopiée, à la bonne date, avec
+//   2. les séances communes (« On y va ensemble ») : tout le groupe a A et B, avec les mêmes blocs ;
+//   3. pour Curtis : chaque sortie du plan RunCoach de la période est recopiée, à la bonne date, avec
 //      le bon titre ; les séances d'allure et les sorties longues sont marquées « clés ».
 // La base refait le contrôle de prudence à l'enregistrement (troisième barrière).
 import { execFileSync } from 'node:child_process';
@@ -20,7 +21,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ajouterJours, controlerProgramme, estJambesLourdes, semainesDuProgramme } from '../src/regles/programme.ts';
+import { ajouterJours, controlerCommunes, controlerProgramme, estJambesLourdes, semainesDuProgramme } from '../src/regles/programme.ts';
 
 const RUNCOACH = '/Users/curtissaint-paul/Claudec/runcoach';
 const BIBLIOTHEQUE = 'assets/prive/bibliotheque/exercices.json';
@@ -94,6 +95,17 @@ for (const [prenom, profil] of Object.entries(PROFILS)) {
   programmes.push({ prenom, profil, p: { ...p, id: randomUUID() } });
 }
 
+// Séances à plusieurs : contrôlées sur le groupe entier (mêmes blocs pour tous, A et B chez chacun).
+if (programmes.length > 1) {
+  const groupe = controlerCommunes(programmes.map(({ prenom, p }) => ({ prenom, p })));
+  console.log('\nSéances communes (groupe)');
+  if (groupe.remarques.length) console.log(`  ${groupe.remarques.length} remarque(s) :\n  - ${groupe.remarques.join('\n  - ')}`);
+  if (groupe.refus.length) {
+    console.log(`  REFUSÉ (${groupe.refus.length}) :\n  - ${groupe.refus.join('\n  - ')}`);
+    erreurs.push(...groupe.refus.map((r) => `Groupe : ${r}`));
+  } else console.log('  Contrôle du groupe : OK');
+}
+
 if (erreurs.length) {
   console.error(`\nProgramme refusé : ${erreurs.length} problème(s). Rien n'est écrit.`);
   process.exit(1);
@@ -114,6 +126,12 @@ for (const { prenom, p } of programmes) {
     md += recup
       ? `- si « pas bien » : **${recup.titre}** (${recup.duree_min} min) : ${recup.blocs.flatMap((b) => b.exercices.map((e) => e.nom)).join(' · ')}\n`
       : '- si « pas bien » : aucune récupération (refusé par le contrôle)\n';
+    for (const c of p.seances.filter((s) => s.nature === 'commune' && s.jour === semaine.du)) {
+      const lettre = c.id.split('-')[1].toUpperCase();
+      md += `- à plusieurs ${lettre} : **${c.titre}** (${c.duree_min} min · ${c.difficulte ?? 'difficulté ?'}) : ${c.blocs
+        .map((b) => `${b.finisher ? `Finisher ${b.theme}` : b.titre}${b.duree_min ? ` ${b.duree_min} min` : ''} (${b.exercices.map((e) => e.nom).join(' · ')})`)
+        .join(' · ')}\n`;
+    }
     for (const { jour, seances } of semaine.jours) {
       if (seances.length === 0) {
         md += `- ${date(jour)} : repos\n`;

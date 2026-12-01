@@ -9,7 +9,7 @@
 // - Au passage, on rapatrie ses propres séances déjà au casier (un autre iPhone, une réinstallation).
 import { depuisLigneSeance, versLigneDuo, versLigneSeance, type LigneSeance } from '../regles/partage';
 import type { FormeDuJour } from '../regles/forme';
-import { cocherDeplacementEnvoye, cocherEnvoi, cocherFormeEnvoyee, fileDEnvoi, formesAEnvoyer, lireDeplacements, noterErreur, ranger } from './poche';
+import { cocherDeplacementEnvoye, cocherEncouragementEnvoye, cocherEnvoi, cocherFormeEnvoyee, fileDEnvoi, formesAEnvoyer, lireDeplacements, lireEncouragements, noterErreur, ranger } from './poche';
 import { supabase } from './supabase';
 
 export type Bilan = { envoyes: number; restants: number; horsLigne: boolean };
@@ -76,6 +76,21 @@ async function vider(proprietaire: string): Promise<Bilan> {
       continue;
     }
     await cocherDeplacementEnvoye(d.id);
+  }
+
+  // Les encouragements écrits sur cet iPhone (Duo). Seulement ceux signés par le compte connecté :
+  // la base refuserait de toute façon un message au nom de l'autre.
+  for (const e of await lireEncouragements(proprietaire, true)) {
+    if (e.de !== proprietaire) continue;
+    const { error } = await supabase
+      .from('encouragements')
+      .upsert({ id: e.id, de: proprietaire, pour: e.pour, texte: e.texte, envoye_le: e.envoyeLe }, { onConflict: 'id', ignoreDuplicates: true });
+    if (error) {
+      if (horsLigne(error)) return { envoyes: 0, restants: await compter(proprietaire), horsLigne: true };
+      console.warn(`Encouragement ${e.id} refusé par le casier : ${error.message}`);
+      continue;
+    }
+    await cocherEncouragementEnvoye(e.id);
   }
 
   const file = await fileDEnvoi(proprietaire);

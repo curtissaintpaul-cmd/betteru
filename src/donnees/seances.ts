@@ -2,6 +2,7 @@
 // et, tant qu'aucun programme n'est arrivé, une séance d'exemple : la séance T01 reçue par Curtis
 // (« mini circuit genoux »), telle qu'elle est écrite, rien d'ajouté. Chaque exercice renvoie à sa
 // fiche de la bibliothèque (numéro), dont le contenu vit dans le casier commun, pas ici.
+import { TYPE_A_PLUSIEURS } from '../regles/ensemble';
 import type { Programme, SeancePrevue } from '../regles/programme';
 
 export type Seance = SeancePrevue & { exemple: boolean };
@@ -37,7 +38,9 @@ export function trouverSeance(id: string | undefined, programme: Programme | nul
 }
 
 // Ce que la vitrine Duo montre à l'autre : le type, connu ; la durée réelle n'est pas encore notée,
-// donc rien plutôt qu'une durée prévue présentée comme faite.
+// donc rien plutôt qu'une durée prévue présentée comme faite. Une séance faite à plusieurs est
+// reconnue par le compteur « faits ensemble » grâce à son type.
 export function pourLaVitrine(seance: Seance): { type?: string; dureeMin?: number } {
-  return { type: seance.exemple ? undefined : 'Open gym', dureeMin: undefined };
+  if (seance.exemple) return { type: undefined, dureeMin: undefined };
+  return { type: seance.aPlusieurs ? TYPE_A_PLUSIEURS : 'Open gym', dureeMin: undefined };
 }

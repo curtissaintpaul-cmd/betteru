@@ -13,7 +13,14 @@ import type { Exercice, Famille, Vigilance } from './bibliotheque';
 // recuperation : la séance de mobilité douce de la semaine, proposée à la place de l'open gym quand
 // la forme du jour est « pas bien » (PRD, section 4). Rangée au lundi de sa semaine, elle n'occupe
 // aucun jour du calendrier.
-export type Nature = 'open-gym' | 'cours' | 'course' | 'recuperation';
+// commune : une des deux séances à plusieurs de la semaine (A, B), à son niveau, qui prend la place
+// d'un open gym quand on y va ensemble (src/regles/ensemble.ts). Rangée au lundi, hors calendrier.
+export type Nature = 'open-gym' | 'cours' | 'course' | 'recuperation' | 'commune';
+// Préparées pour la semaine, rangées au lundi : elles n'occupent aucun jour du calendrier.
+const HORS_CALENDRIER: readonly Nature[] = ['recuperation', 'commune'];
+export function dansLeCalendrier(s: Pick<SeancePrevue, 'nature'>): boolean {
+  return !HORS_CALENDRIER.includes(s.nature);
+}
 export type ThemeFinisher = 'abdos' | 'dos' | 'isometrie' | 'mobilite';
 // Écrite par le coach à la préparation, pour chaque open gym (PRD, section 7 « Avant »).
 export type Difficulte = 'facile' | 'moyenne' | 'soutenue';
@@ -49,6 +56,7 @@ export type SeancePrevue = {
   cle: boolean; // course : séance d'allure ou sortie longue (pas de jambes lourdes la veille)
   blocs: Bloc[];
   deplaceDe?: string; // posé par l'app : le jour prévu par la préparation, si l'open gym a été déplacé
+  aPlusieurs?: boolean; // posé par l'app : l'open gym est remplacé par la séance commune du jour
 };
 
 export type Programme = {
@@ -103,7 +111,7 @@ export type Contexte = {
 export type Controle = { refus: string[]; remarques: string[] };
 
 export function estJambesLourdes(seance: SeancePrevue, bibliotheque: Contexte['bibliotheque']): boolean {
-  if (seance.nature !== 'open-gym') return false;
+  if (seance.nature !== 'open-gym' && seance.nature !== 'commune') return false;
   const parNumero = new Map(bibliotheque.map((e) => [e.numero, e]));
   let n = 0;
   for (const bloc of seance.blocs) {
@@ -133,20 +141,29 @@ export function controlerProgramme(p: Programme, ctx: Contexte): Controle {
     if (s.jour < p.du || s.jour > p.au) refus.push(`${s.id} : le ${s.jour} est hors du programme.`);
     if (s.nature !== 'course' && s.cle) refus.push(`${s.id} : seule une course peut être « clé ».`);
     const prepare = s.nature === 'open-gym' || s.nature === 'recuperation';
-    if (!prepare && s.blocs.length > 0) refus.push(`${s.id} : un ${s.nature} n'a pas de contenu préparé.`);
-    if (!prepare && s.difficulte) refus.push(`${s.id} : la difficulté est réservée aux open gym.`);
+    if (s.nature === 'commune' && s.blocs.length === 0) refus.push(`${s.id} : séance commune vide.`);
+    if (!prepare && s.nature !== 'commune' && s.blocs.length > 0) refus.push(`${s.id} : un ${s.nature} n'a pas de contenu préparé.`);
+    if (!prepare && s.nature !== 'commune' && s.difficulte) refus.push(`${s.id} : la difficulté est réservée aux open gym.`);
   }
 
   // Par semaine : 2 open gym, au moins un jour de repos complet.
   for (let semaine = 0; semaine < 4; semaine++) {
     const debut = ajouterJours(p.du, semaine * 7);
     const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(debut, i));
-    const seances = p.seances.filter((s) => jours.includes(s.jour) && s.nature !== 'recuperation');
+    const seances = p.seances.filter((s) => jours.includes(s.jour) && dansLeCalendrier(s));
     const og = seances.filter((s) => s.nature === 'open-gym').length;
     if (og < OPEN_GYM_PAR_SEMAINE) refus.push(`Semaine du ${debut} : ${og} open gym au lieu de ${OPEN_GYM_PAR_SEMAINE}.`);
     const recups = p.seances.filter((s) => s.nature === 'recuperation' && jours.includes(s.jour));
     if (recups.length !== 1) refus.push(`Semaine du ${debut} : ${recups.length} séance(s) de récupération au lieu d'une.`);
     for (const r of recups) if (r.jour !== debut) refus.push(`${r.id} : une récupération se range au lundi de sa semaine (${debut}).`);
+    // Séances à plusieurs : aucune, ou A et B (rangées au lundi, identifiants commune-a/b-<lundi>).
+    const communes = p.seances.filter((s) => s.nature === 'commune' && jours.includes(s.jour));
+    for (const c of communes) {
+      if (c.jour !== debut || !['a', 'b'].some((l) => c.id === `commune-${l}-${debut}`)) {
+        refus.push(`${c.id} : une séance commune se range au lundi de sa semaine, identifiant commune-a-${debut} ou commune-b-${debut}.`);
+      }
+    }
+    if (communes.length !== 0 && communes.length !== 2) refus.push(`Semaine du ${debut} : ${communes.length} séance(s) commune(s) au lieu de 0 ou 2 (A et B).`);
     if (!jours.some((j) => !seances.some((s) => s.jour === j))) refus.push(`Semaine du ${debut} : aucun jour de repos complet.`);
   }
 
@@ -205,24 +222,27 @@ export function controlerProgramme(p: Programme, ctx: Contexte): Controle {
   }
 
   for (const s of p.seances) {
-    const memeJour = p.seances.filter((x) => x.jour === s.jour && x.id !== s.id && x.nature !== 'recuperation');
-    if (s.nature !== 'open-gym') continue;
+    const memeJour = p.seances.filter((x) => x.jour === s.jour && x.id !== s.id && dansLeCalendrier(x));
+    if (s.nature !== 'open-gym' && s.nature !== 'commune') continue;
+    // Une séance commune remplace un open gym : mêmes règles de contenu. Les règles du jour (jour
+    // double, veille de course clé…) sont appliquées par l'app le jour où on y va ensemble.
+    const commune = s.nature === 'commune';
 
-    if (memeJour.some((x) => x.nature === 'open-gym')) refus.push(`${s.jour} : deux open gym le même jour.`);
-    if (memeJour.some((x) => x.nature === 'cours')) refus.push(`${s.id} : open gym le jour d'un cours coaché.`);
+    if (!commune && memeJour.some((x) => x.nature === 'open-gym')) refus.push(`${s.jour} : deux open gym le même jour.`);
+    if (!commune && memeJour.some((x) => x.nature === 'cours')) refus.push(`${s.id} : open gym le jour d'un cours coaché.`);
     if (s.duree_min === null || s.duree_min < 10 || s.duree_min > 120) refus.push(`${s.id} : durée prévue manquante ou hors limites.`);
     if (!s.objectif) remarques.push(`${s.id} : pas d'objectif écrit.`);
     if (s.blocs.length === 0) refus.push(`${s.id} : séance vide.`);
     if (!s.difficulte || !DIFFICULTES.includes(s.difficulte)) refus.push(`${s.id} : difficulté manquante (facile, moyenne ou soutenue).`);
 
     // Jour double (P4) : course + open gym → l'open gym est court (30 min max) ou de la mobilité.
-    if (memeJour.some((x) => x.nature === 'course')) {
+    if (!commune && memeJour.some((x) => x.nature === 'course')) {
       const mobilite = s.blocs.every((b) => b.exercices.every((e) => e.numero !== null && parNumero.get(e.numero)?.famille === 'mobilite'));
       if (!mobilite && (s.duree_min ?? 99) > 30) refus.push(`${s.id} : jour double avec une course, l'open gym doit être court (30 min max) ou de la mobilité.`);
     }
 
     // Pas de jambes lourdes la veille d'une course clé.
-    const lendemain = p.seances.find((x) => x.jour === ajouterJours(s.jour, 1) && x.nature === 'course' && x.cle);
+    const lendemain = commune ? undefined : p.seances.find((x) => x.jour === ajouterJours(s.jour, 1) && x.nature === 'course' && x.cle);
     if (lendemain && estJambesLourdes(s, ctx.bibliotheque)) {
       refus.push(`${s.id} : jambes lourdes la veille de « ${lendemain.titre} » (${lendemain.jour}).`);
     }
@@ -242,6 +262,38 @@ export function controlerProgramme(p: Programme, ctx: Contexte): Controle {
   return { refus, remarques };
 }
 
+// Séances à plusieurs (P3, côté groupe) : une séance commune de la semaine a, pour tout le groupe,
+// les mêmes blocs de travail (titre et minutes, dans le même ordre, finisher à part) : on avance
+// ensemble. Les exercices peuvent différer (variante, exclusions de chacun) : remarque seulement.
+// Tout le groupe a ses séances communes, ou personne.
+export function controlerCommunes(groupe: readonly { prenom: string; p: Pick<Programme, 'seances'> }[]): Controle {
+  const refus: string[] = [];
+  const remarques: string[] = [];
+  const ids = [...new Set(groupe.flatMap(({ p }) => p.seances.filter((s) => s.nature === 'commune').map((s) => s.id)))].sort();
+  const travail = (s: SeancePrevue) => s.blocs.filter((b) => !b.finisher);
+  for (const id of ids) {
+    const versions = groupe.map(({ prenom, p }) => ({ prenom, s: p.seances.find((x) => x.id === id && x.nature === 'commune') }));
+    const manquants = versions.filter((v) => !v.s).map((v) => v.prenom);
+    if (manquants.length > 0) refus.push(`${id} : absente chez ${manquants.join(', ')} (tout le groupe ou personne).`);
+    const presentes = versions.filter((v): v is { prenom: string; s: SeancePrevue } => v.s !== undefined);
+    if (presentes.length < 2) continue;
+    const [ref, ...autres] = presentes;
+    const forme = (s: SeancePrevue) => travail(s).map((b) => `${b.titre}|${b.duree_min ?? '?'}`).join(' / ');
+    for (const v of autres) {
+      if (forme(v.s) !== forme(ref.s)) {
+        refus.push(`${id} : blocs différents entre ${ref.prenom} (${forme(ref.s)}) et ${v.prenom} (${forme(v.s)}).`);
+        continue;
+      }
+      travail(ref.s).forEach((bloc, i) => {
+        const chez = travail(v.s)[i];
+        const numeros = (b: Bloc) => b.exercices.map((e) => e.numero ?? e.nom).join(',');
+        if (numeros(bloc) !== numeros(chez)) remarques.push(`${id} « ${bloc.titre} » : exercices adaptés pour ${v.prenom} (variante ou exclusion).`);
+      });
+    }
+  }
+  return { refus, remarques };
+}
+
 // « 10 min » écrit dans le format du finisher (ex. « 10 min, 2 tours »).
 export function finisherMinutes(bloc: Bloc): number | null {
   const m = bloc.format?.match(/(\d+)\s*min/);
@@ -251,7 +303,7 @@ export function finisherMinutes(bloc: Bloc): number | null {
 // ───────────── Lecture dans l'app ─────────────
 
 export function seancesDuJour(p: Programme | null, jour: string): SeancePrevue[] {
-  return p ? p.seances.filter((s) => s.jour === jour && s.nature !== 'recuperation') : [];
+  return p ? p.seances.filter((s) => s.jour === jour && dansLeCalendrier(s)) : [];
 }
 
 // La séance de récupération de la semaine de ce jour (rangée au lundi).
@@ -279,7 +331,7 @@ export function semainesDuProgramme(p: Programme): SemaineProgramme[] {
       du,
       jours: Array.from({ length: 7 }, (_, i) => {
         const jour = ajouterJours(du, i);
-        return { jour, seances: p.seances.filter((s) => s.jour === jour && s.nature !== 'recuperation') };
+        return { jour, seances: p.seances.filter((s) => s.jour === jour && dansLeCalendrier(s)) };
       }),
     };
   });
@@ -364,8 +416,58 @@ export function appliquerDeplacements(p: Programme, deplacements: readonly Depla
 
 export type JourPossible = { jour: string; possible: boolean; actuel: boolean; raison: string | null };
 
+// Pourquoi cet open gym (tel qu'il est écrit) ne peut pas avoir lieu ce jour-là de sa semaine ; null
+// s'il le peut. Ses autres séances restent où elles sont. Sert à déplacer, et à vérifier qu'une
+// séance commune peut prendre sa place (src/regles/ensemble.ts).
+export function raisonJourImpossible(
+  p: Programme,
+  seance: SeancePrevue,
+  jour: string,
+  aujourdhui: string,
+  bibliotheque: Contexte['bibliotheque'],
+): string | null {
+  const lundi = lundiDe(seance.jour);
+  const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(lundi, i));
+  if (!jours.includes(jour)) return 'Pas dans la même semaine.';
+  const autres = p.seances.filter((s) => s.id !== seance.id && dansLeCalendrier(s) && jours.includes(s.jour));
+  const parNumero = new Map(bibliotheque.map((e) => [e.numero, e]));
+  const mobilite = seance.blocs.length > 0 && seance.blocs.every((b) => b.exercices.every((e) => e.numero !== null && parNumero.get(e.numero)?.famille === 'mobilite'));
+
+  if (jour < aujourdhui) return 'Jour passé.';
+  const ceJour = autres.filter((s) => s.jour === jour);
+  if (ceJour.some((s) => s.nature === 'open-gym')) return 'Déjà un open gym ce jour-là.';
+  if (ceJour.some((s) => s.nature === 'cours')) return 'Cours coaché ce jour-là.';
+  const repos = jours.filter((j) => j !== jour && !autres.some((s) => s.jour === j));
+  if (repos.length === 0) return 'C’est ton seul jour de repos de la semaine.';
+  if (ceJour.some((s) => s.nature === 'course') && !mobilite && (seance.duree_min ?? 99) > 30) {
+    return 'Course ce jour-là : en jour double, l’open gym doit durer 30 min au plus.';
+  }
+  const lendemain = p.seances.find((s) => s.jour === ajouterJours(jour, 1) && s.nature === 'course' && s.cle);
+  if (lendemain && estJambesLourdes(seance, bibliotheque)) return `Jambes lourdes la veille de « ${lendemain.titre} ».`;
+  if (seance.difficulte === 'soutenue') {
+    const voisine = autres.find((s) => s.nature === 'open-gym' && s.difficulte === 'soutenue' && (s.jour === ajouterJours(jour, -1) || s.jour === ajouterJours(jour, 1)));
+    if (voisine) return 'Deux séances soutenues d’affilée.';
+  }
+  return null;
+}
+
+// Une séance commune (src/regles/ensemble.ts) peut-elle prendre la place de cet open gym, ce jour-là, pour moi ? Mêmes règles
+// que pour déplacer un open gym (jour double, jambes lourdes la veille d'une course clé, deux séances
+// soutenues d'affilée…), appliquées au contenu de la séance commune. null : possible ; sinon la raison.
+export function raisonCommuneImpossible(
+  p: Programme,
+  commune: SeancePrevue,
+  remplace: SeancePrevue,
+  jour: string,
+  aujourdhui: string,
+  bibliotheque: Contexte['bibliotheque'],
+): string | null {
+  const aSaPlace: SeancePrevue = { ...remplace, blocs: commune.blocs, duree_min: commune.duree_min, difficulte: commune.difficulte ?? null };
+  return raisonJourImpossible(p, aSaPlace, jour, aujourdhui, bibliotheque);
+}
+
 // Les 7 jours de la semaine de l'open gym, chacun possible ou non (avec la raison, en clair).
-// `p` est le programme déjà déplacé (appliquerDeplacements).
+// `p` est le programme déjà déplacé (appliquerDeplacements). Son jour actuel est toujours possible.
 export function joursPossibles(
   p: Programme,
   seanceId: string,
@@ -375,30 +477,10 @@ export function joursPossibles(
   const seance = p.seances.find((s) => s.id === seanceId && s.nature === 'open-gym');
   if (!seance) return [];
   const lundi = lundiDe(seance.jour);
-  const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(lundi, i));
-  const autres = p.seances.filter((s) => s.id !== seance.id && s.nature !== 'recuperation' && jours.includes(s.jour));
-  const parNumero = new Map(bibliotheque.map((e) => [e.numero, e]));
-  const mobilite = seance.blocs.length > 0 && seance.blocs.every((b) => b.exercices.every((e) => e.numero !== null && parNumero.get(e.numero)?.famille === 'mobilite'));
-
-  return jours.map((jour) => {
-    const non = (raison: string): JourPossible => ({ jour, possible: false, actuel: false, raison });
+  return Array.from({ length: 7 }, (_, i) => ajouterJours(lundi, i)).map((jour) => {
     if (jour === seance.jour) return { jour, possible: true, actuel: true, raison: null };
-    if (jour < aujourdhui) return non('Jour passé.');
-    const ceJour = autres.filter((s) => s.jour === jour);
-    if (ceJour.some((s) => s.nature === 'open-gym')) return non('Déjà un open gym ce jour-là.');
-    if (ceJour.some((s) => s.nature === 'cours')) return non('Cours coaché ce jour-là.');
-    const repos = jours.filter((j) => j !== jour && !autres.some((s) => s.jour === j));
-    if (repos.length === 0) return non('C’est ton seul jour de repos de la semaine.');
-    if (ceJour.some((s) => s.nature === 'course') && !mobilite && (seance.duree_min ?? 99) > 30) {
-      return non('Course ce jour-là : en jour double, l’open gym doit durer 30 min au plus.');
-    }
-    const lendemain = p.seances.find((s) => s.jour === ajouterJours(jour, 1) && s.nature === 'course' && s.cle);
-    if (lendemain && estJambesLourdes(seance, bibliotheque)) return non(`Jambes lourdes la veille de « ${lendemain.titre} ».`);
-    if (seance.difficulte === 'soutenue') {
-      const voisine = autres.find((s) => s.nature === 'open-gym' && s.difficulte === 'soutenue' && (s.jour === ajouterJours(jour, -1) || s.jour === ajouterJours(jour, 1)));
-      if (voisine) return non('Deux séances soutenues d’affilée.');
-    }
-    return { jour, possible: true, actuel: false, raison: null };
+    const raison = raisonJourImpossible(p, seance, jour, aujourdhui, bibliotheque);
+    return { jour, possible: raison === null, actuel: false, raison };
   });
 }
 

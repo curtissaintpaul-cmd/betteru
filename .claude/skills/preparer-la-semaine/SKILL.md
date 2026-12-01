@@ -23,13 +23,14 @@ Avant tout, relis dans `PRD-BetterU.md` (privé) les sections 3 (coach, priorit�
 ## Étapes
 
 ### 1. Sauvegarde (P2)
-Avec `execute_sql` (lecture seule), exporte les tables `profils`, `seances_faites`, `duo`, `programmes`, `seances_prevues`, `formes_du_jour`, `deplacements` en JSON (`select coalesce(json_agg(t), '[]') from public.<table> t`) et écris le tout dans `assets/prive/sauvegardes/AAAA-MM-JJ.json`. Dis à Curtis combien de lignes ont été sauvegardées.
+Avec `execute_sql` (lecture seule), exporte les tables `profils`, `seances_faites`, `duo`, `programmes`, `seances_prevues`, `formes_du_jour`, `deplacements`, `ensemble` en JSON (`select coalesce(json_agg(t), '[]') from public.<table> t`) et écris le tout dans `assets/prive/sauvegardes/AAAA-MM-JJ.json`. Dis à Curtis combien de lignes ont été sauvegardées.
 
 ### 2. Lire ce qui s'est passé
 - Les séances validées de chacun depuis la dernière préparation (`seances_faites` : faite ou non, raison, ressenti, bien passée, problèmes, durée `duree_min`, et `charges`), en joignant `profils` pour le prénom.
 - Les formes du jour (`formes_du_jour` : énergie, fatigue, récupération, gêne et zone, temps disponible ; la plus récente du jour fait foi). Plusieurs jours « pas bien » ou une gêne qui revient : allège la semaine et dis-le dans le `resume`. Ne déduis jamais un diagnostic d'une gêne.
 - Les charges notées (`charges` : par exercice, la liste `series` de ses tours ou séries dans l'ordre, chacun avec son poids en kg ou le poids du corps (`null`) et « toutes les reps ? » `tout_fait`). Elles servent à proposer la charge suivante, écrite dans la `note` de l'exercice (« 20 kg la dernière fois, toutes les reps : essaie 22 kg »). Règle : on ne propose une charge que pour un exercice déjà noté. Tous les tours faits au même poids → on peut monter ; dernier tour pas tout fait → on garde le même poids ; baissé ou pas tout fait dès les premiers tours → on redescend.
 - Le dernier programme de chacun (`programmes` le plus récent par profil, et ses `seances_prevues`), ou le dernier dossier `assets/prive/programmes/AAAA-MM-JJ/`.
+- Les séances faites à plusieurs (`ensemble` : gestes du jour ; `duo` : type « Open gym à plusieurs »). Elles ont remplacé un open gym prévu : ne les compte jamais comme une séance en plus.
 - Les open gym déplacés dans l'onglet Semaine (`deplacements` : `seance_id`, `vers` = le jour choisi ; le plus récent par séance fait foi, un retour au jour prévu compte aussi). Ils disent quels jours conviennent vraiment : si le même open gym est déplacé deux semaines de suite vers le même jour, propose ce jour-là directement et dis-le dans le `resume`. Pour la semaine qui commence, garde les identifiants des séances déjà prévues (`og-AAAA-MM-JJ` du jour prévu) : un déplacement déjà fait par l'app continue alors de s'appliquer. Ne déplace jamais toi-même une séance faite.
 - Le plan RunCoach de Curtis : `/Users/curtissaint-paul/Claudec/runcoach/config/plan.yaml` (lecture seule, jamais modifié). Les séances d'allure (zones sp, z3, z4, z5, obj), les courses et les sorties longues sont « clés ».
 - La bibliothèque : `assets/prive/bibliotheque/exercices.json` (numéro, famille, vigilance, fiche) et `inspirations.json`.
@@ -59,6 +60,13 @@ Dossier : `assets/prive/programmes/<lundi de départ>/` avec `curtis.json` et `m
   Les exercices pointent vers leur fiche (`numero`), avec leur volume et leur source. Pioche dans les séances T/V et adapte-les. Respecte les objectifs de chacun (section 2 du PRD).
 - **Finisher de Curtis** : chaque open gym finit par un bloc `finisher: true`, `theme` parmi abdos, dos, isométrie et mobilité, `format` « 10 min … ». Le thème change d'une séance à l'autre.
 - **Récupération de la semaine** : pour chacun, une séance `nature: "recuperation"`, rangée au lundi de sa semaine, proposée par l'app quand la forme du jour est « pas bien ». Mobilité douce seulement (fiches de la famille mobilité, permises au profil), 15 à 30 min, `difficulte: "facile"`, sans finisher, minutes du bloc écrites. Identifiant `recup-AAAA-MM-JJ`. Pioche dans T11, T13 ou V04 ; laisse de côté les fiches inconnues ou fortes.
+- **Séances communes de la semaine (« On y va ensemble », choix de Curtis du 01/12)** : pour chacun, deux séances `nature: "commune"`, rangées au lundi de leur semaine, identifiants `commune-a-AAAA-MM-JJ` et `commune-b-AAAA-MM-JJ` (le lundi). Elles n'ajoutent JAMAIS de séance : l'app s'en sert seulement quand deux personnes ou plus vont ensemble à l'open gym, à la place d'un open gym déjà prévu (A la première fois de la semaine, B la deuxième). Donc :
+  - **mêmes blocs pour tout le groupe** (même titre, mêmes minutes, même ordre ; le finisher à part) : on avance ensemble ;
+  - **exercices au niveau de chacun** : mêmes mouvements si possible, sinon une variante ; charges proposées comme pour un open gym ; les exclusions et la barrière de prudence de Malaurie s'appliquent comme d'habitude ;
+  - **finisher** seulement chez ceux qui en ont un (Curtis), avec ses 10 minutes en plus ;
+  - durée, difficulté, objectif et minutes des blocs comme un open gym ;
+  - elles peuvent tomber n'importe quel jour de la semaine : évite les jambes lourdes (l'app refuse de les utiliser la veille d'une course clé ou en jour double si la séance dépasse 30 min, et le dit) ; A et B ne travaillent pas la même chose.
+  Le contrôle refuse une semaine avec une seule séance commune, une séance commune mal rangée, ou des blocs différents d'une personne à l'autre.
 - **Identifiants stables** : `og-AAAA-MM-JJ` pour un open gym, `cours-AAAA-MM-JJ`, `course-AAAA-MM-JJ`. Exercices : `<id séance>-<n>`.
 - **resume** : en deux ou trois phrases, ce qui change par rapport au programme précédent, et pourquoi.
 
@@ -69,6 +77,7 @@ Dossier : `assets/prive/programmes/<lundi de départ>/` avec `curtis.json` et `m
 Montre-lui le résumé (`resume.md`), en clair :
 - ce qui change ;
 - les open gym de chacun ;
+- les séances communes A et B de la semaine (ce que fait chacun) ;
 - les remarques du contrôle.
 
 Demande son accord pour envoyer les deux programmes dans le casier (AskUserQuestion : « Envoyer » / « Modifier »).

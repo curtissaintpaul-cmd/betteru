@@ -8,6 +8,7 @@ import * as SQLite from 'expo-sqlite';
 import { chargesLues } from '../regles/charges';
 import { formeValide, type FormeDuJour } from '../regles/forme';
 import type { Enregistrement } from '../regles/partage';
+import type { Activite, Encouragement } from '../regles/duo';
 import type { Deplacement } from '../regles/programme';
 import type { Probleme, RaisonNonFaite, Ressenti } from '../regles/validation';
 
@@ -90,6 +91,23 @@ CREATE TABLE IF NOT EXISTS deplacements (
   envoye       INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS deplacements_proprietaire ON deplacements (proprietaire, note_le);
+-- Encouragements du Duo (envoyés depuis cet iPhone, et reçus) : « envoye » = arrivé au casier.
+CREATE TABLE IF NOT EXISTS encouragements (
+  id           TEXT PRIMARY KEY NOT NULL,
+  proprietaire TEXT NOT NULL,                -- le compte connecté qui l'a rangé ici
+  de           TEXT NOT NULL,
+  pour         TEXT NOT NULL,
+  texte        TEXT NOT NULL,
+  envoye_le    TEXT NOT NULL,
+  envoye       INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS encouragements_proprietaire ON encouragements (proprietaire, envoye_le);
+-- Dernière vitrine Duo reçue (les deux profils), par compte connecté. Remplacée en entier.
+CREATE TABLE IF NOT EXISTS vitrine (
+  proprietaire TEXT PRIMARY KEY NOT NULL,
+  contenu      TEXT NOT NULL,                -- JSON : lignes de la vitrine
+  recue_le     TEXT NOT NULL
+);
 -- Dernier programme de 4 semaines reçu du casier, par profil. Remplacé en entier à chaque réception.
 CREATE TABLE IF NOT EXISTS programme (
   proprietaire TEXT PRIMARY KEY NOT NULL,
@@ -331,6 +349,57 @@ export async function lireDeplacements(proprietaire: string, aEnvoyerSeulement =
 export async function cocherDeplacementEnvoye(id: string): Promise<void> {
   const db = await base();
   await db.runAsync('UPDATE deplacements SET envoye = 1 WHERE id = ?', id);
+}
+
+// ───────────── Duo : encouragements et vitrine ─────────────
+
+type LigneEncouragement = { id: string; de: string; pour: string; texte: string; envoye_le: string; envoye: number };
+
+// « dejaEnvoye » : reçu du casier (ou rapatrié), rien à renvoyer.
+export async function rangerEncouragement(proprietaire: string, e: Encouragement, dejaEnvoye: boolean): Promise<void> {
+  const db = await base();
+  await db.runAsync(
+    'INSERT OR IGNORE INTO encouragements (id, proprietaire, de, pour, texte, envoye_le, envoye) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    e.id,
+    proprietaire,
+    e.de,
+    e.pour,
+    e.texte,
+    e.envoyeLe,
+    dejaEnvoye ? 1 : 0,
+  );
+  if (dejaEnvoye) await db.runAsync('UPDATE encouragements SET envoye = 1 WHERE id = ?', e.id);
+}
+
+export async function lireEncouragements(proprietaire: string, aEnvoyerSeulement = false): Promise<Encouragement[]> {
+  const db = await base();
+  const lignes = await db.getAllAsync<LigneEncouragement>(
+    `SELECT id, de, pour, texte, envoye_le, envoye FROM encouragements WHERE proprietaire = ?${aEnvoyerSeulement ? ' AND envoye = 0' : ''} ORDER BY envoye_le`,
+    proprietaire,
+  );
+  return lignes.map((l) => ({ id: l.id, de: l.de, pour: l.pour, texte: l.texte, envoyeLe: l.envoye_le, ...(l.envoye ? {} : { enAttente: true }) }));
+}
+
+export async function cocherEncouragementEnvoye(id: string): Promise<void> {
+  const db = await base();
+  await db.runAsync('UPDATE encouragements SET envoye = 1 WHERE id = ?', id);
+}
+
+export async function rangerVitrine(proprietaire: string, lignes: readonly Activite[]): Promise<void> {
+  const db = await base();
+  await db.runAsync('INSERT OR REPLACE INTO vitrine (proprietaire, contenu, recue_le) VALUES (?, ?, ?)', proprietaire, JSON.stringify(lignes), new Date().toISOString());
+}
+
+export async function lireVitrine(proprietaire: string): Promise<Activite[]> {
+  const db = await base();
+  const ligne = await db.getFirstAsync<{ contenu: string }>('SELECT contenu FROM vitrine WHERE proprietaire = ?', proprietaire);
+  if (!ligne) return [];
+  try {
+    const contenu = JSON.parse(ligne.contenu) as unknown;
+    return Array.isArray(contenu) ? (contenu as Activite[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 // ───────────── Réglages de cet iPhone ─────────────

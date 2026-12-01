@@ -26,6 +26,12 @@
       "expo-router",
       "expo-sqlite"
     ],
-    "scheme": "betteru"
+    "scheme": "betteru",
+    "extra": {
+      "eas": {
+        "projectId": "b681df98-3010-4982-90e8-a1faa5d448ba"
+      }
+    },
+    "owner": "nachoun"
   }
 }

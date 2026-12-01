@@ -1,13 +1,14 @@
 // Structure de navigation de BetterU (Expo Router : chaque fichier de src/app est un écran).
 //
 //   index              Accueil : choix du profil
-//   (onglets)/         la barre d'onglets ; pour l'instant seulement Aujourd'hui
+//   (onglets)/         la barre d'onglets : Aujourd'hui, Semaine, Duo
 //   seance/[id]        la séance : ouverte en zoom depuis sa carte, puis « en cours »
 //   seance/valider     la feuille de fin de séance (faite, ressenti, bien passée)
 //   seance/noter       la note d'un exercice (poids, toutes les reps), en cochant pendant la séance
 //   exercices          la liste des exercices (bibliothèque), depuis Aujourd'hui
 //   exercice/[numero]  une fiche exercice, en feuille, depuis la séance ou la liste
-//   programme          les 4 semaines du programme, en feuille, depuis « Cette semaine »
+//   deplacer           déplacer un open gym, en feuille, depuis l'onglet Semaine
+//   ecrire             écrire un mot à l'autre, page qui monte, depuis Duo et Aujourd'hui
 // En tout premier : complète le nom d'adresse avant que la navigation démarre (voir le fichier).
 import '../plateforme/nomAdresse';
 
@@ -17,6 +18,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useFond } from '../apparence/images';
 import { useChargerPolices } from '../apparence/polices';
 import { BibliothequeProvider } from '../donnees/bibliotheque';
+import { DuoProvider } from '../donnees/duo';
+import { EnsembleProvider } from '../donnees/ensemble';
 import { EtatProvider } from '../donnees/etat';
 import { FormeProvider } from '../donnees/forme';
 import { RappelProvider } from '../donnees/rappel';
@@ -30,9 +33,11 @@ export default function Racine() {
   return (
     <EtatProvider>
       <BibliothequeProvider>
+      <EnsembleProvider>
       <ProgrammeProvider>
       <FormeProvider>
       <RappelProvider>
+      <DuoProvider>
       <StatusBar style="dark" />
       {/* Sous chaque écran : la couleur moyenne de la photo, jamais du blanc (pendant les fondus) */}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: fond.teinte } }}>
@@ -70,6 +75,8 @@ export default function Racine() {
           }}
         />
         <Stack.Screen name="forme" options={{ presentation: 'modal' }} />
+        {/* Page qui monte, champ en haut : le clavier ne cache jamais ce qu'on écrit */}
+        <Stack.Screen name="ecrire" options={{ presentation: 'modal' }} />
         <Stack.Screen
           name="profil"
           options={{
@@ -80,9 +87,11 @@ export default function Racine() {
           }}
         />
       </Stack>
+      </DuoProvider>
       </RappelProvider>
       </FormeProvider>
       </ProgrammeProvider>
+      </EnsembleProvider>
       </BibliothequeProvider>
     </EtatProvider>
   );
