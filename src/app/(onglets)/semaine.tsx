@@ -181,16 +181,19 @@ function Objectifs({ liste, aujourdhui }: { liste: readonly ObjectifCourse[]; au
         <Verre theme={THEME} rayon={24} relief style={[styles.carte, { marginTop: 12, paddingVertical: 6 }]}>
           <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, marginTop: 8, marginBottom: 2 }]}>Ensuite</Text>
           {suivantes.map((o, i) => (
-            <View key={o.id} style={[styles.ligneSeance, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: BORDURE }]}>
-              <Icone nom="flag" couleur={THEME.texteDoux} taille={20} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styleTexte(16, true), { color: THEME.texte }]}>{o.nom}</Text>
-                <Text style={[styleTexte(13), { color: THEME.texteDoux }]}>
-                  {[datesEnClair(o), o.distance_km ? distanceEnClair(o.distance_km) : 'distance à préciser'].join(' · ')}
-                </Text>
+            <Touchable key={o.id} libelle={`Ouvrir l’objectif ${o.nom}`} onPress={() => router.push(`/objectif/${o.id}`)}>
+              <View style={[styles.ligneSeance, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: BORDURE }]}>
+                <Icone nom="flag" couleur={THEME.texteDoux} taille={20} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styleTexte(16, true), { color: THEME.texte }]}>{o.nom}</Text>
+                  <Text style={[styleTexte(13), { color: THEME.texteDoux }]}>
+                    {[datesEnClair(o), o.distance_km ? distanceEnClair(o.distance_km) : 'distance à préciser'].join(' · ')}
+                  </Text>
+                </View>
+                <Text style={[styleTexte(13, true), { color: THEME.texteDoux }]}>{compteARebours(o, aujourdhui)}</Text>
+                <Icone nom="chevron-right" couleur={THEME.texteDoux} taille={16} />
               </View>
-              <Text style={[styleTexte(13, true), { color: THEME.texteDoux }]}>{compteARebours(o, aujourdhui)}</Text>
-            </View>
+            </Touchable>
           ))}
         </Verre>
       )}
