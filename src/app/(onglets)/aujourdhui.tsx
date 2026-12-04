@@ -23,6 +23,7 @@ import { useForme, useSeanceDuJour } from '../../donnees/forme';
 import { useProgramme } from '../../donnees/programme';
 import { SEANCE_EXEMPLE, type Seance } from '../../donnees/seances';
 import { detailActivite, PHRASES_APRES_SEANCE, quandEnClair, titreSeanceFaite } from '../../regles/duo';
+import { courseDuJour, resumeSortie } from '../../regles/course';
 import { carteEnsemble, listeDePrenoms } from '../../regles/ensemble';
 import { couleurForme, phraseVersion, versionDeCouleur } from '../../regles/forme';
 import { jourEnClair, nombreExercices, prochainOpenGym, raisonCommuneImpossible, seancesDuJour } from '../../regles/programme';
@@ -76,9 +77,8 @@ export default function Aujourdhui() {
     ? 'Ta forme du jour l’adaptera le jour venu'
     : phraseVersion(forme ? (adaptation?.version ?? null) : null);
   const duJour = seancesDuJour(programme.programme, aujourdhui);
-  const ceJour = duJour.find((s) => s.nature === 'cours')
-    ? 'cours coaché'
-    : duJour.find((s) => s.nature === 'course')?.titre;
+  // Une course du jour a sa propre carte (CarteCourse) : ici, seulement le cours coaché.
+  const ceJour = duJour.some((s) => s.nature === 'cours') ? 'cours coaché' : undefined;
   const prevus = new Set((programme.programme?.seances ?? []).filter((s) => s.nature === 'open-gym').map((s) => s.jour));
   const validationDuJour = seance && validations.findLast((v) => v.seanceId === seance.id && v.date === aujourdhui);
 
@@ -142,6 +142,9 @@ export default function Aujourdhui() {
 
           {/* « On y va ensemble » : proposer, répondre, ou qui vient (choix de Curtis, 01/12) */}
           <CarteEnsemble />
+
+          {/* La sortie de course du jour, pour un coureur (choix de Curtis, 01/12) */}
+          <CarteCourse />
 
           {/* Séance du jour : toute la carte s'ouvre en zoom */}
           <Animated.View entering={arrivee(2)}>
@@ -614,3 +617,27 @@ const styles = StyleSheet.create({
   rond: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   rondPlein: { position: 'absolute', top: -2, left: -2, right: -2, bottom: -2, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
 });
+
+// La sortie du jour en une carte qui ouvre son détail. Rien les jours sans course.
+function CarteCourse() {
+  const { programme } = useProgramme();
+  const aujourdhui = jourLocal(new Date());
+  const course = courseDuJour(programme?.seances ?? [], aujourdhui);
+  if (!course) return null;
+  return (
+    <Animated.View entering={arrivee(2)}>
+      <Touchable libelle={`Ouvrir la sortie ${course.titre}`} onPress={() => router.push(`/course/${course.id}`)}>
+        <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+          <View style={styles.ligne}>
+            <Icone nom="run" couleur={THEME.texte} taille={18} />
+            <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, flex: 1 }]}>Course du jour</Text>
+            <Text style={[styleTexte(13), { color: THEME.texteDoux }]}>Détail</Text>
+            <Icone nom="chevron-right" couleur={THEME.texteDoux} taille={16} />
+          </View>
+          <Text style={[styleTitre(24), { color: THEME.texte, marginTop: 10 }]}>{course.titre}</Text>
+          {course.sortie ? <Text style={[styleTexte(13), { color: THEME.texteDoux, marginTop: 2 }]}>{resumeSortie(course)}</Text> : null}
+        </Verre>
+      </Touchable>
+    </Animated.View>
+  );
+}

@@ -14,17 +14,24 @@
 //   1. les règles de sécurité de src/regles/programme.ts (les mêmes que dans les tests) ;
 //   2. les séances communes (« On y va ensemble ») : tout le groupe a A et B, avec les mêmes blocs ;
 //   3. pour Curtis : chaque sortie du plan RunCoach de la période est recopiée, à la bonne date, avec
-//      le bon titre ; les séances d'allure et les sorties longues sont marquées « clés ».
+//      le bon titre ; les séances d'allure et les sorties longues sont marquées « clés ». Le détail
+//      de chaque sortie (distance, blocs, allures, mot du coach) est recopié par ce script depuis le
+//      plan, jamais écrit à la main, puis contrôlé (src/regles/course.ts).
+//
+// Objectifs de course : lus dans assets/prive/objectifs.json ({ "<prénom>": [ObjectifCourse…] }),
+// rangés au casier par identifiant (mise à jour, jamais d'effacement).
 // La base refait le contrôle de prudence à l'enregistrement (troisième barrière).
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { controlerSorties, objectifValide } from '../src/regles/course.ts';
 import { ajouterJours, controlerCommunes, controlerProgramme, estJambesLourdes, semainesDuProgramme } from '../src/regles/programme.ts';
 
 const RUNCOACH = '/Users/curtissaint-paul/Claudec/runcoach';
 const BIBLIOTHEQUE = 'assets/prive/bibliotheque/exercices.json';
+const OBJECTIFS = 'assets/prive/objectifs.json';
 // Prudence et finisher par profil. La base reste l'autorité (prive.comptes_autorises.prudence) :
 // en cas de doute, un profil est prudent.
 const PROFILS = {
@@ -44,18 +51,43 @@ if (!dossier || !existsSync(dossier)) {
 const bibliotheque = JSON.parse(readFileSync(BIBLIOTHEQUE, 'utf8'));
 const parNumero = new Map(bibliotheque.map((e) => [e.numero, e]));
 
-function sortiesRunCoach(du, au) {
+function lirePlan() {
   const json = execFileSync(
     join(RUNCOACH, '.venv/bin/python'),
     ['-c', 'import yaml,json,sys; print(json.dumps(yaml.safe_load(open(sys.argv[1])), default=str))', join(RUNCOACH, 'config/plan.yaml')],
     { encoding: 'utf8' },
   );
-  const plan = JSON.parse(json);
+  return JSON.parse(json);
+}
+
+// Une zone du plan → son allure en clair. Les zones cardiaques (z1…z5) gardent leur numéro entre
+// parenthèses : le plan l'emploie dans ses textes (« de Z1 vers Z2 »).
+function rythmeDe(plan, zone) {
+  const a = plan.allures?.[zone];
+  if (!a) return null;
+  const numero = /^z(\d)$/.exec(zone)?.[1];
+  return { zone: numero ? `${a.label} (zone ${numero})` : a.label, allure: a.min && a.max ? `${a.min}-${a.max}` : null, pulsations: a.fc ?? null };
+}
+
+function sortieDe(plan, s) {
+  const texte = (t) => (typeof t === 'string' && t.trim() ? t.trim().replace(/\s+/g, ' ') : null);
+  return {
+    distance_km: typeof s.distance_km === 'number' ? s.distance_km : null,
+    rythme: rythmeDe(plan, s.zone),
+    blocs: (s.blocs ?? []).map((b) => ({ titre: b.label, duree: texte(b.duree), repos: texte(b.repos), rythme: rythmeDe(plan, b.zone) })),
+    mot: texte(s.detail),
+  };
+}
+
+function sortiesRunCoach(du, au) {
+  const plan = lirePlan();
   return plan.semaines
     .flatMap((s) => s.seances)
     .filter((s) => s.date >= du && s.date <= au)
-    .map((s) => ({ jour: s.date, titre: s.titre, cle: ZONES_CLES.has(s.zone) || /^Sortie longue/.test(s.titre) }));
+    .map((s) => ({ jour: s.date, titre: s.titre, cle: ZONES_CLES.has(s.zone) || /^Sortie longue/.test(s.titre), sortie: sortieDe(plan, s) }));
 }
+
+const objectifsParPrenom = existsSync(OBJECTIFS) ? JSON.parse(readFileSync(OBJECTIFS, 'utf8')) : {};
 
 const JOURS = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
 const erreurs = [];
@@ -76,6 +108,7 @@ for (const [prenom, profil] of Object.entries(PROFILS)) {
       const recopiee = courses.find((s) => s.jour === sortie.jour);
       if (!recopiee) refus.push(`Sortie RunCoach du ${sortie.jour} absente : « ${sortie.titre} ».`);
       else {
+        recopiee.sortie = sortie.sortie; // le détail vient du plan, jamais du fichier écrit à la main
         if (recopiee.titre !== sortie.titre) refus.push(`${sortie.jour} : titre « ${recopiee.titre} » au lieu de « ${sortie.titre} » (RunCoach).`);
         if (recopiee.cle !== sortie.cle) refus.push(`${sortie.jour} : « ${sortie.titre} » doit être ${sortie.cle ? '' : 'non '}clé.`);
       }
@@ -85,6 +118,9 @@ for (const [prenom, profil] of Object.entries(PROFILS)) {
   } else if (courses.length > 0) {
     refus.push(`${prenom} : pas de course dans son programme (pas de plan de course).`);
   }
+
+  refus.push(...controlerSorties(p.seances));
+  for (const o of objectifsParPrenom[prenom] ?? []) if (!objectifValide(o)) refus.push(`Objectif mal formé : ${JSON.stringify(o)}`);
 
   console.log(`\n${prenom} — du ${p.du} au ${p.au}`);
   if (remarques.length) console.log(`  ${remarques.length} remarque(s) :\n  - ${remarques.join('\n  - ')}`);
@@ -139,7 +175,7 @@ for (const { prenom, p } of programmes) {
       }
       for (const s of seances) {
         if (s.nature === 'cours') md += `- ${date(jour)} : cours coaché\n`;
-        else if (s.nature === 'course') md += `- ${date(jour)} : course · ${s.titre}${s.cle ? ' (clé)' : ''}\n`;
+        else if (s.nature === 'course') md += `- ${date(jour)} : course · ${s.titre}${s.cle ? ' (clé)' : ''}${s.sortie ? ` · ${s.sortie.blocs.length} bloc(s)${s.sortie.distance_km ? `, ${s.sortie.distance_km} km` : ''}` : ''}\n`;
         else {
           const lourd = estJambesLourdes(s, bibliotheque) ? ' · jambes lourdes' : '';
           md += `- ${date(jour)} : **open gym · ${s.titre}** (${s.duree_min} min · ${s.difficulte ?? 'difficulté ?'}${lourd})\n`;
@@ -166,9 +202,15 @@ for (const { prenom, p } of programmes) {
   sql += `insert into public.programmes (id, proprietaire, du, au, prepare_le, resume) values (${q(p.id)}, ${qui}, ${q(p.du)}, ${q(p.au)}, ${q(p.prepare_le)}, ${q(p.resume)});\n`;
   const lignes = p.seances.map(
     (s) =>
-      `(${q(p.id)}, ${q(s.id)}, ${qui}, ${q(s.jour)}, ${q(s.nature)}, ${q(s.titre)}, ${q(s.objectif)}, ${s.duree_min ?? 'null'}, ${q(s.difficulte ?? null)}, ${s.cle}, ${q(JSON.stringify(s.blocs))}::jsonb)`,
+      `(${q(p.id)}, ${q(s.id)}, ${qui}, ${q(s.jour)}, ${q(s.nature)}, ${q(s.titre)}, ${q(s.objectif)}, ${s.duree_min ?? 'null'}, ${q(s.difficulte ?? null)}, ${s.cle}, ${q(JSON.stringify(s.blocs))}::jsonb, ${s.sortie ? `${q(JSON.stringify(s.sortie))}::jsonb` : 'null'})`,
   );
-  sql += `insert into public.seances_prevues (programme, id, proprietaire, jour, nature, titre, objectif, duree_min, difficulte, cle, blocs) values\n${lignes.join(',\n')};\n`;
+  sql += `insert into public.seances_prevues (programme, id, proprietaire, jour, nature, titre, objectif, duree_min, difficulte, cle, blocs, sortie) values\n${lignes.join(',\n')};\n`;
+  const objectifs = objectifsParPrenom[prenom] ?? [];
+  if (objectifs.length) {
+    const valeurs = objectifs.map((o) => `(${qui}, ${q(o.id)}, ${q(o.nom)}, ${q(o.lieu)}, ${q(o.du)}, ${q(o.au)}, ${o.distance_km ?? 'null'}, ${q(o.but)}, ${q(o.depuis)})`);
+    sql += `insert into public.objectifs_course (proprietaire, id, nom, lieu, du, au, distance_km, but, depuis) values\n${valeurs.join(',\n')}\n`;
+    sql += 'on conflict (proprietaire, id) do update set nom = excluded.nom, lieu = excluded.lieu, du = excluded.du, au = excluded.au, distance_km = excluded.distance_km, but = excluded.but, depuis = excluded.depuis, note_le = now();\n';
+  }
 }
 sql += 'commit;\n';
 writeFileSync(join(dossier, 'chargement.sql'), sql);

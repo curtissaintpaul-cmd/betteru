@@ -10,15 +10,18 @@
 //   forme du jour, rappel du matin) voit l'open gym à son nouveau jour, sans rien savoir du reste.
 // - De même pour « On y va ensemble » : quand la séance à plusieurs a lieu aujourd'hui et que j'y
 //   vais, l'open gym remplacé prend le contenu de ma séance commune (même identifiant, même jour).
+// - Les objectifs de course (privés) sont relus en même temps et gardés dans la poche : la carte
+//   d'objectif de l'onglet Semaine s'affiche aussi sans réseau. Sans objectif, rien ne s'affiche.
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
+import { objectifDuCasier, type ObjectifCourse } from '../regles/course';
 import { appliquerEnsemble } from '../regles/ensemble';
 import { appliquerDeplacements, deplacementValide, programmeValide, type Deplacement, type Programme, type SeancePrevue } from '../regles/programme';
 import { useEnsemble } from './ensemble';
 import { useEtat } from './etat';
-import { lireDeplacements, lireProgramme, rangerDeplacement, rangerProgramme } from './poche';
+import { lireDeplacements, lireProgramme, lireReglage, rangerDeplacement, rangerProgramme, rangerReglage } from './poche';
 import { supabase } from './supabase';
 import { synchroniser } from './synchro';
 
@@ -26,6 +29,7 @@ export type EtatProgramme = {
   statut: 'chargement' | 'pret' | 'aucun' | 'indisponible'; // aucun = le casier n'en a pas encore
   programme: Programme | null; // déplacements appliqués
   recuLe: string | null;
+  objectifs: ObjectifCourse[]; // mes courses visées, passées comprises (l'écran filtre)
   actualiser: () => Promise<boolean>;
   deplacer: (seanceId: string, vers: string) => Promise<void>;
 };
@@ -48,11 +52,29 @@ async function dernierProgramme(): Promise<Programme | null> {
 async function seancesDe(programmeId: string): Promise<SeancePrevue[]> {
   const { data, error } = await supabase
     .from('seances_prevues')
-    .select('id, jour, nature, titre, objectif, duree_min, difficulte, cle, blocs')
+    .select('id, jour, nature, titre, objectif, duree_min, difficulte, cle, blocs, sortie')
     .eq('programme', programmeId)
     .order('jour');
   if (error) throw new Error(error.message);
   return (data ?? []) as SeancePrevue[];
+}
+
+const cleObjectifs = (proprietaire: string) => `objectifs-course|${proprietaire}`;
+
+async function mesObjectifs(): Promise<ObjectifCourse[]> {
+  const { data, error } = await supabase.from('objectifs_course').select('id, nom, lieu, du, au, distance_km, but, depuis').order('du').limit(50);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((l) => objectifDuCasier(l)).filter((o): o is ObjectifCourse => o !== null);
+}
+
+function lireObjectifsGardes(texte: string | null): ObjectifCourse[] {
+  if (!texte) return [];
+  try {
+    const brut = JSON.parse(texte) as unknown;
+    return Array.isArray(brut) ? brut.map((o) => objectifDuCasier(o as Record<string, unknown>)).filter((o): o is ObjectifCourse => o !== null) : [];
+  } catch {
+    return [];
+  }
 }
 
 // Ses propres déplacements déjà au casier (autre iPhone, réinstallation) : rapatriés dans la poche.
@@ -81,6 +103,7 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
   const [gardee, setGardee] = useState<Gardee | null>(null);
   const [cherche, setCherche] = useState<string | null>(null);
   const [deplacements, setDeplacements] = useState<{ proprietaire: string; liste: Deplacement[] } | null>(null);
+  const [objectifs, setObjectifs] = useState<{ proprietaire: string; liste: ObjectifCourse[] } | null>(null);
   const compteActuel = useRef(compte);
   const contenuGarde = useRef<{ proprietaire: string; contenu: string } | null>(null);
   const enCours = useRef(false);
@@ -100,6 +123,13 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
       const contenu = JSON.stringify(programme);
       await rapatrierDeplacements(proprietaire).catch((erreur: unknown) => console.warn(`Déplacements non relus : ${String(erreur)}`));
       if (compteActuel.current === proprietaire) setDeplacements({ proprietaire, liste: await lireDeplacements(proprietaire) });
+      try {
+        const liste = await mesObjectifs();
+        await rangerReglage(cleObjectifs(proprietaire), JSON.stringify(liste));
+        if (compteActuel.current === proprietaire) setObjectifs({ proprietaire, liste });
+      } catch (erreur) {
+        console.warn(`Objectifs de course non relus : ${erreur instanceof Error ? erreur.message : String(erreur)}`);
+      }
       if (contenuGarde.current?.proprietaire === proprietaire && contenuGarde.current.contenu === contenu) return true; // rien de neuf
       const maintenant = new Date().toISOString();
       await rangerProgramme(proprietaire, contenu, maintenant);
@@ -122,6 +152,8 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
       try {
         const liste = await lireDeplacements(compte);
         if (actif) setDeplacements({ proprietaire: compte, liste });
+        const gardes = lireObjectifsGardes(await lireReglage(cleObjectifs(compte)));
+        if (actif) setObjectifs({ proprietaire: compte, liste: gardes });
         const ligne = await lireProgramme(compte);
         const programme = ligne ? lireContenu(ligne.contenu) : undefined;
         if (actif && ligne && programme !== undefined) {
@@ -164,10 +196,11 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
         ? appliquerEnsemble(appliquerDeplacements(aMoi.programme, mesDeplacements), ensemble.etat, ensemble.aujourdhui)
         : null,
       recuLe: aMoi?.recuLe ?? null,
+      objectifs: objectifs?.proprietaire === compte ? objectifs.liste : [],
       actualiser: () => (compte ? rafraichir(compte) : Promise.resolve(false)),
       deplacer,
     };
-  }, [gardee, compte, cherche, rafraichir, deplacements, deplacer, ensemble.etat, ensemble.aujourdhui]);
+  }, [gardee, compte, cherche, rafraichir, deplacements, deplacer, ensemble.etat, ensemble.aujourdhui, objectifs]);
 
   return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>;
 }

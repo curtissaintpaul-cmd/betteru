@@ -7,9 +7,11 @@
 // enfreint une règle de sécurité. Le même code tourne sur le Mac avant l'envoi et dans les tests.
 // Aucune donnée ici : seulement les règles.
 import type { Exercice, Famille, Vigilance } from './bibliotheque';
+import type { Sortie } from './course';
 
 // open-gym : la séance que l'app propose. cours : le cours coaché de la salle (contenu inconnu).
-// course : une sortie du plan RunCoach (Curtis seulement), recopiée pour placer le reste autour.
+// course : une sortie du plan de course du coureur, recopiée pour placer le reste autour, avec son
+// détail (distance, blocs, allures) pour l'afficher.
 // recuperation : la séance de mobilité douce de la semaine, proposée à la place de l'open gym quand
 // la forme du jour est « pas bien » (PRD, section 4). Rangée au lundi de sa semaine, elle n'occupe
 // aucun jour du calendrier.
@@ -55,6 +57,9 @@ export type SeancePrevue = {
   difficulte?: Difficulte | null; // open gym et récupération ; absente d'un programme gardé avant le 28/11
   cle: boolean; // course : séance d'allure ou sortie longue (pas de jambes lourdes la veille)
   blocs: Bloc[];
+  // course : le détail de la sortie, écrit en clair par la préparation (src/regles/course.ts) ;
+  // absent d'un programme gardé avant le 01/12, null pour une course sans détail.
+  sortie?: Sortie | null;
   deplaceDe?: string; // posé par l'app : le jour prévu par la préparation, si l'open gym a été déplacé
   aPlusieurs?: boolean; // posé par l'app : l'open gym est remplacé par la séance commune du jour
 };

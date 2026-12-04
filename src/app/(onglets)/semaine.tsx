@@ -1,7 +1,9 @@
 // Onglet Semaine (PRD, sections 8 et 10 ; choix de Curtis, 29/11).
 //
 // Remplace la feuille « Mes 4 semaines » : on arrive sur la semaine en cours et on glisse vers les
-// autres semaines du programme. Jour par jour : open gym, cours coaché, course (Curtis), repos.
+// autres semaines du programme. Jour par jour : open gym, cours coaché, course, repos.
+// Pour un coureur, la prochaine course visée en carte « billet » en haut de la semaine en cours,
+// les suivantes en une ligne (choix de Curtis, 01/12) ; une sortie s'ouvre en détail.
 // Seuls les open gym ont un statut (prévu, aujourd'hui, fait, pas fait, manqué, déplacé) : c'est ce
 // que l'app propose et valide ; le contenu des cours et les courses ne sont pas suivis ici.
 // « Manqué » est neutre, sans reproche, et une validation faite après coup le remplace.
@@ -15,6 +17,7 @@ import { styleTexte, styleTitre } from '../../apparence/polices';
 import { THEME } from '../../apparence/themes';
 import { useEtat } from '../../donnees/etat';
 import { useProgramme } from '../../donnees/programme';
+import { compteARebours, datesEnClair, distanceEnClair, objectifsAVenir, resumeSortie, type ObjectifCourse } from '../../regles/course';
 import {
   ajouterJours,
   compteOpenGym,
@@ -30,6 +33,7 @@ import {
 } from '../../regles/programme';
 import { jourLocal } from '../../regles/validation';
 import { FondFlou } from '../../ui/FondFlou';
+import { CarteObjectif } from '../../ui/CarteObjectif';
 import { Icone } from '../../ui/Icone';
 import type { NomIcone } from '../../ui/icones-tabler';
 import { Touchable } from '../../ui/Touchable';
@@ -59,7 +63,7 @@ export default function OngletSemaine() {
   const marges = useSafeAreaInsets();
   const { width: largeur } = useWindowDimensions();
   const { pret, profil, validations } = useEtat();
-  const { statut, programme, actualiser } = useProgramme();
+  const { statut, programme, objectifs, actualiser } = useProgramme();
   const [actualisation, setActualisation] = useState(false);
   const aujourdhui = jourLocal(new Date());
   const lundi = lundiDe(aujourdhui);
@@ -147,6 +151,7 @@ export default function OngletSemaine() {
               showsVerticalScrollIndicator={false}
               refreshControl={<RefreshControl refreshing={actualisation} onRefresh={rafraichir} tintColor={THEME.texteDoux} />}
             >
+              {semaine.du === semaines[indexCourant].du && <Objectifs liste={objectifsAVenir(objectifs, aujourdhui)} aujourdhui={aujourdhui} />}
               <PageSemaine semaine={semaine} lundi={lundi} aujourdhui={aujourdhui} validations={vues} prepareLe={programme.prepare_le.slice(0, 10)} />
               {semaine.du === semaines[indexCourant].du && (
                 <Verre theme={THEME} rayon={24} relief style={[styles.carte, { marginTop: 16 }]}>
@@ -160,6 +165,34 @@ export default function OngletSemaine() {
             </ScrollView>
           ))}
         </ScrollView>
+      )}
+    </View>
+  );
+}
+
+// La prochaine course en billet, les suivantes en une ligne chacune. Rien pour qui n'en a pas.
+function Objectifs({ liste, aujourdhui }: { liste: readonly ObjectifCourse[]; aujourdhui: string }) {
+  if (liste.length === 0) return null;
+  const [prochaine, ...suivantes] = liste;
+  return (
+    <View style={{ marginBottom: 16 }}>
+      <CarteObjectif objectif={prochaine} aujourdhui={aujourdhui} />
+      {suivantes.length > 0 && (
+        <Verre theme={THEME} rayon={24} relief style={[styles.carte, { marginTop: 12, paddingVertical: 6 }]}>
+          <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, marginTop: 8, marginBottom: 2 }]}>Ensuite</Text>
+          {suivantes.map((o, i) => (
+            <View key={o.id} style={[styles.ligneSeance, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: BORDURE }]}>
+              <Icone nom="flag" couleur={THEME.texteDoux} taille={20} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styleTexte(16, true), { color: THEME.texte }]}>{o.nom}</Text>
+                <Text style={[styleTexte(13), { color: THEME.texteDoux }]}>
+                  {[datesEnClair(o), o.distance_km ? distanceEnClair(o.distance_km) : 'distance à préciser'].join(' · ')}
+                </Text>
+              </View>
+              <Text style={[styleTexte(13, true), { color: THEME.texteDoux }]}>{compteARebours(o, aujourdhui)}</Text>
+            </View>
+          ))}
+        </Verre>
       )}
     </View>
   );
@@ -239,7 +272,13 @@ type PropsSeance = { seance: SeancePrevue; aujourdhui: string; validations: read
 function LigneSeance({ seance, aujourdhui, validations }: PropsSeance) {
   const passe = seance.jour < aujourdhui;
   if (seance.nature === 'cours') return <Ligne icone="users" titre="Cours coaché" passe={passe} />;
-  if (seance.nature === 'course') return <Ligne icone="run" titre={seance.titre} detail="Course · plan RunCoach" passe={passe} />;
+  if (seance.nature === 'course') {
+    return (
+      <Touchable libelle={`Ouvrir la sortie ${seance.titre}`} onPress={() => router.push(`/course/${seance.id}`)}>
+        <Ligne icone="run" titre={seance.titre} detail={seance.sortie ? `Course · ${resumeSortie(seance)}` : 'Course'} passe={passe} fort />
+      </Touchable>
+    );
+  }
 
   const statut = statutSeance(seance, validations, aujourdhui);
   const detail = ['Open gym', seance.duree_min ? `${seance.duree_min} min` : null, seance.difficulte ?? null].filter(Boolean).join(' · ');
