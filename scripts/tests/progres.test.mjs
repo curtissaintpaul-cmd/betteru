@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import {
   bilanRegularite,
+  chercherMouvements,
   cleMouvement,
   historiqueLu,
   detailMouvement,
@@ -11,6 +12,7 @@ import {
   kgEnClair,
   mouvements,
   programmeEnVigueur,
+  recordEnClair,
   regularite,
   regulariteFaitsSeulement,
   semaineEnClair,
@@ -179,4 +181,17 @@ test('historique relu : les lignes abîmées sont ignorées', () => {
   assert.equal(lu.openGyms.length, 1);
   assert.deepEqual(historiqueLu(null), { programmes: [], openGyms: [] });
   assert.deepEqual(historiqueLu('texte'), { programmes: [], openGyms: [] });
+});
+
+test('recherche d’un mouvement : sans accents ni majuscules, tous les mots', () => {
+  const liste = [{ nom: 'Soulevé de terre sur une jambe' }, { nom: 'Fente bulgare (pied arrière sur un banc)' }, { nom: 'Mollets sur une jambe' }];
+  assert.deepEqual(chercherMouvements(liste, 'souleve').map((m) => m.nom), ['Soulevé de terre sur une jambe']);
+  assert.deepEqual(chercherMouvements(liste, 'JAMBE sur').length, 2);
+  assert.equal(chercherMouvements(liste, '  ').length, 3);
+  assert.equal(chercherMouvements(liste, 'squat').length, 0);
+});
+
+test('record sur la ligne de la liste', () => {
+  assert.equal(recordEnClair({ plusLourd: { kg: 12, jour: '2026-01-05' } }), '12\u00a0kg');
+  assert.equal(recordEnClair({ plusLourd: null }), 'Poids du corps');
 });

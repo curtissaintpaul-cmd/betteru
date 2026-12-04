@@ -1,15 +1,15 @@
 // Onglet Progrès (PRD, section 11 ; choix de Curtis, 04/12).
 //
-// De haut en bas : la régularité (open gym faits sur prévus, 8 dernières semaines), puis une carte
-// par mouvement noté, le dernier fait d'abord : la courbe du tour le plus lourd de chaque séance et
-// deux records (« le plus lourd » et « série complète »). Uniquement des données réellement notées.
+// De haut en bas : la régularité (open gym faits sur prévus, 8 dernières semaines), puis la liste
+// courte des mouvements notés, le dernier fait d'abord : une ligne par mouvement (nom, record le plus
+// lourd, mini-courbe), qui ouvre sa page (grande courbe et deux records). Au-delà de 10 mouvements,
+// une recherche apparaît (Curtis, 04/12 : « si on a 140 exercices »). Uniquement des données notées.
 // Tout est privé : la page ne lit que les séances et les programmes du profil connecté.
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Polyline } from 'react-native-svg';
 
 import { styleTexte, styleTitre } from '../../apparence/polices';
 import { THEME } from '../../apparence/themes';
@@ -17,25 +17,27 @@ import { useEtat } from '../../donnees/etat';
 import { useHistoriqueOpenGym } from '../../donnees/progres';
 import {
   bilanRegularite,
+  chercherMouvements,
   detailMouvement,
   jourCourt,
-  kgEnClair,
   mouvements,
+  recordEnClair,
   regularite,
+  SEUIL_RECHERCHE,
   semaineEnClair,
-  serieCompleteEnClair,
   type Mouvement,
   type SemaineRegularite,
 } from '../../regles/progres';
 import { jourLocal } from '../../regles/validation';
+import { MiniCourbe } from '../../ui/CarteMouvement';
 import { FondFlou } from '../../ui/FondFlou';
 import { Icone } from '../../ui/Icone';
 import { arrivee } from '../../ui/mouvement';
+import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 
 const BORDURE = 'rgba(12,13,16,0.14)';
 const HAUTEUR_BARRE = 96;
-const HAUTEUR_COURBE = 92;
 
 const petit = (fort = false) => [styleTexte(13, fort), { color: THEME.texteDoux }];
 const corps = (fort = false) => [styleTexte(16, fort), { color: THEME.texte }];
@@ -45,6 +47,7 @@ export default function OngletProgres() {
   const { pret, profil, compte, validations } = useEtat();
   const historique = useHistoriqueOpenGym();
   const [actualisation, setActualisation] = useState(false);
+  const [saisie, setSaisie] = useState('');
   const aujourdhui = jourLocal(new Date());
 
   if (!profil || !compte) return pret ? <Redirect href="/" /> : null;
@@ -52,6 +55,8 @@ export default function OngletProgres() {
   const semaines = regularite(historique.historique.programmes, historique.historique.openGyms, validations, aujourdhui);
   const bilan = bilanRegularite(semaines);
   const liste = mouvements(validations);
+  const avecRecherche = liste.length > SEUIL_RECHERCHE;
+  const trouves = avecRecherche ? chercherMouvements(liste, saisie) : liste;
 
   const rafraichir = async () => {
     setActualisation(true);
@@ -111,19 +116,40 @@ export default function OngletProgres() {
           <Icone nom="barbell" couleur={THEME.texte} taille={20} />
           <Text style={[corps(true), { flex: 1 }]}>Charges</Text>
         </Animated.View>
-        {liste.length === 0 ? (
-          <Animated.View entering={arrivee(3)}>
-            <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+        <Animated.View entering={arrivee(3)}>
+          <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+            {liste.length === 0 ? (
               <Text style={corps()}>Rien de noté pour l’instant. Note tes charges pendant la séance : elles apparaîtront ici.</Text>
-            </Verre>
-          </Animated.View>
-        ) : (
-          liste.map((m, rang) => (
-            <Animated.View key={m.cle} entering={arrivee(Math.min(3 + rang, 6))}>
-              <CarteMouvement mouvement={m} />
-            </Animated.View>
-          ))
-        )}
+            ) : (
+              <>
+                <Text style={petit()}>
+                  {liste.length} mouvement{liste.length > 1 ? 's' : ''} noté{liste.length > 1 ? 's' : ''} · le dernier fait en haut
+                </Text>
+                {avecRecherche && (
+                  <View style={[styles.recherche, { borderColor: BORDURE }]}>
+                    <Icone nom="search" couleur={THEME.texteDoux} taille={18} />
+                    <TextInput
+                      value={saisie}
+                      onChangeText={setSaisie}
+                      placeholder="Chercher un mouvement"
+                      placeholderTextColor={THEME.texteDoux}
+                      autoCorrect={false}
+                      clearButtonMode="while-editing"
+                      returnKeyType="search"
+                      style={[styleTexte(16), styles.champ, { color: THEME.texte }]}
+                      accessibilityLabel="Chercher un mouvement"
+                    />
+                  </View>
+                )}
+                {trouves.length === 0 ? (
+                  <Text style={[corps(), { marginTop: 12 }]}>Aucun mouvement ne correspond.</Text>
+                ) : (
+                  trouves.map((m, rang) => <LigneMouvement key={m.cle} mouvement={m} premier={rang === 0} />)
+                )}
+              </>
+            )}
+          </Verre>
+        </Animated.View>
 
         <View style={[styles.ligne, { paddingHorizontal: 4, alignItems: 'flex-start' }]}>
           <Icone nom="lock" couleur={THEME.texteDoux} taille={16} />
@@ -160,83 +186,34 @@ function BarreSemaine({ semaine }: { semaine: SemaineRegularite }) {
   );
 }
 
-function CarteMouvement({ mouvement: m }: { mouvement: Mouvement }) {
+// Une ligne de la liste courte : nom, détail, record le plus lourd et mini-courbe. Toucher ouvre sa page.
+function LigneMouvement({ mouvement: m, premier }: { mouvement: Mouvement; premier: boolean }) {
+  const record = recordEnClair(m);
   return (
-    <Verre theme={THEME} rayon={24} relief style={styles.carte}>
-      <Text style={corps(true)}>{m.nom}</Text>
-      <Text style={[petit(), { marginTop: 2 }]}>{detailMouvement(m)}</Text>
-      {!m.poidsDuCorps && (
-        <>
-          <Courbe mouvement={m} />
-          <View style={[styles.records, { borderColor: BORDURE }]}>
-            <View style={{ flex: 1 }}>
-              <Text style={petit()}>Le plus lourd</Text>
-              <Text style={[corps(true), { marginTop: 2 }]}>{m.plusLourd ? `${kgEnClair(m.plusLourd.kg)} · ${jourCourt(m.plusLourd.jour)}` : '–'}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={petit()}>Série complète</Text>
-              <Text style={[m.serieComplete ? corps(true) : petit(), { marginTop: 2 }]}>{serieCompleteEnClair(m)}</Text>
-            </View>
-          </View>
-        </>
-      )}
-    </Verre>
-  );
-}
-
-// La courbe du tour le plus lourd de chaque séance. Point plein : toutes les reps ; point creux : pas toutes.
-function Courbe({ mouvement: m }: { mouvement: Mouvement }) {
-  const [largeur, setLargeur] = useState(0);
-  const points = m.points.filter((p): p is typeof p & { plusLourd: number } => p.plusLourd !== null);
-  if (points.length === 0) return null;
-  const valeurs = points.map((p) => p.plusLourd);
-  const min = Math.min(...valeurs);
-  const max = Math.max(...valeurs);
-  const marge = 8;
-  const x = (i: number) => (points.length === 1 ? largeur / 2 : marge + (i * (largeur - 2 * marge)) / (points.length - 1));
-  const y = (kg: number) => (max === min ? HAUTEUR_COURBE / 2 : marge + ((max - kg) * (HAUTEUR_COURBE - 2 * marge)) / (max - min));
-  const mesurer = (e: LayoutChangeEvent) => setLargeur(e.nativeEvent.layout.width);
-  return (
-    <View style={{ marginTop: 14 }}>
-      <View style={styles.axe}>
-        <Text style={petit()}>{kgEnClair(max)}</Text>
-        {max !== min && <Text style={petit()}>{kgEnClair(min)}</Text>}
+    <Touchable
+      libelle={`${m.nom}, ${record}, ${detailMouvement(m)}`}
+      onPress={() => router.push({ pathname: '/mouvement/[cle]', params: { cle: m.cle } })}
+    >
+      <View style={[styles.rangee, !premier && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: BORDURE }]}>
+        <View style={styles.ligne}>
+          <Text style={[corps(true), { flex: 1 }]} numberOfLines={2}>
+            {m.nom}
+          </Text>
+          <Icone nom="chevron-right" couleur={THEME.texteDoux} taille={18} />
+        </View>
+        <View style={[styles.ligne, { marginTop: 4 }]}>
+          <Text style={[petit(), { flex: 1 }]} numberOfLines={1}>
+            {detailMouvement(m)}
+          </Text>
+          {!m.poidsDuCorps && (
+            <>
+              <MiniCourbe mouvement={m} />
+              <Text style={[styleTexte(15, true), styles.record, { color: THEME.texte }]}>{record}</Text>
+            </>
+          )}
+        </View>
       </View>
-      <View onLayout={mesurer} style={{ height: HAUTEUR_COURBE }}>
-        {largeur > 0 && (
-          <Svg width={largeur} height={HAUTEUR_COURBE}>
-            {points.length > 1 && (
-              <Polyline
-                points={points.map((p, i) => `${x(i)},${y(p.plusLourd)}`).join(' ')}
-                fill="none"
-                stroke={THEME.accent}
-                strokeWidth={2}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-            )}
-            {points.map((p, i) => (
-              <Circle
-                key={`${p.jour}-${i}`}
-                cx={x(i)}
-                cy={y(p.plusLourd)}
-                r={4.5}
-                fill={p.toutFait ? THEME.accent : '#FFFFFF'}
-                stroke={THEME.accent}
-                strokeWidth={2}
-              />
-            ))}
-          </Svg>
-        )}
-      </View>
-      <View style={styles.axe}>
-        <Text style={petit()}>{jourCourt(points[0].jour)}</Text>
-        {points.length > 1 && <Text style={petit()}>{jourCourt(points[points.length - 1].jour)}</Text>}
-      </View>
-      <Text style={[petit(), { marginTop: 6 }]}>
-        {points.length === 1 ? 'La courbe se dessine dès la 2ᵉ séance. ' : ''}● toutes les reps · ○ pas toutes
-      </Text>
-    </View>
+    </Touchable>
   );
 }
 
@@ -249,6 +226,8 @@ const styles = StyleSheet.create({
   semaine: { flex: 1, alignItems: 'center', gap: 6 },
   tube: { width: 22, height: HAUTEUR_BARRE, borderRadius: 11, overflow: 'hidden', justifyContent: 'flex-end' },
   remplissage: { width: '100%', borderRadius: 11 },
-  records: { flexDirection: 'row', gap: 12, marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth },
-  axe: { flexDirection: 'row', justifyContent: 'space-between' },
+  rangee: { paddingVertical: 12 },
+  record: { minWidth: 52, textAlign: 'right' },
+  recherche: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, height: 44, marginTop: 12, borderWidth: 1.5, borderRadius: 22 },
+  champ: { flex: 1, height: '100%' },
 });

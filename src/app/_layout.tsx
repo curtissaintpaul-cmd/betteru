@@ -77,6 +77,7 @@ export default function Racine() {
         <Stack.Screen name="forme" options={{ presentation: 'modal' }} />
         <Stack.Screen name="course/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="objectif/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="mouvement/[cle]" options={{ presentation: 'modal' }} />
         {/* Page qui monte, champ en haut : le clavier ne cache jamais ce qu'on écrit */}
         <Stack.Screen name="ecrire" options={{ presentation: 'modal' }} />
         <Stack.Screen

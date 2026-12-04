@@ -244,6 +244,36 @@ export function detailMouvement(m: Pick<Mouvement, 'points' | 'dernierJour' | 'p
   return n === 1 ? `1 séance · le ${jourCourt(m.dernierJour)}` : `${seances} · dernière le ${jourCourt(m.dernierJour)}`;
 }
 
+// ───────────── Liste courte et recherche (Curtis, 04/12 : « si on a 140 exercices ») ─────────────
+
+// Au-delà de 10 mouvements, un champ de recherche apparaît en haut de la liste.
+export const SEUIL_RECHERCHE = 10;
+
+// Sans tenir compte des accents ni des majuscules (même logique que la bibliothèque).
+function normaliser(texte: string): string {
+  return texte
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[’']/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function chercherMouvements<M extends Pick<Mouvement, 'nom'>>(liste: readonly M[], saisie: string): M[] {
+  const mots = normaliser(saisie).split(' ').filter(Boolean);
+  if (mots.length === 0) return [...liste];
+  return liste.filter((m) => {
+    const nom = normaliser(m.nom);
+    return mots.every((mot) => nom.includes(mot));
+  });
+}
+
+// Sur la ligne de la liste : le record le plus lourd, sinon « Poids du corps ».
+export function recordEnClair(m: Pick<Mouvement, 'plusLourd'>): string {
+  return m.plusLourd ? kgEnClair(m.plusLourd.kg) : 'Poids du corps';
+}
+
 // Le record « série complète » quand il n'existe pas encore : on dit ce qui a été tenté, sans inventer.
 export function serieCompleteEnClair(m: Pick<Mouvement, 'serieComplete' | 'plusLourd'>): string {
   if (m.serieComplete) return `${kgEnClair(m.serieComplete.kg)} · ${jourCourt(m.serieComplete.jour)}`;
