@@ -28,6 +28,7 @@ import { carteEnsemble, listeDePrenoms } from '../../regles/ensemble';
 import { couleurForme, phraseVersion, versionDeCouleur } from '../../regles/forme';
 import { jourEnClair, nombreExercices, prochainOpenGym, raisonCommuneImpossible, seancesDuJour } from '../../regles/programme';
 import { jourLocal, seancesFaites, semaineEnCours } from '../../regles/validation';
+import { confirmer } from '../../ui/confirmer';
 import { DefilementContexte } from '../../ui/Defilement';
 import { FondFlou } from '../../ui/FondFlou';
 import { Icone } from '../../ui/Icone';
@@ -418,27 +419,57 @@ function CarteEnsemble() {
   // Un open gym ramené pour l'occasion retourne à son jour prévu, s'il est encore à venir.
   const remplace = programme?.seances.find((s) => s.id === etat.remplace);
   const retour = remplace?.deplaceDe && remplace.deplaceDe > aujourdhui ? remplace.deplaceDe : null;
+  const seRetirer = async () => {
+    if (!(await faire('retire'))) return false;
+    if (remplace && retour) await deplacer(remplace.id, retour);
+    return true;
+  };
+  // Le retrait change la séance des autres : une petite question d'abord (choix de Curtis, 04/12).
+  // On peut de toute façon reproposer ou revenir tant que son open gym n'est pas commencé.
   const retirer = {
     libelle: 'Finalement chacun la sienne',
     principal: false,
     action: async () => {
-      if (!(await faire('retire'))) return false;
-      if (remplace && retour) await deplacer(remplace.id, retour);
-      return true;
+      const oui = await confirmer(
+        'Tu n’y vas plus ?',
+        'Ta séance redevient ton open gym habituel. Tu pourras revenir dessus tant qu’elle n’est pas commencée.',
+        'Chacun la sienne',
+      );
+      return oui ? seRetirer() : false;
     },
   };
 
   switch (carte.type) {
-    case 'proposer':
-      titre = 'On y va ensemble ?';
+    case 'proposer': {
+      // Après un retrait, on le dit : la carte revient pour pouvoir relancer, pas par erreur.
+      const relance = etat.monGeste === 'retire';
+      titre = relance ? 'Reproposer ?' : 'On y va ensemble ?';
       detail = `${listeDePrenoms(membres.map((m) => m.prenom))} reçoi${membres.length > 1 ? 'vent' : 't'} la proposition. Ta séance du jour devient la séance commune, à ton niveau.`;
-      boutons.push({ libelle: 'Proposer', principal: true, action: () => faire('propose', { commune: carte.lettre, remplace: carte.remplace }) });
+      boutons.push({ libelle: relance ? 'Reproposer' : 'Proposer', principal: true, action: () => faire('propose', { commune: carte.lettre, remplace: carte.remplace }) });
       break;
+    }
+    case 'revenir': {
+      const { rejoindre } = carte;
+      titre = `${listeDePrenoms(carte.avec.map(prenom))} y ${carte.avec.length > 1 ? 'vont' : 'va'}`;
+      detail = `Tu fais la tienne. Tu peux encore venir tant que ta séance n’est pas commencée.${
+        rejoindre.ramene ? ` Ton open gym de ${jourEnClair(rejoindre.ramene, null).split(' ')[0]} passerait à aujourd’hui.` : ''
+      }`;
+      boutons.push({
+        libelle: 'Finalement j’y vais',
+        principal: false,
+        action: async () => {
+          if (rejoindre.ramene) await deplacer(rejoindre.remplace, aujourdhui);
+          return faire('rejoint', { remplace: rejoindre.remplace });
+        },
+      });
+      break;
+    }
     case 'en-attente':
       titre = carte.declinent.length ? `${listeDePrenoms(carte.declinent.map(prenom))} fai${carte.declinent.length > 1 ? 'ont' : 't'} la sienne` : 'Proposition envoyée';
       detail = carte.declinent.length ? 'Tu gardes ton open gym du jour.' : 'Ta séance devient la séance commune dès que quelqu’un dit oui.';
       // Tout le groupe a dit « chacun la sienne » : on referme simplement la carte.
-      if (carte.peutRetirer) boutons.push(carte.declinent.length >= membres.length ? { ...retirer, libelle: 'D’accord' } : retirer);
+      if (carte.peutRetirer)
+        boutons.push(carte.declinent.length >= membres.length ? { libelle: 'D’accord', principal: false, action: seRetirer } : retirer);
       break;
     case 'a-lieu':
       surtitre = 'Open gym à plusieurs';

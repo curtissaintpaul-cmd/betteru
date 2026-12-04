@@ -242,6 +242,45 @@ test('carte : après « On y va », on peut se retirer tant que la séance n’e
   const etat = etatDuJour([geste(A, LUNDI, 'propose'), geste(B, LUNDI, 'rejoint', { remplace: 'og-lun' })], LUNDI, B);
   assert.deepEqual(carteEnsemble(entree(etat)), { type: 'a-lieu', avec: [A], peutRetirer: true });
   assert.equal(carteEnsemble(entree(etat, { commencee: (id) => id === 'og-lun' })).peutRetirer, false);
-  // Après « Chacun la sienne » : plus de carte.
-  assert.equal(carteEnsemble(entree(etatDuJour([geste(A, LUNDI, 'propose'), geste(B, LUNDI, 'decline')], LUNDI, B))).type, 'rien');
+  // Après « Chacun la sienne » : la carte devient discrète, on peut encore revenir sur sa décision.
+  assert.equal(carteEnsemble(entree(etatDuJour([geste(A, LUNDI, 'propose'), geste(B, LUNDI, 'decline')], LUNDI, B))).type, 'revenir');
+});
+
+// Cas vu sur iPhone le 03/12 : « Finalement chacun la sienne » touché par erreur 18 s après la proposition.
+test('retrait par erreur : on peut reproposer tant que son open gym n’est pas commencé', () => {
+  const gestes = [geste(B, LUNDI, 'propose', { remplace: 'og-lun' }), geste(B, LUNDI, 'retire')];
+  const etat = etatDuJour(gestes, LUNDI, B);
+  assert.equal(etat.ouverte, false);
+  assert.deepEqual(carteEnsemble(entree(etat)), { type: 'proposer', lettre: 'a', remplace: 'og-lun' });
+  assert.equal(carteEnsemble(entree(etat, { commencee: (id) => id === 'og-lun' })).type, 'rien');
+  assert.equal(carteEnsemble(entree(etat, { valides: new Set(['og-lun']) })).type, 'rien');
+  // Reproposer rouvre bien la proposition, à son nom.
+  const encore = etatDuJour([...gestes, geste(B, LUNDI, 'propose', { remplace: 'og-lun' })], LUNDI, B);
+  assert.deepEqual(encore.participants, [B]);
+  assert.equal(carteEnsemble(entree(encore)).type, 'en-attente');
+});
+
+test('revenir sur sa décision quand d’autres y vont encore : après un refus comme après un retrait', () => {
+  const refus = etatDuJour([geste(A, LUNDI, 'propose'), geste(B, LUNDI, 'decline')], LUNDI, B);
+  assert.deepEqual(carteEnsemble(entree(refus)), { type: 'revenir', de: A, avec: [A], rejoindre: { remplace: 'og-lun', ramene: null } });
+  const retrait = etatDuJour([geste(A, LUNDI, 'propose'), geste(C, LUNDI, 'rejoint'), geste(B, LUNDI, 'rejoint'), geste(B, LUNDI, 'retire')], LUNDI, B);
+  assert.deepEqual(carteEnsemble(entree(retrait, { autres: 2 })), { type: 'revenir', de: A, avec: [A, C], rejoindre: { remplace: 'og-lun', ramene: null } });
+  // Séance commencée, ou pas possible aujourd'hui : on n'insiste pas.
+  assert.equal(carteEnsemble(entree(refus, { commencee: (id) => id === 'og-lun' })).type, 'rien');
+  assert.equal(carteEnsemble(entree(refus, { raison: () => 'Cours coaché ce jour-là.' })).type, 'rien');
+  // Revenir : « On y va » remet dans la séance.
+  const revenu = etatDuJour([geste(A, LUNDI, 'propose'), geste(B, LUNDI, 'decline'), geste(B, LUNDI, 'rejoint', { remplace: 'og-lun' })], LUNDI, B);
+  assert.deepEqual(revenu.participants, [A, B]);
+  assert.equal(revenu.jaiDitNon, false);
+  assert.equal(revenu.remplace, 'og-lun');
+});
+
+test('quand tout le monde s’est retiré, la proposition suivante repart de zéro', () => {
+  const gestes = [geste(A, LUNDI, 'propose', { commune: 'a' }), geste(B, LUNDI, 'decline'), geste(A, LUNDI, 'retire'), geste(C, LUNDI, 'propose', { commune: 'b' })];
+  const e = etatDuJour(gestes, LUNDI, B);
+  assert.equal(e.proposeur, C);
+  assert.equal(e.commune, 'b');
+  assert.deepEqual(e.declinent, []); // les « non » d'avant sont oubliés : nouvelle question
+  assert.equal(e.jaiDitNon, false);
+  assert.equal(carteEnsemble(entree(e, { autres: 2 })).type, 'invite');
 });

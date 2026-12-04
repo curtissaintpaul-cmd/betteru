@@ -7,6 +7,8 @@
 // - Qui y va se déduit des gestes du jour : à 2 comme à 5 (le Duo deviendra des groupes de 4-5).
 // - Une proposition vaut jusqu'à minuit ; « Finalement chacun la sienne » tant que la séance n'est pas
 //   ouverte.
+// - On peut revenir sur « Chacun la sienne » ou « Finalement chacun la sienne » tant que son open gym du
+//   jour n'est pas commencé : la carte repropose, ou invite à rejoindre (choix de Curtis, 04/12).
 import type { Activite } from './duo';
 import type { Programme, SeancePrevue } from './programme';
 
@@ -36,13 +38,14 @@ export type GesteEnsemble = {
 export const TYPE_A_PLUSIEURS = 'Open gym à plusieurs';
 
 export type EtatDuJour = {
-  proposeur: string | null; // le premier à avoir proposé
-  commune: Lettre | null; // celle de la première proposition
+  proposeur: string | null; // l'auteur de la proposition en cours
+  commune: Lettre | null; // celle de la proposition en cours
   participants: string[]; // dernier geste « propose » ou « rejoint », dans l'ordre d'arrivée
   declinent: string[]; // dernier geste « decline »
   lieu: boolean; // au moins deux y vont : la séance à plusieurs a lieu
   ouverte: boolean; // au moins une personne y va encore : on peut la rejoindre
   monGeste: Geste | null;
+  jaiDitNon: boolean; // j'ai décliné la proposition en cours, ou je m'en suis retiré
   remplace: string | null; // l'open gym que JE remplace, si j'y vais
 };
 
@@ -54,6 +57,7 @@ const ETAT_VIDE: EtatDuJour = {
   lieu: false,
   ouverte: false,
   monGeste: null,
+  jaiDitNon: false,
   remplace: null,
 };
 
@@ -61,31 +65,41 @@ function dansLOrdre(gestes: readonly GesteEnsemble[], jour: string): GesteEnsemb
   return gestes.filter((g) => g.jour === jour).sort((a, b) => a.noteLe.localeCompare(b.noteLe) || a.id.localeCompare(b.id));
 }
 
+// Une proposition court tant qu'au moins une personne y va. Quand tout le monde s'est retiré, la
+// suivante repart de zéro : nouvel auteur, nouvelle séance commune, et les « non » d'avant sont oubliés.
 export function etatDuJour(gestes: readonly GesteEnsemble[], jour: string, moi: string): EtatDuJour {
   const duJour = dansLOrdre(gestes, jour);
-  const premiere = duJour.find((g) => g.geste === 'propose');
-  if (!premiere) return ETAT_VIDE;
-  const dernier = new Map<string, GesteEnsemble>();
-  const arrivee = new Map<string, string>(); // première fois où la personne y est allée
+  let proposition: GesteEnsemble | null = null;
+  const vont = new Map<string, GesteEnsemble>(); // dans l'ordre d'arrivée
+  const non = new Map<string, Geste>(); // « decline » ou « retire » pour la proposition en cours
+  let monGeste: Geste | null = null;
   for (const g of duJour) {
-    dernier.set(g.de, g);
-    if ((g.geste === 'propose' || g.geste === 'rejoint') && !arrivee.has(g.de)) arrivee.set(g.de, g.noteLe);
+    if (g.de === moi) monGeste = g.geste;
+    if (g.geste === 'propose' || g.geste === 'rejoint') {
+      if (vont.size === 0 && g.geste === 'propose') {
+        proposition = g;
+        non.clear();
+      }
+      if (!proposition) continue; // « rejoint » sans aucune proposition : rien à rejoindre
+      vont.set(g.de, g);
+      non.delete(g.de);
+    } else {
+      vont.delete(g.de);
+      non.set(g.de, g.geste);
+    }
   }
-  const vaY = (g: GesteEnsemble) => g.geste === 'propose' || g.geste === 'rejoint';
-  const participants = [...dernier.values()]
-    .filter(vaY)
-    .sort((a, b) => (arrivee.get(a.de) ?? '').localeCompare(arrivee.get(b.de) ?? ''))
-    .map((g) => g.de);
-  const mien = dernier.get(moi);
+  if (!proposition) return { ...ETAT_VIDE, monGeste };
+  const participants = [...vont.keys()];
   return {
-    proposeur: premiere.de,
-    commune: premiere.commune,
+    proposeur: proposition.de,
+    commune: proposition.commune,
     participants,
-    declinent: [...dernier.values()].filter((g) => g.geste === 'decline').map((g) => g.de),
+    declinent: [...non].filter(([, geste]) => geste === 'decline').map(([qui]) => qui),
     lieu: participants.length >= 2,
     ouverte: participants.length >= 1,
-    monGeste: mien?.geste ?? null,
-    remplace: mien && vaY(mien) ? mien.remplace : null,
+    monGeste,
+    jaiDitNon: non.has(moi),
+    remplace: vont.get(moi)?.remplace ?? null,
   };
 }
 
@@ -149,7 +163,9 @@ export type CarteEnsemble =
       // Comment je viens : mon open gym du jour, ou un open gym de ma semaine ramené à aujourd'hui.
       rejoindre: { remplace: string; ramene: string | null } | null;
       raison: string | null; // pourquoi je ne peux pas venir
-    };
+    }
+  // J'ai dit non (ou je me suis retiré) mais d'autres y vont encore : je peux revenir sur ma décision.
+  | { type: 'revenir'; de: string; avec: string[]; rejoindre: { remplace: string; ramene: string | null } };
 
 export type EntreeCarte = {
   etat: EtatDuJour;
@@ -177,27 +193,29 @@ export function carteEnsemble(e: EntreeCarte): CarteEnsemble {
   }
 
   if (etat.ouverte) {
-    if (etat.monGeste === 'decline' || etat.monGeste === 'retire') return { type: 'rien' };
     const de = etat.proposeur && etat.participants.includes(etat.proposeur) ? etat.proposeur : etat.participants[0];
     const commune = communeDe(p, etat.commune, aujourdhui);
-    const non = (raison: string): CarteEnsemble => ({ type: 'invite', de, rejoindre: null, raison });
-    if (!p || !commune) return non('Ta séance commune n’est pas prête cette semaine.');
-    if (mien) {
-      if (!libre(mien)) return non('Ton open gym d’aujourd’hui est déjà commencé ou noté.');
-      const raison = e.raison(commune, mien);
-      return raison ? non(raison) : { type: 'invite', de, rejoindre: { remplace: mien.id, ramene: null }, raison: null };
-    }
-    // Pas d'open gym aujourd'hui : le plus proche de la semaine qui peut venir (jamais une séance de plus).
-    const lundi = lundiDe(aujourdhui);
-    const candidats = p.seances
-      .filter((s) => s.nature === 'open-gym' && s.jour > aujourdhui && lundiDe(s.jour) === lundi && libre(s))
-      .sort((a, b) => a.jour.localeCompare(b.jour));
-    const possible = candidats.find((s) => e.raison(commune, s) === null);
-    if (possible) return { type: 'invite', de, rejoindre: { remplace: possible.id, ramene: possible.jour }, raison: null };
-    return non(candidats.length ? (e.raison(commune, candidats[0]) ?? 'Pas possible aujourd’hui.') : 'Plus d’open gym à ramener cette semaine.');
+    const venir = ((): { remplace: string; ramene: string | null } | string => {
+      if (!p || !commune) return 'Ta séance commune n’est pas prête cette semaine.';
+      if (mien) {
+        if (!libre(mien)) return 'Ton open gym d’aujourd’hui est déjà commencé ou noté.';
+        return e.raison(commune, mien) ?? { remplace: mien.id, ramene: null };
+      }
+      // Pas d'open gym aujourd'hui : le plus proche de la semaine qui peut venir (jamais une séance de plus).
+      const lundi = lundiDe(aujourdhui);
+      const candidats = p.seances
+        .filter((s) => s.nature === 'open-gym' && s.jour > aujourdhui && lundiDe(s.jour) === lundi && libre(s))
+        .sort((a, b) => a.jour.localeCompare(b.jour));
+      const possible = candidats.find((s) => e.raison(commune, s) === null);
+      if (possible) return { remplace: possible.id, ramene: possible.jour };
+      return candidats.length ? (e.raison(commune, candidats[0]) ?? 'Pas possible aujourd’hui.') : 'Plus d’open gym à ramener cette semaine.';
+    })();
+    if (etat.jaiDitNon) return typeof venir === 'string' ? { type: 'rien' } : { type: 'revenir', de, avec: etat.participants, rejoindre: venir };
+    return typeof venir === 'string' ? { type: 'invite', de, rejoindre: null, raison: venir } : { type: 'invite', de, rejoindre: venir, raison: null };
   }
 
-  if (etat.monGeste === null && e.autres > 0 && mien && libre(mien) && e.lettre) {
+  // Personne n'y va (encore, ou plus) : je peux proposer, y compris après m'être retiré.
+  if (e.autres > 0 && mien && libre(mien) && e.lettre) {
     const commune = communeDe(p, e.lettre, aujourdhui);
     if (commune && e.raison(commune, mien) === null) return { type: 'proposer', lettre: e.lettre, remplace: mien.id };
   }
