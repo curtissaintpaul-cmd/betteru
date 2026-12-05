@@ -12,6 +12,7 @@ import { useBibliotheque } from '../../donnees/bibliotheque';
 import { avecAvertissement, chercher, grouperParFamille, type Exercice } from '../../regles/bibliotheque';
 import { FondFlou } from '../../ui/FondFlou';
 import { Icone } from '../../ui/Icone';
+import { IconeExercice } from '../../ui/Illustration';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 
@@ -54,6 +55,7 @@ export default function ListeExercices() {
           index > 0 && styles.separe,
         ]}
       >
+        <IconeExercice numero={item.numero} largeur={36} />
         <Text style={[styleTexte(16, true), { color: THEME.texte, flex: 1 }]}>{item.nom}</Text>
         {avecAvertissement(item, prudent) && <Icone nom="alert-triangle" couleur={AVERTISSEMENT} taille={18} />}
         <Icone nom="chevron-right" couleur={THEME.texteDoux} taille={18} />
@@ -127,7 +129,7 @@ const styles = StyleSheet.create({
   capitale: { textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 24, marginBottom: 8, marginLeft: 4 },
   recherche: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, height: 48, marginTop: 18 },
   champ: { flex: 1, height: 48, paddingVertical: 0, position: 'relative' }, // relative : voir ui/Icone.tsx
-  ligne: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, minHeight: 54 },
+  ligne: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, minHeight: 54, paddingVertical: 8 },
   premiere: { borderTopLeftRadius: 18, borderTopRightRadius: 18 },
   derniere: { borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },
   separe: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(12,13,16,0.10)' },

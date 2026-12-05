@@ -6,7 +6,7 @@
 // Profil prudent : une fiche de vigilance modérée commence par « Si ça tire, on arrête. »
 // Les fiches de vigilance forte ou inconnue n'arrivent jamais sur son iPhone.
 import { router, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { styleTexte, styleTitre } from '../../apparence/polices';
@@ -23,6 +23,7 @@ import {
 } from '../../regles/bibliotheque';
 import { FondFlou } from '../../ui/FondFlou';
 import { Icone } from '../../ui/Icone';
+import { EtapesExercice } from '../../ui/Illustration';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 
@@ -31,6 +32,7 @@ const AVERTISSEMENT = '#E8833A';
 export default function FicheExercice() {
   const { numero } = useLocalSearchParams<{ numero: string }>();
   const marges = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { profil } = useEtat();
   const bibliotheque = useBibliotheque();
   const exercice = bibliotheque.trouver(Number(numero));
@@ -86,6 +88,10 @@ export default function FicheExercice() {
             {famille} · n° {exercice.numero}
           </Text>
           <Text style={[styleTitre(34), { color: THEME.texte, marginTop: 6 }]}>{exercice.nom}</Text>
+        </View>
+
+        <View style={{ marginTop: 16 }}>
+          <EtapesExercice numero={exercice.numero} largeur={width - 40} />
         </View>
 
         {avertir && (

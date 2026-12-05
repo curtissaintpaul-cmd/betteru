@@ -43,7 +43,14 @@ export const AVATARS = {
 
 export type Profil = keyof typeof AVATARS;
 
-// La photo suit le mode sombre de l'iPhone (réglage « Auto » validé le 27/11).
+// Les illustrations d'exercices existent en version femme et homme (choix de Curtis, 05/12).
+export const SEXE: Record<Profil, 'femme' | 'homme'> = { Curtis: 'homme', Malaurie: 'femme' };
+
+// Le moment suit le mode sombre de l'iPhone (réglage « Auto » validé le 27/11).
+export function useMoment(): Moment {
+  return useColorScheme() === 'dark' ? 'nuit' : 'jour';
+}
+
 export function useFond(): Fond {
-  return useColorScheme() === 'dark' ? PHOTOS.nuit : PHOTOS.jour;
+  return PHOTOS[useMoment()];
 }

@@ -35,6 +35,7 @@ import { exercicesVisibles, jourEnClair, type Bloc, type ExercicePrevu } from '.
 import { jourLocal } from '../../regles/validation';
 import { FondFlou } from '../../ui/FondFlou';
 import { Icone } from '../../ui/Icone';
+import { IconeExercice } from '../../ui/Illustration';
 import { APPARITION, arrivee, COURBE, DUREE, GLISSEMENT } from '../../ui/mouvement';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
@@ -261,6 +262,7 @@ export default function EcranSeance() {
                               ) : null}
                             </Animated.View>
                           )}
+                          <IconeExercice numero={fiche?.numero} />
                           <Animated.View layout={GLISSEMENT} style={{ flex: 1, opacity: cochee && !note ? 0.45 : 1 }}>
                             <Text style={[styleTexte(18, true), { color: THEME.texte }]}>{exercice.nom}</Text>
                             {sous.length > 0 && <Text style={[styleTexte(14), { color: THEME.texteDoux }]}>{sous.join(' · ')}</Text>}
