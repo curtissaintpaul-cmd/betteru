@@ -1,4 +1,4 @@
-// Liste des exercices (PRD, section 6), ouverte depuis la carte « Exercices » d'Aujourd'hui.
+// Onglet Exercices (PRD, section 6) : la bibliothèque, en onglet depuis le 06/12 (choix de Curtis : Aujourd'hui plus épuré).
 // Une recherche en haut, puis les exercices rangés par famille. Toucher un exercice ouvre sa fiche.
 // Seules les fiches permises au profil connecté sont là (la base et l'app les trient).
 import { router } from 'expo-router';
@@ -73,16 +73,9 @@ export default function ListeExercices() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         refreshControl={<RefreshControl refreshing={actualisation === 'en-cours'} onRefresh={tirer} tintColor={THEME.texteDoux} />}
-        contentContainerStyle={{ paddingTop: marges.top + 8, paddingBottom: marges.bottom + 40, paddingHorizontal: 20 }}
+        contentContainerStyle={{ paddingTop: marges.top + 24, paddingBottom: marges.bottom + 110, paddingHorizontal: 20 }}
         ListHeaderComponent={
           <View>
-            <View style={styles.barreHaut}>
-              <Touchable libelle="Revenir" onPress={() => (router.canGoBack() ? router.back() : router.replace('/aujourdhui'))}>
-                <Verre theme={THEME} rayon={22} liquide style={styles.rond}>
-                  <Icone nom="chevron-left" couleur={THEME.texte} taille={22} />
-                </Verre>
-              </Touchable>
-            </View>
             <Text style={[styleTitre(40), { color: THEME.texte }]}>Exercices</Text>
             <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 4 }]}>
               {exercices.length > 0 ? `${exercices.length} fiches` : ' '}
@@ -124,8 +117,6 @@ export default function ListeExercices() {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  barreHaut: { flexDirection: 'row', marginBottom: 12 },
-  rond: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   capitale: { textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 24, marginBottom: 8, marginLeft: 4 },
   recherche: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, height: 48, marginTop: 18 },
   champ: { flex: 1, height: 48, paddingVertical: 0, position: 'relative' }, // relative : voir ui/Icone.tsx

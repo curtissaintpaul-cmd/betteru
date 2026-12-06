@@ -64,5 +64,5 @@ export function BarreOnglets({ state, navigateToTab, navigation, onglets }: Prop
 const styles = StyleSheet.create({
   conteneur: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   barre: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 8, gap: 4 },
-  onglet: { alignItems: 'center', justifyContent: 'center', gap: 2, minWidth: 84, paddingVertical: 4 },
+  onglet: { alignItems: 'center', justifyContent: 'center', gap: 2, minWidth: 68, paddingVertical: 4 }, // 5 onglets tiennent sur 375 pt
 });

@@ -5,7 +5,6 @@
 //   seance/[id]        la séance : ouverte en zoom depuis sa carte, puis « en cours »
 //   seance/valider     la feuille de fin de séance (faite, ressenti, bien passée)
 //   seance/noter       la note d'un exercice (poids, toutes les reps), en cochant pendant la séance
-//   exercices          la liste des exercices (bibliothèque), depuis Aujourd'hui
 //   exercice/[numero]  une fiche exercice, en feuille, depuis la séance ou la liste
 //   deplacer           déplacer un open gym, en feuille, depuis l'onglet Semaine
 //   ecrire             écrire un mot à l'autre, page qui monte, depuis Duo et Aujourd'hui
@@ -62,7 +61,6 @@ export default function Racine() {
             sheetCornerRadius: 32,
           }}
         />
-        <Stack.Screen name="exercices/index" />
         {/* Feuille iOS classique : elle glisse par-dessus et se referme en la tirant vers le bas */}
         <Stack.Screen name="exercice/[numero]" options={{ presentation: 'modal' }} />
         <Stack.Screen

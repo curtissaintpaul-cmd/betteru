@@ -1,0 +1,67 @@
+// Zones du corps travaillées par une séance, pour l'affiche d'Aujourd'hui (idée de Curtis du 06/12 :
+// « une flèche explique ce que le prochain entraînement va travailler »).
+// Source : les muscles éclairés sur les illustrations de chaque exercice (apparence/illustrations.ts).
+
+export type Zone = 'cuisses' | 'fessiers' | 'mollets' | 'dos' | 'epaules' | 'pectoraux' | 'bras' | 'abdos';
+
+export const NOM_ZONE: Record<Zone, string> = {
+  cuisses: 'Cuisses',
+  fessiers: 'Fessiers',
+  mollets: 'Mollets',
+  dos: 'Dos',
+  epaules: 'Épaules',
+  pectoraux: 'Pectoraux',
+  bras: 'Bras',
+  abdos: 'Abdos',
+};
+
+// Les muscles tels qu'écrits dans le plan des illustrations → la zone montrée à l'écran.
+const ZONE_DU_MUSCLE: Record<string, Zone> = {
+  'les fessiers': 'fessiers',
+  'le côté de la hanche (moyen fessier)': 'fessiers',
+  "l'avant des cuisses (quadriceps)": 'cuisses',
+  "l'arrière des cuisses (ischio-jambiers)": 'cuisses',
+  "l'intérieur des cuisses": 'cuisses',
+  'les mollets': 'mollets',
+  'le devant du tibia': 'mollets',
+  "le haut du dos et l'arrière des épaules": 'dos',
+  'les grands dorsaux': 'dos',
+  'le bas du dos': 'dos',
+  'les trapèzes': 'dos',
+  'les épaules': 'epaules',
+  'les pectoraux': 'pectoraux',
+  "l'arrière des bras (triceps)": 'bras',
+  "l'avant des bras (biceps)": 'bras',
+  'les avant-bras': 'bras',
+  'les abdominaux': 'abdos',
+  'les obliques (côtés du ventre)': 'abdos',
+  "l'avant des hanches": 'abdos',
+};
+
+// Un jour de course, l'avatar montre les jambes.
+export const ZONES_COURSE: readonly Zone[] = ['cuisses', 'mollets'];
+
+export function zoneDuMuscle(muscle: string): Zone | undefined {
+  return ZONE_DU_MUSCLE[muscle];
+}
+
+// Les deux zones les plus sollicitées par la séance (nombre d'exercices qui les touchent),
+// à égalité l'ordre de la séance. Un exercice sans illustration ne compte pas.
+export function zonesDeSeance(numeros: readonly (number | null | undefined)[], muscles: Record<number, readonly string[]>, combien = 2): Zone[] {
+  const compte = new Map<Zone, number>();
+  for (const n of numeros) {
+    if (n == null) continue;
+    const zones = new Set((muscles[n] ?? []).map(zoneDuMuscle).filter((z): z is Zone => z !== undefined));
+    for (const z of zones) compte.set(z, (compte.get(z) ?? 0) + 1);
+  }
+  // Map garde l'ordre d'insertion : le tri stable laisse l'ordre de la séance à égalité.
+  return [...compte.entries()].sort((a, b) => b[1] - a[1]).slice(0, combien).map(([z]) => z);
+}
+
+// Les blocs qui disent ce que la séance travaille : ni l'échauffement ni le finisher (court bloc de fin,
+// souvent du gainage). Une séance qui n'a que ça (mobilité, récupération) garde tous ses blocs.
+type Bloc<E> = { titre: string; finisher: boolean; exercices: readonly E[] };
+export function exercicesPrincipaux<E>(blocs: readonly Bloc<E>[]): E[] {
+  const principaux = blocs.filter((b) => !b.finisher && !/^échauffement/i.test(b.titre.trim()));
+  return (principaux.length ? principaux : blocs).flatMap((b) => b.exercices);
+}

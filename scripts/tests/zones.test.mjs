@@ -1,0 +1,46 @@
+// Tests des zones travaillées affichées sur l'affiche d'Aujourd'hui. Données FICTIVES.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { MUSCLES_EXERCICE } from '../../src/apparence/muscles.ts';
+import { exercicesPrincipaux, zoneDuMuscle, zonesDeSeance } from '../../src/regles/zones.ts';
+
+const muscles = {
+  1: ["l'avant des cuisses (quadriceps)", 'les mollets'],
+  2: ["l'avant des cuisses (quadriceps)", 'les fessiers'],
+  3: ['les fessiers', 'le côté de la hanche (moyen fessier)'],
+  4: ['les épaules'],
+};
+
+test('les deux zones les plus touchées, en comptant les exercices et non les muscles', () => {
+  // fessiers : exercices 2 et 3 (le moyen fessier de 3 ne compte pas deux fois) ; cuisses : 1 et 2
+  assert.deepEqual(zonesDeSeance([1, 2, 3], muscles), ['cuisses', 'fessiers']);
+});
+
+test("à égalité, l'ordre de la séance", () => {
+  assert.deepEqual(zonesDeSeance([4, 1], muscles), ['epaules', 'cuisses']);
+});
+
+test('les exercices sans numéro ou sans illustration sont ignorés', () => {
+  assert.deepEqual(zonesDeSeance([null, undefined, 999], muscles), []);
+  assert.deepEqual(zonesDeSeance([999, 4], muscles, 1), ['epaules']);
+});
+
+test('chaque muscle du plan des illustrations a une zone', () => {
+  const inconnus = new Set(Object.values(MUSCLES_EXERCICE).flat().filter((m) => zoneDuMuscle(m) === undefined));
+  assert.deepEqual([...inconnus], []);
+});
+
+test("ni l'échauffement ni le finisher ne disent ce que la séance travaille", () => {
+  const blocs = [
+    { titre: 'Échauffement', finisher: false, exercices: ['a'] },
+    { titre: 'Épaules', finisher: false, exercices: ['b', 'c'] },
+    { titre: 'Finisher', finisher: true, exercices: ['d'] },
+  ];
+  assert.deepEqual(exercicesPrincipaux(blocs), ['b', 'c']);
+});
+
+test('une séance faite seulement de mobilité garde tous ses blocs', () => {
+  const blocs = [{ titre: 'Échauffement', finisher: false, exercices: ['a'] }, { titre: 'Finisher', finisher: true, exercices: ['b'] }];
+  assert.deepEqual(exercicesPrincipaux(blocs), ['a', 'b']);
+});
