@@ -1,21 +1,21 @@
-// Onglet Aujourd'hui (PRD, section 10), direction « Halo » choisie par Curtis le 07/12 : la page tourne autour
-// de l'avatar 3D, seul au centre, muscles du jour allumés. Dessous, sans carte : le prochain entraînement en
-// grand (la course un jour de course), puis une barre forme · semaine · l'autre. Une fois la forme donnée, le
-// halo derrière l'avatar prend sa couleur. Un encouragement reçu s'ouvre en haut, comme l'île dynamique.
-// En faisant défiler : open gym ensemble, ce qu'a fait l'autre.
-//
-// Prototype de mouvement : les éléments arrivent l'un après l'autre quand on vient de l'accueil.
+// Onglet Aujourd'hui (PRD, section 10), d'après le prototype validé par Curtis le 08/12
+// (betteru-maquettes/proto-accueil) :
+// - l'accueil tient en un écran : bonjour, la scène en relief de l'entraînement (on glisse vers le suivant),
+//   la séance en grand, la barre forme · semaine · l'autre et le bouton qui l'ouvre ;
+// - en descendant, la suite monte par-dessus comme une feuille : open gym ensemble, les widgets (forme, semaine,
+//   l'autre à encourager), puis « Ta journée ».
+// Un encouragement reçu s'ouvre en haut, comme l'île dynamique. Les morceaux visuels sont dans ui/Accueil.tsx.
 import * as Haptics from 'expo-haptics';
 import { Redirect, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated as AnimatedRN, Image, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
+import { Animated as AnimatedRN, Image, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AVATARS } from '../../apparence/images';
 import { MUSCLES_EXERCICE } from '../../apparence/muscles';
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { FORME_DE_COULEUR, FORMES, GRIS_FORME, THEME } from '../../apparence/themes';
+import { FORME_DE_COULEUR, FORMES, THEME } from '../../apparence/themes';
 import { useBibliotheque } from '../../donnees/bibliotheque';
 import { cleBrouillon, lireBrouillonEnMemoire } from '../../donnees/brouillon';
 import { useDuo } from '../../donnees/duo';
@@ -24,29 +24,44 @@ import { useEtat } from '../../donnees/etat';
 import { useForme, useSeanceDuJour } from '../../donnees/forme';
 import { useProgramme } from '../../donnees/programme';
 import { SEANCE_EXEMPLE, type Seance } from '../../donnees/seances';
-import { detailActivite, PHRASES_APRES_SEANCE, quandEnClair, semaineDe, titreSeanceFaite } from '../../regles/duo';
+import { detailActivite, PHRASES_APRES_SEANCE, quandEnClair, semaineDe, titreSeanceFaite, type Activite } from '../../regles/duo';
 import { courseDuJour, resumeSortie } from '../../regles/course';
 import { carteEnsemble, listeDePrenoms } from '../../regles/ensemble';
 import { couleurForme, phraseVersion } from '../../regles/forme';
-import { jourEnClair, nombreExercices, prochainOpenGym, raisonCommuneImpossible, seancesDuJour } from '../../regles/programme';
+import {
+  ajouterJours,
+  jourEnClair,
+  lundiDe,
+  nombreExercices,
+  prochainOpenGym,
+  raisonCommuneImpossible,
+  seancesDuJour,
+  type SeancePrevue,
+} from '../../regles/programme';
 import { jourLocal } from '../../regles/validation';
-import { exercicesPrincipaux, ZONES_COURSE, zonesDeSeance } from '../../regles/zones';
-import { AfficheAvatar } from '../../ui/AfficheAvatar';
+import { exercicesPrincipaux, NOM_ZONE, ZONES_COURSE, zonesDeSeance } from '../../regles/zones';
+import { Bloc, EcranFeuille, FilJournee, Mosaique, PageAccueil, TuileAutre, TuileForme, TuileSemaine, type Etape, type SeanceAffichee } from '../../ui/Accueil';
 import { confirmer } from '../../ui/confirmer';
 import { DefilementContexte } from '../../ui/Defilement';
 import { Icone } from '../../ui/Icone';
-import { ARRIVEE_TARDIVE, arrivee, COURBE, DUREE } from '../../ui/mouvement';
+import { ARRIVEE_TARDIVE, DUREE } from '../../ui/mouvement';
+import type { Scene } from '../../ui/SceneRelief';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 
-// Le temps que la séance se referme en zoom : la carte se met à jour juste après, quand on la voit.
-const APRES_RETOUR = 450;
 const ORANGE_MERCI = '#FF6A2B'; // l'orange des muscles allumés, le jour
 
+const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const heure = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+// Ce que montre la scène pour un entraînement, et la séance en grand dessous.
+type Fiche = { scene: Scene; seance: SeanceAffichee; aujourdhui: boolean };
+
 export default function Aujourdhui() {
-  const marges = useSafeAreaInsets();
   const { pret, profil, compte, validations } = useEtat();
-  const ecran = useWindowDimensions();
   const [defilement] = useState(() => new AnimatedRN.Value(0));
   const { forme } = useForme();
   const bibliotheque = useBibliotheque();
@@ -54,13 +69,13 @@ export default function Aujourdhui() {
   const duo = useDuo();
   const ensemble = useEnsemble();
   const [actualisation, setActualisation] = useState(false);
-  const [placeAvatar, setPlaceAvatar] = useState(0);
+  const [actif, setActif] = useState(0);
   const maintenant = new Date();
   const date = maintenant.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
   const aujourdhui = jourLocal(maintenant);
-  // La carte montre la prochaine séance du programme (aujourd'hui ou plus tard). Sans programme
-  // reçu, la séance d'exemple T01 ; programme terminé, rien d'inventé.
+  // La prochaine séance du programme (aujourd'hui ou plus tard). Sans programme reçu, la séance d'exemple T01 ;
+  // programme terminé, rien d'inventé.
   const prochaine = prochainOpenGym(programme.programme, aujourdhui);
   const prevue: Seance | undefined = programme.programme
     ? prochaine && { ...prochaine, exemple: false }
@@ -71,181 +86,200 @@ export default function Aujourdhui() {
   const duJourAdaptee = useSeanceDuJour(prevue && !prevue.exemple ? prevue.id : undefined);
   const seance: Seance | undefined = prevue && !prevue.exemple && duJourAdaptee.seance ? duJourAdaptee.seance : prevue;
   const adaptation = duJourAdaptee.adaptation;
-  // La forme du jour : sa couleur, ou gris tant qu'elle n'est pas renseignée.
-  const etat = forme
-    ? (() => {
-        const a = FORMES[FORME_DE_COULEUR[adaptation?.couleur ?? couleurForme(forme)]];
-        return { couleur: a.couleur, titre: a.titre };
-      })()
-    : { couleur: GRIS_FORME, titre: 'Comment ça va ?' };
+  // La forme du jour : sa couleur et sa version, ou rien tant qu'elle n'est pas renseignée.
+  const formeVue = forme ? FORMES[FORME_DE_COULEUR[adaptation?.couleur ?? couleurForme(forme)]] : null;
   const phraseSeance = seance && !seance.exemple && seance.jour !== aujourdhui
     ? 'Ta forme du jour l’adaptera le jour venu'
     : phraseVersion(forme ? (adaptation?.version ?? null) : null);
-  const duJour = seancesDuJour(programme.programme, aujourdhui);
-  const ceJour = duJour.some((s) => s.nature === 'cours') ? 'cours coaché' : undefined;
-  // Ce que la séance travaille, allumé sur l'avatar (les muscles éclairés de ses exercices illustrés).
-  // Un jour de course, c'est elle l'entraînement du jour ; sinon la séance (du jour ou la prochaine, et on le dit).
-  const course = courseDuJour(programme.programme?.seances ?? [], aujourdhui);
-  const zones = course
-    ? ZONES_COURSE
-    : seance
-      ? zonesDeSeance(exercicesPrincipaux(seance.blocs).map((e) => e.numero), MUSCLES_EXERCICE)
-      : [];
-  const quand = !seance || seance.exemple || seance.jour === aujourdhui ? 'Aujourd’hui' : jourEnClair(seance.jour, aujourdhui);
-  const validationDuJour = seance && validations.findLast((v) => v.seanceId === seance.id && v.date === aujourdhui);
-  // Les séances faites cette semaine, la sienne et celle de l'autre (le fil du Duo).
-  const faitesMoi = compte ? semaineDe(duo.fil, compte, aujourdhui).faites : 0;
+  const ceJour = seancesDuJour(programme.programme, aujourdhui).some((s) => s.nature === 'cours') ? 'cours coaché' : undefined;
+  const validee = (id: string) => validations.findLast((v) => v.seanceId === id && v.date === aujourdhui);
+  const quandDe = (s: Seance | SeancePrevue) => ('exemple' in s && s.exemple ? 'Exemple' : majuscule(jourEnClair(s.jour, aujourdhui).split(' ')[0]));
+
+  // Les entraînements de la scène : celui du jour, puis le suivant (deux au plus, dans l'ordre des jours).
+  // Un jour de course avec aussi une séance, ce sont ces deux-là.
+  const toutes = programme.programme?.seances ?? [];
+  const course = courseDuJour(toutes, aujourdhui);
+  const courseSuivante = toutes.filter((s) => s.nature === 'course' && s.jour > aujourdhui).sort((a, b) => a.jour.localeCompare(b.jour))[0];
+  const entrainements: (Seance | SeancePrevue)[] = [course, seance, courseSuivante]
+    .filter((s): s is Seance | SeancePrevue => !!s)
+    .sort((a, b) => a.jour.localeCompare(b.jour))
+    .slice(0, 2);
+
+  const fiches: Fiche[] = entrainements.map((s) => {
+    const quand = quandDe(s);
+    const v = validee(s.id);
+    const duJour = s.jour === aujourdhui || ('exemple' in s && s.exemple);
+    const halo = duJour && formeVue ? formeVue.couleur : null;
+    if (s.nature === 'course') {
+      const km = s.sortie?.distance_km;
+      return {
+        aujourdhui: duJour,
+        scene: {
+          cle: s.id,
+          course: true,
+          zones: ZONES_COURSE,
+          mot: km ? `${String(Math.round(km * 10) / 10).replace('.', ',')} KM` : s.duree_min ? `${s.duree_min} MIN` : 'GO',
+          halo,
+          choix: `${quand} · Course`,
+          libelle: `Ton avatar, en course : ${s.titre}`,
+        },
+        seance: {
+          sur: [quand, 'Course', s.duree_min ? `${s.duree_min} min` : ''].filter(Boolean).join(' · '),
+          titre: s.titre,
+          detail: s.sortie ? resumeSortie(s) : null,
+          action: { libelle: `Ouvrir la sortie ${s.titre}`, onPress: () => router.push(`/course/${s.id}`), faite: v ? v.faite : null },
+        },
+      };
+    }
+    // Ce que la séance travaille, allumé sur l'avatar ; le mot géant est la zone au nom le plus court (« DOS »).
+    const zones = zonesDeSeance(exercicesPrincipaux(s.blocs).map((e) => e.numero), MUSCLES_EXERCICE);
+    const mot = zones.map((z) => NOM_ZONE[z]).sort((a, b) => a.length - b.length)[0] ?? 'Gym';
+    return {
+      aujourdhui: duJour,
+      scene: { cle: s.id, course: false, zones, mot: mot.toUpperCase(), halo, choix: `${quand} · Muscu`, libelle: `Ton avatar. Travaillé : ${zones.map((z) => NOM_ZONE[z]).join(', ') || 'tout le corps'}` },
+      seance: {
+        sur: [quand, s.duree_min ? `${s.duree_min} min` : '', `${nombreExercices(s)} exercices`].filter(Boolean).join(' · '),
+        titre: s.titre,
+        // Une fois la forme donnée, la version retenue (complète, allégée…)
+        detail: forme && s.jour === aujourdhui && !v ? phraseSeance : ceJour && s.jour !== aujourdhui ? `Aujourd’hui : ${ceJour}` : null,
+        action: { libelle: `Ouvrir la séance ${s.titre}`, onPress: () => router.push(`/seance/${s.id}`), faite: v ? v.faite : null },
+      },
+    };
+  });
+  // Plus rien de prévu (ou programme en route) : l'avatar seul, et on le dit.
+  if (!fiches.length) {
+    const chargement = programme.statut === 'chargement';
+    fiches.push({
+      aujourdhui: false,
+      scene: { cle: 'repos', course: false, zones: [], mot: '', halo: formeVue?.couleur ?? null, choix: '', libelle: 'Ton avatar' },
+      seance: {
+        sur: 'Séance du jour',
+        titre: chargement ? 'Ouverture…' : 'Programme terminé',
+        detail: chargement ? null : 'La suite arrive avec la prochaine préparation.',
+        action: null,
+      },
+    });
+  }
+  const fiche = fiches[Math.min(actif, fiches.length - 1)];
+
+  // Les séances faites cette semaine (le fil du Duo), la sienne et celle de l'autre, et celles prévues.
+  const semaine = semaineDe(duo.fil, compte ?? '', aujourdhui);
   const faitesAutre = duo.autre ? semaineDe(duo.fil, duo.autre.id, aujourdhui).faites : null;
+  const lundi = lundiDe(aujourdhui);
+  const prevues = programme.programme
+    ? toutes.filter((s) => (s.nature === 'open-gym' || s.nature === 'course') && s.jour >= lundi && s.jour <= ajouterJours(lundi, 6)).length
+    : null;
 
   const actualiser = async () => {
     setActualisation(true);
     await Promise.all([programme.actualiser(), bibliotheque.actualiser(), duo.actualiser(), ensemble.actualiser()]);
     setActualisation(false);
   };
-
   const ouvrirForme = () => router.push('/forme');
 
   // Personne n'est connecté sur cet iPhone : retour à l'accueil pour choisir son profil.
   if (!profil) return pret ? <Redirect href="/" /> : null;
 
-  const petit = (fort = false) => [styleTexte(13, fort), { color: THEME.texteDoux }];
-
-  // Le prochain entraînement, en grand sous l'avatar : la course un jour de course, sinon la séance.
-  const ouvrirSeance = seance ? () => router.push(`/seance/${seance.id}`) : undefined;
-  const heros = course
-    ? {
-        sur: ['Aujourd’hui', 'Course'],
-        titre: course.titre,
-        detail: course.sortie ? resumeSortie(course) : null,
-        ouvrir: () => router.push(`/course/${course.id}`),
-        libelle: `Ouvrir la sortie ${course.titre}`,
-      }
-    : seance
-      ? {
-          sur: [seance.exemple ? 'Exemple' : quand, seance.duree_min ? `${seance.duree_min} min` : '', `${nombreExercices(seance)} exercices`],
-          titre: seance.titre,
-          // Une fois la forme donnée, la version retenue (complète, allégée…)
-          detail: forme && seance.jour === aujourdhui && !validationDuJour ? phraseSeance : ceJour && seance.jour !== aujourdhui ? `Aujourd’hui : ${ceJour}` : null,
-          ouvrir: ouvrirSeance!,
-          libelle: `Ouvrir la séance ${seance.titre}`,
-        }
-      : null;
+  // Ta journée, de haut en bas : la forme, ses entraînements du jour, ce qu'a fait l'autre.
+  const etapes: Etape[] = [
+    forme && formeVue
+      ? { heure: heure(forme.noteeLe), titre: `Ta forme : ${formeVue.titre.toLowerCase()}`, detail: formeVue.seance, faite: true, onPress: ouvrirForme }
+      : { heure: 'À faire', titre: 'Ta forme du jour', detail: 'Pas encore donnée', faite: false, onPress: ouvrirForme },
+    ...fiches
+      .filter((f) => f.aujourdhui)
+      .map((f) => ({
+        heure: f.seance.action?.faite !== null && f.seance.action ? 'Fait' : 'Aujourd’hui',
+        titre: f.seance.titre,
+        detail: f.seance.sur,
+        faite: f.seance.action?.faite === true,
+        onPress: f.seance.action?.onPress,
+      })),
+    ...(duo.autre
+      ? duo.fil
+          .filter((a) => a.proprietaire === duo.autre?.id && a.jour === aujourdhui)
+          .map((a) => ({ heure: heure(a.noteeLe), titre: titreSeanceFaite(duo.autre!.prenom, a.type), detail: detailActivite(a), faite: true }))
+      : []),
+  ];
 
   return (
     <DefilementContexte.Provider value={defilement}>
-      <View style={[styles.page, { backgroundColor: THEME.fond }]}>
-        <AnimatedRN.ScrollView
-          contentContainerStyle={{ paddingTop: marges.top + 12, paddingBottom: marges.bottom + 82, paddingHorizontal: 20, flexGrow: 1 }}
-          showsVerticalScrollIndicator={false}
-          scrollEventThrottle={16}
-          refreshControl={<RefreshControl refreshing={actualisation} onRefresh={actualiser} tintColor={THEME.texteDoux} />}
-          onScroll={AnimatedRN.event([{ nativeEvent: { contentOffset: { y: defilement } } }], { useNativeDriver: true })}
-        >
-          {/* Salutation, posée directement sur le fond */}
-          <Animated.View entering={arrivee(0)} style={styles.entete}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux }]}>{date}</Text>
-              <Text style={[styleTitre(30), { color: THEME.texte, marginTop: 4 }]}>Bonjour {profil}</Text>
-            </View>
-            <Touchable libelle="Ouvrir mon profil" onPress={() => router.push('/profil')}>
-              <Image source={AVATARS[profil]} style={[styles.avatar, { borderColor: THEME.bordure }]} />
-            </Touchable>
-          </Animated.View>
-
-          {/* L'avatar, seul au centre, avec le halo de la forme : il prend toute la place libre de l'écran */}
-          <Animated.View
-            entering={arrivee(1)}
-            style={{ marginHorizontal: -20, flex: 1, minHeight: ecran.height * 0.4 }}
-            onLayout={(e) => setPlaceAvatar(Math.round(e.nativeEvent.layout.height))}
-          >
-            <AfficheAvatar profil={profil} zones={zones} course={!!course} halo={forme ? etat.couleur : null} hauteur={placeAvatar || Math.round(ecran.height * 0.4)} />
-          </Animated.View>
-
-          {/* Le prochain entraînement, sans carte */}
-          <Animated.View entering={arrivee(2)}>
-            {heros ? (
-              <Touchable libelle={heros.libelle} onPress={heros.ouvrir}>
-                <View>
-                  <Text style={[petit(true), styles.capitale]} numberOfLines={1}>{heros.sur.filter(Boolean).join(' · ')}</Text>
-                  <Text style={[styleTitre(36), { color: THEME.texte, marginTop: 4 }]} numberOfLines={2}>{heros.titre}</Text>
-                  {heros.detail && <Text style={[petit(true), { marginTop: 2 }]} numberOfLines={2}>{heros.detail}</Text>}
-                </View>
-              </Touchable>
-            ) : (
-              <View>
-                <Text style={[petit(true), styles.capitale]}>Séance du jour</Text>
-                <Text style={[styleTitre(36), { color: THEME.texte, marginTop: 4 }]}>{programme.statut === 'chargement' ? 'Ouverture…' : 'Programme terminé'}</Text>
-                {programme.statut !== 'chargement' && (
-                  <Text style={[petit(), { marginTop: 2 }]}>Plus de séance prévue. La suite arrive avec la prochaine préparation.</Text>
-                )}
-              </View>
-            )}
-          </Animated.View>
-
-          {/* Une seule barre : forme · semaine · l'autre, et le bouton qui ouvre l'entraînement */}
-          <Animated.View entering={arrivee(3)} style={[styles.ligne, { marginTop: 12, marginBottom: 12 }]}>
-            <Verre theme={THEME} rayon={24} relief style={styles.barre}>
-              <Touchable libelle={forme ? `Forme du jour : ${etat.titre}` : 'Renseigner la forme du jour'} onPress={ouvrirForme}>
-                <View style={styles.segment}>
-                  {forme ? <View style={[styles.pastille, { backgroundColor: etat.couleur }]} /> : <Icone nom="heart" couleur={THEME.texte} taille={16} />}
-                  <Text style={[styleTexte(13, true), { color: THEME.texte }]} numberOfLines={1}>{forme ? etat.titre : 'Ta forme'}</Text>
-                </View>
-              </Touchable>
-              <View style={[styles.separation, { backgroundColor: THEME.bordure }]} />
-              <Touchable libelle={`Ta semaine : ${faitesMoi} séance${faitesMoi > 1 ? 's' : ''} faite${faitesMoi > 1 ? 's' : ''}`} onPress={() => router.navigate('/semaine')}>
-                <View style={styles.segment}>
-                  <Icone nom="flame" couleur={THEME.texte} taille={16} />
-                  <Text style={[styleTexte(13, true), { color: THEME.texte }]} numberOfLines={1}>{faitesMoi ? `Semaine ${faitesMoi}` : 'Ta semaine'}</Text>
-                </View>
-              </Touchable>
-              {duo.autre && faitesAutre !== null && (
-                <>
-                  <View style={[styles.separation, { backgroundColor: THEME.bordure }]} />
-                  <Touchable libelle={`${duo.autre.prenom} : ${faitesAutre} cette semaine`} onPress={() => router.navigate('/duo')}>
-                    <View style={styles.segment}>
-                      <Image source={AVATARS[duo.autre.prenom]} style={styles.mini} />
-                      {faitesAutre > 0 && <Text style={[styleTexte(13, true), { color: THEME.texte }]}>{faitesAutre}</Text>}
-                    </View>
-                  </Touchable>
-                </>
-              )}
-            </Verre>
-            {heros && (
-              validationDuJour && !course ? (
-                <Animated.View key="validee" entering={ZoomIn.delay(APRES_RETOUR).duration(DUREE.normale).easing(COURBE)} style={[styles.rond, { backgroundColor: THEME.accent }]}>
-                  <Icone nom={validationDuJour.faite ? 'check' : 'x'} couleur={THEME.surAccent} taille={20} epaisseur={2.6} />
-                </Animated.View>
-              ) : (
-                <Touchable libelle={heros.libelle} onPress={heros.ouvrir}>
-                  <View style={[styles.rond, { backgroundColor: THEME.accent }]}>
-                    <Icone nom="chevron-right" couleur={THEME.surAccent} taille={22} epaisseur={2.4} />
-                  </View>
-                </Touchable>
-              )
-            )}
-          </Animated.View>
-
-          {/* Un jour de course avec aussi une séance : la séance, plus bas */}
-          {course && seance && seance.jour === aujourdhui && ouvrirSeance && (
-            <Touchable libelle={`Ouvrir la séance ${seance.titre}`} onPress={ouvrirSeance}>
-              <Verre theme={THEME} rayon={22} relief style={styles.carte}>
-                <Text style={[petit(true), styles.capitale]}>Aussi aujourd’hui</Text>
-                <Text style={[styleTitre(22), { color: THEME.texte, marginTop: 6 }]} numberOfLines={1}>{seance.titre}</Text>
-              </Verre>
-            </Touchable>
-          )}
-
-          {/* « On y va ensemble » : proposer, répondre, ou qui vient (choix de Curtis, 01/12) */}
+      <EcranFeuille
+        defilement={defilement}
+        rafraichir={<RefreshControl refreshing={actualisation} onRefresh={actualiser} tintColor={THEME.texteDoux} />}
+        accueil={
+          <PageAccueil
+            profil={profil}
+            date={majuscule(date)}
+            imageProfil={AVATARS[profil]}
+            onProfil={() => router.push('/profil')}
+            scenes={fiches.map((f) => f.scene)}
+            actif={Math.min(actif, fiches.length - 1)}
+            onActif={setActif}
+            seance={fiche.seance}
+            barre={{
+              forme: { couleur: formeVue?.couleur ?? null, titre: formeVue?.titre ?? 'Ta forme' },
+              semaine: prevues ? `Semaine ${semaine.faites}/${prevues}` : `Semaine ${semaine.faites}`,
+              autre: duo.autre && faitesAutre !== null ? { image: AVATARS[duo.autre.prenom], prenom: duo.autre.prenom, nombre: faitesAutre } : null,
+            }}
+          />
+        }
+      >
+        {/* « On y va ensemble » : proposer, répondre, ou qui vient (choix de Curtis, 01/12) */}
+        <View style={styles.ensemble}>
           <CarteEnsemble />
+        </View>
+        <Bloc titre="En un coup d’œil">
+          <Mosaique>
+            <TuileForme forme={formeVue && { couleur: formeVue.couleur, titre: formeVue.titre, phrase: formeVue.seance }} onPress={ouvrirForme} />
+            <TuileSemaine faites={semaine.faites} prevues={prevues || null} jours={semaine.jours} onPress={() => router.navigate('/semaine')} />
+            <TuileDeLAutre />
+          </Mosaique>
+        </Bloc>
+        <Bloc titre="Ta journée">
+          <FilJournee etapes={etapes} />
+        </Bloc>
+      </EcranFeuille>
 
-          {/* Ce qu'a fait le groupe aujourd'hui, pour l'encourager */}
-          <CarteSeanceAutre />
-        </AnimatedRN.ScrollView>
-
-        {/* Un encouragement reçu s'ouvre en haut, comme l'île dynamique */}
-        <BulleMot />
-      </View>
+      {/* Un encouragement reçu s'ouvre en haut, comme l'île dynamique */}
+      <BulleMot />
     </DefilementContexte.Provider>
+  );
+}
+
+const MERCI_AFFICHE = 1800; // ms : « Envoyé » reste visible, puis la tuile revient à sa dernière séance
+
+// L'autre : sa dernière séance faite ; à encourager en un geste tant qu'on ne l'a pas fait.
+function TuileDeLAutre() {
+  const { autre, fil, aEncourager, encourager } = useDuo();
+  // Une fois le mot parti, la séance n'est plus « à encourager » : on la garde le temps du « Envoyé ».
+  const [envoye, setEnvoye] = useState<{ seance: Activite; texte: string } | null>(null);
+  useEffect(() => {
+    if (!envoye) return;
+    const minuteur = setTimeout(() => setEnvoye(null), MERCI_AFFICHE);
+    return () => clearTimeout(minuteur);
+  }, [envoye]);
+  if (!autre) return null;
+
+  const seance = envoye?.seance ?? aEncourager;
+  const derniere = seance ?? fil.find((a) => a.proprietaire === autre.id);
+  const envoyer = async (texte: string) => {
+    if (envoye || !seance) return;
+    if (await encourager(texte)) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setEnvoye({ seance, texte });
+    }
+  };
+
+  return (
+    <TuileAutre
+      prenom={autre.prenom}
+      image={AVATARS[autre.prenom]}
+      ligne={derniere ? `${derniere.type ?? 'Séance'} faite · ${quandEnClair(derniere.noteeLe, new Date())}` : 'Pas encore de séance'}
+      phrases={seance ? [...PHRASES_APRES_SEANCE].sort((a, b) => a.length - b.length).slice(0, 2) : []} // les plus courtes : la tuile est étroite
+      envoye={envoye?.texte ?? null}
+      onPhrase={(p) => void envoyer(p)}
+      onPress={() => router.navigate('/duo')}
+    />
   );
 }
 
@@ -287,88 +321,6 @@ function BulleMot() {
           <Text style={[styleTexte(14, true), { color: '#FFFFFF' }]}>Merci</Text>
         </View>
       </Touchable>
-    </Animated.View>
-  );
-}
-
-const MERCI_AFFICHE = 1800; // ms : « Envoyé » reste visible, puis le bloc s'en va
-
-function CarteSeanceAutre() {
-  const { autre, aEncourager, encourager, ecarterSeance } = useDuo();
-  // Une fois le mot parti, la séance n'est plus « à encourager » : on la garde le temps du « Envoyé ».
-  const [envoye, setEnvoye] = useState<{ seance: NonNullable<typeof aEncourager>; texte: string } | null>(null);
-  useEffect(() => {
-    if (!envoye) return;
-    const minuteur = setTimeout(() => setEnvoye(null), MERCI_AFFICHE);
-    return () => clearTimeout(minuteur);
-  }, [envoye]);
-
-  const seance = envoye?.seance ?? aEncourager;
-  if (!autre || !seance) return null;
-
-  const envoyer = async (texte: string) => {
-    if (envoye) return;
-    if (await encourager(texte)) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setEnvoye({ seance, texte });
-    }
-  };
-
-  return (
-    <Animated.View key={`seance-${seance.id}`} entering={ARRIVEE_TARDIVE} exiting={FadeOut.duration(DUREE.rapide)}>
-      <View>
-        <Verre theme={THEME} rayon={24} relief style={styles.carte}>
-          <View style={styles.ligne}>
-            <Image source={AVATARS[autre.prenom]} style={styles.petitAvatar} />
-            <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, flex: 1 }]}>
-              {`${autre.prenom} · ${quandEnClair(seance.noteeLe, new Date())}`}
-            </Text>
-            <View style={styles.fermer} />
-          </View>
-          <Text style={[styleTitre(24), { color: THEME.texte, marginTop: 10 }]}>{titreSeanceFaite(autre.prenom, seance.type)}</Text>
-          <Text style={[styleTexte(13), { color: THEME.texteDoux, marginTop: 2 }]}>{detailActivite(seance)}</Text>
-
-          {envoye ? (
-            <Animated.View entering={FadeIn.duration(DUREE.rapide)} style={[styles.ligne, styles.pied, { borderColor: THEME.bordure }]}>
-              <View style={[styles.coche, { backgroundColor: THEME.accent }]}>
-                <Icone nom="check" couleur={THEME.surAccent} taille={14} epaisseur={2.6} />
-              </View>
-              <Text style={[styleTexte(16, true), { color: THEME.texte, flex: 1 }]} numberOfLines={1}>
-                {`Envoyé : « ${envoye.texte} »`}
-              </Text>
-            </Animated.View>
-          ) : (
-            <View style={[styles.pied, { borderColor: THEME.bordure }]}>
-              <Text style={[styleTexte(14, true), { color: THEME.texte }]}>Va l’encourager :</Text>
-              <View style={styles.phrases}>
-                {PHRASES_APRES_SEANCE.map((phrase) => (
-                  <Touchable key={phrase} libelle={`Envoyer « ${phrase} » à ${autre.prenom}`} onPress={() => void envoyer(phrase)}>
-                    <View style={[styles.phrase, { backgroundColor: THEME.accent }]}>
-                      <Text style={[styleTexte(14, true), { color: THEME.surAccent }]}>{phrase}</Text>
-                    </View>
-                  </Touchable>
-                ))}
-              </View>
-              <Touchable libelle={`Écrire un mot à ${autre.prenom}`} onPress={() => router.push('/ecrire')}>
-                <View style={[styles.ligne, styles.ecrire, { borderColor: THEME.bordure }]}>
-                  <Icone nom="pencil" couleur={THEME.texte} taille={18} />
-                  <Text style={[styleTexte(16, true), { color: THEME.texte, flex: 1 }]}>Écrire un mot</Text>
-                  <Icone nom="chevron-right" couleur={THEME.texte} taille={18} />
-                </View>
-              </Touchable>
-            </View>
-          )}
-        </Verre>
-        {!envoye && (
-          <View style={styles.fermerPlace}>
-            <Touchable libelle={`Masquer la séance de ${autre.prenom}`} onPress={() => void ecarterSeance(seance.id)}>
-              <View style={styles.fermer}>
-                <Icone nom="x" couleur={THEME.texteDoux} taille={16} />
-              </View>
-            </Touchable>
-          </View>
-        )}
-      </View>
     </Animated.View>
   );
 }
@@ -526,31 +478,13 @@ function CarteEnsemble() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1 },
-  entete: { flexDirection: 'row', alignItems: 'center' },
+  ensemble: { paddingHorizontal: 20, paddingTop: 16 },
   capitale: { textTransform: 'uppercase', letterSpacing: 0.8 },
-  avatar: { width: 48, height: 48, borderRadius: 24, borderWidth: 1.5 },
-  petitAvatar: { width: 28, height: 28, borderRadius: 14 },
-  fermer: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  fermerPlace: { position: 'absolute', top: 16, right: 16 },
   carte: { padding: 16, marginBottom: 10 },
-  // Un seul objet de style (pas une liste) : le zoom d'Expo Router l'exige pour l'élément qu'il agrandit.
-  carteSeance: { padding: 18, marginBottom: 10 },
-  pilule: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 36, borderRadius: 18, paddingHorizontal: 14 },
-  rondForme: { width: 30, height: 30, borderRadius: 15 },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  pastille: { width: 12, height: 12, borderRadius: 6 },
-  badge: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
   phrases: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   phrase: { height: 36, borderRadius: 18, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  ecrire: { marginTop: 12, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1.5 },
   pied: { marginTop: 18, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, minHeight: 44 },
-  coche: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  barre: { flex: 1, flexDirection: 'row', alignItems: 'center', height: 48, paddingHorizontal: 4 },
-  segment: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 48, paddingHorizontal: 10 },
-  separation: { width: StyleSheet.hairlineWidth, height: 20 },
-  mini: { width: 22, height: 22, borderRadius: 11 },
-  rond: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   bulle: { position: 'absolute', left: 10, right: 10, minHeight: 74, borderRadius: 37, backgroundColor: '#000000', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
   avatarBulle: { width: 50, height: 50, borderRadius: 25 },
   merci: { height: 40, borderRadius: 20, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },

@@ -1,6 +1,6 @@
 // Onglet Progrès (PRD, section 11 ; choix de Curtis, 04/12).
 //
-// De haut en bas : la régularité (open gym faits sur prévus, 8 dernières semaines), puis la liste
+// De haut en bas : la régularité (open gym faits sur prévus, 8 dernières semaines, sur une ligne), puis la liste
 // courte des mouvements notés, le dernier fait d'abord : une ligne par mouvement (nom, record le plus
 // lourd, mini-courbe), qui ouvre sa page (grande courbe et deux records). Au-delà de 10 mouvements,
 // une recherche apparaît (Curtis, 04/12 : « si on a 140 exercices »). Uniquement des données notées.
@@ -37,7 +37,6 @@ import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 
 const BORDURE = 'rgba(12,13,16,0.14)';
-const HAUTEUR_BARRE = 96;
 
 const petit = (fort = false) => [styleTexte(13, fort), { color: THEME.texteDoux }];
 const corps = (fort = false) => [styleTexte(16, fort), { color: THEME.texte }];
@@ -98,11 +97,7 @@ export default function OngletProgres() {
               </Text>
             ) : (
               <>
-                <View style={styles.barres}>
-                  {semaines.map((s) => (
-                    <BarreSemaine key={s.lundi} semaine={s} />
-                  ))}
-                </View>
+                <ChaineRegularite semaines={semaines} />
                 <Text style={[petit(), { marginTop: 12 }]}>
                   {bilan ?? 'Le bilan arrivera à la fin de ta première semaine.'}
                 </Text>
@@ -160,28 +155,49 @@ export default function OngletProgres() {
   );
 }
 
-function BarreSemaine({ semaine }: { semaine: SemaineRegularite }) {
-  const prevus = semaine.prevus ?? semaine.faits;
-  const part = prevus > 0 ? Math.min(semaine.faits / prevus, 1) : 0;
-  const tenue = semaine.prevus !== null && semaine.prevus > 0 && semaine.faits >= semaine.prevus;
-  const texte = semaineEnClair(semaine);
+// Une ligne, de la plus ancienne semaine à celle-ci, comme une série (Curtis, 08/12 : les barres ne se lisaient pas).
+function ChaineRegularite({ semaines }: { semaines: readonly SemaineRegularite[] }) {
+  const derniere = semaines[semaines.length - 1];
   return (
-    <View
-      style={styles.semaine}
-      accessible
-      accessibilityLabel={`Semaine du ${jourCourt(semaine.lundi)}${semaine.enCours ? ', en cours' : ''} : ${texte}`}
-    >
-      <Text style={[styleTexte(12, true), { color: THEME.texte }]} numberOfLines={1}>
-        {semaine.prevus === 0 ? '–' : semaine.prevus === null ? texte : `${semaine.faits}/${semaine.prevus}`}
-      </Text>
-      <View style={[styles.tube, { borderColor: semaine.enCours ? THEME.accent : BORDURE, borderWidth: semaine.enCours ? 1.5 : 1 }]}>
-        {part > 0 && (
-          <View style={[styles.remplissage, { height: `${part * 100}%`, backgroundColor: tenue ? THEME.accent : 'rgba(12,13,16,0.38)' }]} />
+    <>
+      <View style={styles.chaine}>
+        {semaines.length > 1 && <View style={[styles.fil, { backgroundColor: BORDURE }]} />}
+        {semaines.map((s) => (
+          <MaillonSemaine key={s.lundi} semaine={s} />
+        ))}
+      </View>
+      <View style={[styles.ligne, { justifyContent: 'space-between', marginTop: 6 }]}>
+        <Text style={petit()}>{jourCourt(semaines[0].lundi)}</Text>
+        {semaines.length > 1 && (
+          <Text style={petit(derniere.enCours)}>
+            {derniere.enCours ? `Cette semaine · ${semaineEnClair(derniere)}` : jourCourt(derniere.lundi)}
+          </Text>
         )}
       </View>
-      <Text style={[styleTexte(11, semaine.enCours), { color: semaine.enCours ? THEME.texte : THEME.texteDoux }]} numberOfLines={1}>
-        {semaine.enCours ? 'En cours' : jourCourt(semaine.lundi)}
-      </Text>
+    </>
+  );
+}
+
+// Une semaine sur la ligne : un point par open gym prévu, plein une fois fait ; la semaine tenue se remplit en entier.
+function MaillonSemaine({ semaine }: { semaine: SemaineRegularite }) {
+  const points = Math.max(semaine.faits, semaine.prevus ?? 0);
+  const tenue = semaine.prevus !== null && semaine.prevus > 0 && semaine.faits >= semaine.prevus;
+  return (
+    <View
+      style={[
+        styles.maillon,
+        tenue ? { backgroundColor: THEME.accent } : { backgroundColor: '#FFFFFF', borderWidth: semaine.enCours ? 1.5 : 1, borderColor: semaine.enCours ? THEME.accent : BORDURE },
+      ]}
+      accessible
+      accessibilityLabel={`${semaine.enCours ? 'Cette semaine' : `Semaine du ${jourCourt(semaine.lundi)}`} : ${semaineEnClair(semaine)}`}
+    >
+      {points === 0 ? (
+        <Text style={[styleTexte(11, true), { color: THEME.texteDoux, lineHeight: 14 }]}>–</Text>
+      ) : (
+        Array.from({ length: points }, (_, i) => (
+          <View key={i} style={[styles.point, { backgroundColor: tenue ? THEME.surAccent : i < semaine.faits ? THEME.accent : '#E3E7ED' }]} />
+        ))
+      )}
     </View>
   );
 }
@@ -222,10 +238,10 @@ const styles = StyleSheet.create({
   carte: { padding: 20 },
   capitale: { textTransform: 'uppercase', letterSpacing: 0.8 },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  barres: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 16, gap: 4 },
-  semaine: { flex: 1, alignItems: 'center', gap: 6 },
-  tube: { width: 22, height: HAUTEUR_BARRE, borderRadius: 11, overflow: 'hidden', justifyContent: 'flex-end' },
-  remplissage: { width: '100%', borderRadius: 11 },
+  chaine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 18 },
+  fil: { position: 'absolute', left: 10, right: 10, height: 2, borderRadius: 1 },
+  maillon: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 22, minWidth: 22, paddingHorizontal: 6, borderRadius: 11, justifyContent: 'center' },
+  point: { width: 8, height: 8, borderRadius: 4 },
   rangee: { paddingVertical: 12 },
   record: { minWidth: 52, textAlign: 'right' },
   recherche: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, height: 44, marginTop: 12, borderWidth: 1.5, borderRadius: 22 },
