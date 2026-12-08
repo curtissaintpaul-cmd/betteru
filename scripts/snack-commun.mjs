@@ -60,8 +60,16 @@ export async function televerser(snack, cheminRelatif) {
   if (cheminRelatif.includes('prive')) arreter(`${cheminRelatif} est privé : il ne part pas sur Snack.`);
   const contenu = readFileSync(join(RACINE, cheminRelatif));
   const nom = cheminRelatif.split('/').pop();
-  const url = await snack.uploadAssetAsync(new File([contenu], nom));
-  if (!url) arreter(`Snack n'a pas accepté ${cheminRelatif}.`);
+  // Snack renvoie parfois SNACK_STORAGE_ERROR « isTransient » (06/12) : on réessaie avant d'abandonner.
+  let url;
+  for (let essai = 1; !url; essai++) {
+    try {
+      url = await snack.uploadAssetAsync(new File([contenu], nom));
+    } catch (erreur) {
+      if (essai >= 3) arreter(`Snack n'a pas accepté ${cheminRelatif} après 3 essais : ${erreur.message}`);
+      await new Promise((r) => setTimeout(r, 2000 * essai));
+    }
+  }
   return { type: 'ASSET', contents: url };
 }
 

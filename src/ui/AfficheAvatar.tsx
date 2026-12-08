@@ -1,112 +1,56 @@
-// L'avatar d'Aujourd'hui (maquette « widgets » validée par Curtis le 06/12) : l'avatar détouré au centre,
-// sans décor, qui s'efface vers le bas sous les widgets, avec un point sur la zone que la séance travaille
-// et une étiquette « Aujourd'hui tu travailles ». Posé en position absolue derrière les widgets.
-import { Image, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+// L'avatar d'Aujourd'hui, direction « Halo » (Curtis, 07/12) : son avatar par sport (sinon le mannequin des
+// exercices) seul au centre, muscles du jour allumés en muscu, une ombre au sol, et derrière lui un halo de lumière
+// qui prend la couleur de la forme du jour une fois donnée. Aucun trait ni étiquette sur le corps : la séance le dit
+// déjà, juste en dessous.
+import { useId } from 'react';
+import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 
-import { AFFICHES } from '../apparence/affiches';
-import { useMoment, type Profil } from '../apparence/images';
-import { styleTexte } from '../apparence/polices';
-import { THEME } from '../apparence/themes';
+import { AVATAR, AVATAR_SPORT, POSE_COURSE, POSE_DE_ZONE, POSE_REPOS } from '../apparence/affiches';
+import { SEXE, type Profil } from '../apparence/images';
 import { NOM_ZONE, type Zone } from '../regles/zones';
-import { Masque } from './Masque';
-import { Verre } from './Verre';
 
-// La lueur des muscles travaillés sur les illustrations : menthe la nuit, orange le jour.
-const LUEUR = { nuit: '#7DFFB2', jour: '#FF6A2B' } as const;
-const ETIQUETTE = { largeur: 236, marge: 16 };
+const HALO_NEUTRE = '#7A8CB4'; // tant que la forme n'est pas donnée
 
-// libelle : « Aujourd’hui tu travailles », « Aujourd’hui tu cours », « Demain tu travailles »…
-export function AfficheAvatar({ profil, zones, libelle, haut, hauteur }: { profil: Profil; zones: readonly Zone[]; libelle: string; haut: number; hauteur: number }) {
+// hauteur : la place réservée à l'avatar ; halo : la couleur de la forme du jour, ou null.
+export function AfficheAvatar({ profil, zones, course, halo, hauteur }: { profil: Profil; zones: readonly Zone[]; course: boolean; halo: string | null; hauteur: number }) {
   const ecran = useWindowDimensions();
-  const lueur = LUEUR[useMoment()];
-  const affiche = AFFICHES[profil];
-  const largeur = hauteur / affiche.proportion;
-  const gauche = (ecran.width - largeur) / 2;
-
-  // Le point : la zone la plus travaillée, en coordonnées de l'écran. Seulement dans le haut de l'avatar
-  // (épaules, dos, bras…) : les jambes sont sous les widgets, on ne pointe pas ce qu'on ne voit pas.
-  const repere = zones[0] && affiche.reperes[zones[0]];
-  const point = repere && repere[1] < 0.45 ? { x: gauche + repere[0] * largeur, y: haut + repere[1] * hauteur } : null;
-  // L'étiquette sous le point, décalée vers la gauche, sans jamais sortir de l'écran ; sans point (jambes),
-  // seule, à hauteur de la poitrine, dans la partie toujours visible.
-  const etiquette = zones.length > 0 && {
-    x: point
-      ? Math.min(Math.max(point.x - ETIQUETTE.largeur * 0.75, ETIQUETTE.marge), ecran.width - ETIQUETTE.largeur - ETIQUETTE.marge)
-      : ETIQUETTE.marge,
-    y: point ? point.y + 48 : haut + hauteur * 0.24,
-  };
-  // Le trait relie le point au haut de l'étiquette.
-  const trait = point && etiquette && (() => {
-    const ax = etiquette.x + ETIQUETTE.largeur * 0.6;
-    const ay = etiquette.y;
-    const dx = ax - point.x;
-    const dy = ay - point.y;
-    const longueur = Math.hypot(dx, dy);
-    return { longueur, angle: Math.atan2(dy, dx), cx: (ax + point.x) / 2, cy: (ay + point.y) / 2 };
-  })();
-
-  const image = <Image source={affiche.source} style={{ width: largeur, height: hauteur }} />;
+  const id = useId().replace(/:/g, ''); // un dégradé par dessin : deux avatars à l'écran ne se volent pas leur halo
+  // shortcut: les poses d'exercices « bras en croix avec l'élastique » et « à genoux » font schéma ; on prend une autre
+  // zone de la séance quand il y en a une. Inutile une fois les poses debout neutres générées.
+  const poses = zones.map((z) => POSE_DE_ZONE[z]);
+  const pose = course ? POSE_COURSE : (poses.find((p) => p !== '126b' && p !== '46b') ?? poses[0] ?? POSE_REPOS);
+  // Avatar par sport s'il existe : la course telle quelle ; en muscu, la tenue avec la zone principale allumée si on l'a.
+  const sport = AVATAR_SPORT[profil];
+  const lueur = sport && zones.map((z) => sport.lueurs.find((l) => l.zones.includes(z))).find(Boolean);
+  const { source, proportion } = sport ? (course ? sport.course : (lueur?.image ?? sport.muscu)) : AVATAR[SEXE[profil]][pose];
+  // Les poses bras écartés sont larges : l'avatar tient toujours dans l'écran, ombre au sol comprise.
+  const h = Math.min(hauteur - 16, (ecran.width - 40) * proportion);
+  const w = h / proportion;
+  const lumiere = Math.min(ecran.width * 1.2, hauteur * 1.1);
 
   return (
     <View
       pointerEvents="none"
-      style={StyleSheet.absoluteFill}
+      style={{ height: hauteur, alignItems: 'center', justifyContent: 'flex-end' }}
       accessible
-      accessibilityLabel={zones.length ? `Ton avatar. ${libelle} : ${zones.map((z) => NOM_ZONE[z]).join(', ')}` : 'Ton avatar'}
+      accessibilityLabel={course ? 'Ton avatar, en course' : zones.length ? `Ton avatar. Travaillé : ${zones.map((z) => NOM_ZONE[z]).join(', ')}` : 'Ton avatar'}
     >
-      <View style={{ position: 'absolute', left: gauche, top: haut, width: largeur, height: hauteur }}>
-        {/* Le pochoir n'existe pas sur le web (banc d'essai) : l'avatar y est montré sans fondu. */}
-        {Platform.OS === 'web' ? (
-          image
-        ) : (
-          <Masque
-            style={{ width: largeur, height: hauteur }}
-            maskElement={
-              <Svg width={largeur} height={hauteur}>
-                <Defs>
-                  <LinearGradient id="fonduAvatar" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0.6" stopColor="#000" stopOpacity="1" />
-                    <Stop offset="0.9" stopColor="#000" stopOpacity="0" />
-                  </LinearGradient>
-                </Defs>
-                <Rect width={largeur} height={hauteur} fill="url(#fonduAvatar)" />
-              </Svg>
-            }
-          >
-            {image}
-          </Masque>
-        )}
-      </View>
-
-      {trait && (
-        <View
-          style={[styles.trait, { backgroundColor: lueur, width: trait.longueur, left: trait.cx - trait.longueur / 2, top: trait.cy, transform: [{ rotate: `${trait.angle}rad` }] }]}
-        />
-      )}
-      {point && (
-        <View style={[styles.halo, { left: point.x - 13, top: point.y - 13, backgroundColor: `${lueur}59` }]}>
-          <View style={[styles.point, { backgroundColor: lueur }]} />
-        </View>
-      )}
-      {etiquette && (
-        <View style={{ position: 'absolute', left: etiquette.x, top: etiquette.y, width: ETIQUETTE.largeur }}>
-          <Verre theme={THEME} rayon={14} style={styles.etiquette}>
-            <Text style={[styleTexte(11, true), styles.capitale, { color: THEME.texteDoux }]}>{libelle}</Text>
-            <Text style={[styleTexte(15, true), { color: THEME.texte }]} numberOfLines={1}>
-              {zones.map((z, i) => (i ? NOM_ZONE[z].toLowerCase() : NOM_ZONE[z])).join(' · ')}
-            </Text>
-          </Verre>
-        </View>
-      )}
+      <Svg width={ecran.width} height={hauteur} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <RadialGradient id={`halo${id}`} cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={halo ?? HALO_NEUTRE} stopOpacity={halo ? 0.5 : 0.18} />
+            <Stop offset="1" stopColor={halo ?? HALO_NEUTRE} stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id={`sol${id}`} cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor="#28406A" stopOpacity={0.24} />
+            <Stop offset="1" stopColor="#28406A" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Ellipse cx={ecran.width / 2} cy={hauteur - 8 - h * 0.55} rx={lumiere / 2} ry={lumiere / 2} fill={`url(#halo${id})`} />
+        <Ellipse cx={ecran.width / 2} cy={hauteur - 14} rx={Math.max(w * 0.6, 90)} ry={16} fill={`url(#sol${id})`} />
+      </Svg>
+      <Image source={source} style={{ width: w, height: h, marginBottom: 8 }} />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  trait: { position: 'absolute', height: 1.5 },
-  halo: { position: 'absolute', width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  point: { width: 14, height: 14, borderRadius: 7 },
-  etiquette: { paddingHorizontal: 13, paddingVertical: 9 },
-  capitale: { textTransform: 'uppercase', letterSpacing: 1.4 },
-});

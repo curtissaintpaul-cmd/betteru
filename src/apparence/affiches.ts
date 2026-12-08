@@ -1,47 +1,63 @@
-// L'avatar d'Aujourd'hui, au centre de l'écran, sans décor (choix de Curtis du 06/12 : en attendant
-// l'avatar 3D définitif). Tenues tirées du catalogue /Claudec/betteru-avatars (photos Pinterest de Curtis
-// retouchées par ChatGPT : mannequin neutre, marques effacées), détourées par macOS (detourer.swift).
-// Curtis = H9 (veste froissée, legging gris), Malaurie = F6 (coupe-vent crème, chaussures orange).
-// shortcut: retouches de photos trouvées sur Pinterest, à remplacer par l'avatar 3D à nous avant toute ouverture au public.
+// L'avatar d'Aujourd'hui, direction « Halo » choisie par Curtis le 07/12 : le mannequin 3D des illustrations
+// d'exercices, détouré (betteru-avatars/detourer.swift), seul au centre, avec les muscles du jour allumés.
+// Une pose par zone, prise parmi les illustrations existantes ; la course a sa propre pose.
+// shortcut: poses d'exercices existantes (avec matériel, version jour seulement) ; à remplacer par les poses
+// générées (debout neutre avec une zone allumée par image, vraie foulée, versions nuit) avant l'ouverture au public.
 import type { ImageSourcePropType } from 'react-native';
 
 import type { Zone } from '../regles/zones';
 import type { Profil } from './images';
 
-export type Affiche = {
-  source: ImageSourcePropType;
-  proportion: number; // hauteur / largeur de l'image détourée
-  reperes: Record<Zone, readonly [number, number]>; // où poser le point, en fraction de l'image (x, y)
+type Pose = '44a' | '126b' | '46b' | '41a' | '31a' | '28a' | '4a' | '1c';
+type Image = { source: ImageSourcePropType; proportion: number }; // proportion = hauteur / largeur
+
+export const POSE_DE_ZONE: Record<Zone, Pose> = {
+  epaules: '44a', // tirage menton, départ
+  dos: '126b', // écarté à l'élastique
+  pectoraux: '46b', // poussée à la kettlebell
+  bras: '41a', // curl, départ
+  abdos: '31a', // farmer's walk
+  fessiers: '28a', // soulevé de terre jambes tendues, départ
+  cuisses: '4a', // fente arrière, départ
+  mollets: '1c', // demi-fente sur la pointe
+};
+export const POSE_COURSE: Pose = '1c'; // en foulée, cuisses et mollets allumés
+export const POSE_REPOS: Pose = '44a'; // pas de séance : debout
+
+// L'avatar par sport (Curtis, 07/12) : une tenue pour la muscu et le CrossFit, une pour la course (déjà en foulée,
+// sans muscles allumés). En muscu, les muscles de la séance s'allument sur la tenue : une image par groupe de zones.
+// Un profil sans avatar par sport garde le mannequin des exercices ci-dessous.
+// Générés directement sur fond transparent par ChatGPT (bords propres, ombre au sol) ; le détourage du Mac faisait « autocollant ».
+type AvatarSport = { muscu: Image; course: Image; lueurs: readonly { zones: readonly Zone[]; image: Image }[] };
+export const AVATAR_SPORT: Partial<Record<Profil, AvatarSport>> = {
+  Curtis: {
+    muscu: { source: require('../../assets/images/avatar/curtis/muscu.png'), proportion: 1306 / 450 }, // sa tenue de salle
+    course: { source: require('../../assets/images/avatar/curtis/course.png'), proportion: 1448 / 546 }, // H3, sur la piste
+    lueurs: [
+      { zones: ['epaules', 'dos'], image: { source: require('../../assets/images/avatar/curtis/muscu-epaules-dos.png'), proportion: 1296 / 450 } },
+    ],
+  },
 };
 
-// Repères placés à la main sur une grille 10 × 10 de chaque image détourée (06/12).
-export const AFFICHES: Record<Profil, Affiche> = {
-  Curtis: {
-    source: require('../../assets/images/affiches/curtis.png'),
-    proportion: 1200 / 392,
-    reperes: {
-      epaules: [0.78, 0.17],
-      dos: [0.38, 0.13],
-      pectoraux: [0.62, 0.24],
-      bras: [0.88, 0.34],
-      abdos: [0.5, 0.38],
-      fessiers: [0.25, 0.52],
-      cuisses: [0.62, 0.58],
-      mollets: [0.65, 0.78],
-    },
+export const AVATAR: Record<'homme' | 'femme', Record<Pose, Image>> = {
+  homme: {
+    '44a': { source: require('../../assets/images/avatar/homme-jour/44a.png'), proportion: 900 / 236 },
+    '126b': { source: require('../../assets/images/avatar/homme-jour/126b.png'), proportion: 900 / 694 },
+    '46b': { source: require('../../assets/images/avatar/homme-jour/46b.png'), proportion: 900 / 596 },
+    '41a': { source: require('../../assets/images/avatar/homme-jour/41a.png'), proportion: 900 / 335 },
+    '31a': { source: require('../../assets/images/avatar/homme-jour/31a.png'), proportion: 900 / 358 },
+    '28a': { source: require('../../assets/images/avatar/homme-jour/28a.png'), proportion: 900 / 283 },
+    '4a': { source: require('../../assets/images/avatar/homme-jour/4a.png'), proportion: 900 / 343 },
+    '1c': { source: require('../../assets/images/avatar/homme-jour/1c.png'), proportion: 900 / 434 },
   },
-  Malaurie: {
-    source: require('../../assets/images/affiches/malaurie.png'),
-    proportion: 1200 / 382,
-    reperes: {
-      epaules: [0.75, 0.16],
-      dos: [0.38, 0.15],
-      pectoraux: [0.55, 0.25],
-      bras: [0.85, 0.3],
-      abdos: [0.5, 0.38],
-      fessiers: [0.75, 0.48],
-      cuisses: [0.4, 0.62],
-      mollets: [0.15, 0.82],
-    },
+  femme: {
+    '44a': { source: require('../../assets/images/avatar/femme-jour/44a.png'), proportion: 900 / 221 },
+    '126b': { source: require('../../assets/images/avatar/femme-jour/126b.png'), proportion: 900 / 688 },
+    '46b': { source: require('../../assets/images/avatar/femme-jour/46b.png'), proportion: 900 / 690 },
+    '41a': { source: require('../../assets/images/avatar/femme-jour/41a.png'), proportion: 900 / 333 },
+    '31a': { source: require('../../assets/images/avatar/femme-jour/31a.png'), proportion: 900 / 345 },
+    '28a': { source: require('../../assets/images/avatar/femme-jour/28a.png'), proportion: 900 / 266 },
+    '4a': { source: require('../../assets/images/avatar/femme-jour/4a.png'), proportion: 900 / 341 },
+    '1c': { source: require('../../assets/images/avatar/femme-jour/1c.png'), proportion: 900 / 432 },
   },
 };
