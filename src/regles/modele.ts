@@ -1,5 +1,5 @@
 // Les programmes de base (onboarding, lot 0) : 12 semaines en 3 blocs de 4, de 2 à 5 jours, par
-// niveau. Le contenu est privé (assets/prive/programmes-de-base, puis l'armoire du casier) ; ici,
+// niveau. Le contenu est privé (dossier privé hors Git, puis l'armoire du casier) ; ici,
 // seulement la forme et le contrôle.
 //
 // controlerModele() est le frère de controlerProgramme() : mêmes règles de sécurité (fiche existante,
