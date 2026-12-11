@@ -66,7 +66,8 @@ export default function Valider() {
   const charges = Object.values(brouillon.charges).filter((c) => c.series.length > 0);
   const [fin] = useState(() => new Date()); // « Terminer » : la fin de la séance
   const duree = dureeMesuree(brouillon.commenceLe, fin);
-  const [reponses, setReponses] = useState<Reponses>({});
+  // Un exercice arrêté pour une douleur (#91) : « Douleur ou gêne » déjà coché si la séance s'est mal passée.
+  const [reponses, setReponses] = useState<Reponses>(() => (brouillon.douleurs.length > 0 ? { problemes: ['gene'] } : {}));
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState(false);
   const complet = reponsesCompletes(reponses) && !envoi;

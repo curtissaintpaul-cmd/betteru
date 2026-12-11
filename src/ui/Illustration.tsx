@@ -14,6 +14,11 @@ function useLot(numero: number | null | undefined) {
   return ILLUSTRATIONS[`${SEXE[profil ?? 'Curtis']}-${moment}`][numero];
 }
 
+// Pour aligner ce qui va sous la ligne d'un exercice (repos, variantes) sur son nom.
+export function aUneIcone(numero: number | null | undefined): boolean {
+  return numero != null && Object.values(ILLUSTRATIONS).some((lot) => lot[numero] !== undefined);
+}
+
 export function IconeExercice({ numero, largeur = 44 }: { numero: number | null | undefined; largeur?: number }) {
   const lot = useLot(numero);
   if (!lot) return null;

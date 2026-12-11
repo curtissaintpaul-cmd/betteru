@@ -7,11 +7,18 @@
 // Tout est facultatif et privé (jamais dans la vitrine Duo). Rien n'est proposé tant que rien n'a
 // été noté : « la dernière fois » ne montre que ce qui a vraiment été fait.
 import type { Exercice } from './bibliotheque';
-import type { Bloc, ExercicePrevu } from './programme';
+import type { Bloc, ExercicePrevu, NiveauVariante } from './programme';
+
+// « J'en ai fait plus / moins » (#90) et « secondes tenues ? » (#89), tour par tour (Curtis, 11/12).
+// tout_fait reste écrit (false = moins) : la préparation et le casier le lisent depuis le 28/11.
+export type Ecart = 'moins' | 'plus';
 
 export type Serie = {
   poids_kg: number | null; // null = poids du corps
   tout_fait: boolean;
+  ecart?: Ecart; // absent : comme prévu
+  reps?: number; // facultatif : les reps vraiment faites
+  secondes?: number; // facultatif, exercice en temps : les secondes vraiment tenues
 };
 
 export type Charge = {
@@ -19,10 +26,12 @@ export type Charge = {
   numero: number | null;
   nom: string;
   series: readonly Serie[]; // dans l'ordre : tour 1, tour 2…
+  variante?: NiveauVariante; // faite en variante (#91) : numero et nom sont alors ceux de la variante
 };
 
 export const POIDS_MAX = 300;
 export const SERIES_MAX = 20;
+export const REEL_MAX = 999; // reps ou secondes
 const TITRES_SANS_CHARGE = /échauffement|retour au calme|étirement|mobilité/i;
 
 // À noter : un exercice de travail ou du finisher, hors mobilité et cardio (pas de kg qui ait du sens).
@@ -57,6 +66,12 @@ export function seriesPrevues(exercice: Pick<ExercicePrevu, 'volume'>, bloc: Pic
   return null;
 }
 
+// Un exercice en temps (« 45 s », « 30 s par côté », « 3 × 30 s », « 1 min ») : on demande les
+// secondes tenues plutôt que les reps.
+export function enTemps(volume: string | null): boolean {
+  return /\d\s*(s|sec|secondes?|min|minutes?)\b/i.test(volume ?? '');
+}
+
 // Le nom d'un tour, au singulier : « Tour 2 », « Série 3 ».
 export function nomSerie(prevu: Prevu, rang: number): string {
   return `${prevu?.unite === 'série' ? 'Série' : 'Tour'} ${rang}`;
@@ -81,22 +96,41 @@ export function lirePoids(saisie: string): number | null | undefined {
   return n > 0 && n <= POIDS_MAX ? Math.round(n * 100) / 100 : undefined;
 }
 
+// « 12 » → 12 ; vide → undefined (pas dit) ; illisible → null.
+export function lireReel(saisie: string): number | undefined | null {
+  const texte = saisie.trim();
+  if (texte === '') return undefined;
+  const n = Number(texte);
+  return /^\d{1,3}$/.test(texte) && n >= 1 && n <= REEL_MAX ? n : null;
+}
+
+const reelOk = (n: unknown) => n === undefined || (Number.isInteger(n) && (n as number) >= 1 && (n as number) <= REEL_MAX);
+
 export function serieValide(s: Serie): boolean {
   const poidsOk = s.poids_kg === null || (Number.isFinite(s.poids_kg) && s.poids_kg > 0 && s.poids_kg <= POIDS_MAX);
-  return poidsOk && typeof s.tout_fait === 'boolean';
+  const ecartOk = s.ecart === undefined || s.ecart === 'moins' || s.ecart === 'plus';
+  return poidsOk && typeof s.tout_fait === 'boolean' && ecartOk && reelOk(s.reps) && reelOk(s.secondes);
 }
 
 export function chargeValide(c: Charge): boolean {
-  return Boolean(c.exercice_id) && c.series.length >= 1 && c.series.length <= SERIES_MAX && c.series.every(serieValide);
+  const varianteOk = c.variante === undefined || c.variante === 'facile' || c.variante === 'dure';
+  return Boolean(c.exercice_id) && varianteOk && c.series.length >= 1 && c.series.length <= SERIES_MAX && c.series.every(serieValide);
 }
 
 function kg(n: number | null): string {
   return n === null ? 'poids du corps' : `${String(n).replace('.', ',')} kg`;
 }
 
+// Ce qui a été fait en plus du poids : « plus, 12 reps », « moins, 40 s », « 12 reps ».
+export function ecartEnClair(x: Serie): string {
+  const chiffre = x.reps !== undefined ? `${x.reps} reps` : x.secondes !== undefined ? `${x.secondes} s` : '';
+  const mot = x.ecart ?? (x.tout_fait ? '' : 'pas tout fait');
+  return [mot, chiffre].filter(Boolean).join(', ');
+}
+
 // En clair, pour la séance et « la dernière fois » :
 //   « 3 tours · 12 kg · tout fait »
-//   « T1 12 kg · T2 12 kg · T3 10 kg, pas tout fait »
+//   « T1 12 kg · T2 12 kg, plus, 12 reps · T3 10 kg, pas tout fait »
 // Sans le nombre (avecNombre = false) quand l'écran l'affiche déjà : « 1 sur 3 · 12 kg · tout fait ».
 export function resumeCharge(c: Charge, prevu: Prevu = null, avecNombre = true): string {
   const s = c.series;
@@ -104,12 +138,12 @@ export function resumeCharge(c: Charge, prevu: Prevu = null, avecNombre = true):
   const lettre = prevu?.unite === 'série' ? 'S' : 'T';
   const nom = prevu?.unite === 'série' ? 'série' : 'tour';
   const memePoids = s.every((x) => x.poids_kg === s[0].poids_kg);
-  if (memePoids && s.every((x) => x.tout_fait)) {
+  if (memePoids && s.every((x) => x.tout_fait && !ecartEnClair(x))) {
     const poids = kg(s[0].poids_kg);
     const nombre = avecNombre ? `${s.length} ${nom}${s.length > 1 ? 's' : ''} · ` : '';
     return `${nombre}${avecNombre ? poids : poids.charAt(0).toUpperCase() + poids.slice(1)} · tout fait`;
   }
-  return s.map((x, i) => `${lettre}${i + 1} ${kg(x.poids_kg)}${x.tout_fait ? '' : ', pas tout fait'}`).join(' · ');
+  return s.map((x, i) => [`${lettre}${i + 1} ${kg(x.poids_kg)}`, ecartEnClair(x)].filter(Boolean).join(', ')).join(' · ');
 }
 
 // Le poids proposé pour le tour suivant : celui du tour d'avant dans la séance ; sinon celui du

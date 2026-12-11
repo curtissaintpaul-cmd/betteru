@@ -36,7 +36,16 @@ export type ExercicePrevu = {
   repos: string | null;
   note: string | null;
   source: string; // T02, V13…, « ajout du coach »
+  // Variantes plus facile et plus dure, pour le même temps (#91). Mêmes champs que les programmes
+  // de base (src/regles/modele.ts, exercicesDonnes) : absentes ou null, rien à choisir.
+  facile?: Variante | null;
+  dure?: Variante | null;
 };
+
+// Une variante prend la place de l'exercice prévu (elle garde son identifiant). Sans volume, repos
+// ou note, elle garde ceux de l'exercice.
+export type NiveauVariante = 'facile' | 'dure';
+export type Variante = Pick<ExercicePrevu, 'numero' | 'nom' | 'source'> & Partial<Pick<ExercicePrevu, 'volume' | 'repos' | 'note'>>;
 
 export type Bloc = {
   titre: string;
@@ -44,6 +53,7 @@ export type Bloc = {
   finisher: boolean;
   theme: ThemeFinisher | null; // seulement pour un finisher
   duree_min?: number | null; // minutes du bloc, écrites par le coach (pour raccourcir selon le temps)
+  repos_entre?: string | null; // repos entre deux exercices du bloc (#88) ; celui entre deux séries est sur l'exercice
   exercices: ExercicePrevu[];
 };
 
@@ -82,6 +92,14 @@ export const OPEN_GYM_PAR_SEMAINE = 2;
 export const SEUIL_JAMBES_LOURDES = 3;
 const FAMILLES_JAMBES: readonly Famille[] = ['jambes', 'sauts'];
 const VIGILANCES_PRUDENTES: readonly Vigilance[] = ['faible', 'moderee'];
+// Profil prudent : une variante n'est jamais plus risquée que l'exercice qu'elle remplace (même règle
+// que les programmes de base, src/regles/modele.ts) : pas de « modérée » à la place d'une « faible ».
+const RANG_PRUDENT: Partial<Record<Vigilance, number>> = { faible: 0, moderee: 1 };
+function pasPlusRisquee(v: Vigilance | undefined, base: Vigilance | undefined): boolean {
+  const rang = v && RANG_PRUDENT[v];
+  const rangBase = base && RANG_PRUDENT[base];
+  return rang !== undefined && rangBase !== undefined && rang <= rangBase;
+}
 
 // ───────────── Dates (jour local, sans fuseau) ─────────────
 
@@ -182,8 +200,22 @@ export function controlerProgramme(p: Programme, ctx: Contexte): Controle {
         refus.push(`${s.id} « ${bloc.titre} » : minutes du bloc manquantes (1 à 90).`);
       }
 
-      for (const ex of bloc.exercices) {
-        const ou = `${s.id} · ${ex.nom}`;
+      // Une variante passe le même contrôle que l'exercice prévu (prudence comprise).
+      const aControler = bloc.exercices.flatMap((ex) => [
+        { ex, ou: `${s.id} · ${ex.nom}` },
+        ...(['facile', 'dure'] as const).flatMap((n) => {
+          const v = ex[n];
+          if (!v) return [];
+          const ou = `${s.id} · ${ex.nom}, variante ${n} (${v.nom})`;
+          const fiche = v.numero === null ? undefined : parNumero.get(v.numero);
+          const base = ex.numero === null ? undefined : parNumero.get(ex.numero);
+          if (ctx.prudent && fiche && base && !pasPlusRisquee(fiche.vigilance, base.vigilance)) {
+            refus.push(`${ou} : plus risquée que l'exercice prévu, jamais pour un profil prudent.`);
+          }
+          return [{ ex: v, ou }];
+        }),
+      ]);
+      for (const { ex, ou } of aControler) {
         if (ex.numero === null) {
           if (ex.source !== 'ajout du coach') refus.push(`${ou} : hors bibliothèque, il doit être signalé « ajout du coach ».`);
           if (ctx.prudent) refus.push(`${ou} : hors bibliothèque, donc vigilance inconnue, jamais pour un profil prudent.`);
@@ -356,6 +388,29 @@ export function exercicesVisibles(
 ): { visibles: ExercicePrevu[]; retires: number } {
   const visibles = bloc.exercices.filter((e) => (e.numero === null ? !prudent : fichePermise(e.numero)));
   return { visibles, retires: bloc.exercices.length - visibles.length };
+}
+
+// La variante permise au profil, ou rien. vigilanceDe : la vigilance d'une fiche de SA bibliothèque
+// (undefined si elle n'y est pas). Prudent : fiche connue, et pas plus risquée que l'exercice.
+export function variantePermise(
+  ex: ExercicePrevu,
+  niveau: NiveauVariante,
+  prudent: boolean,
+  vigilanceDe: (numero: number) => Vigilance | undefined,
+): Variante | undefined {
+  const v = ex[niveau];
+  if (!v) return undefined;
+  if (v.numero === null) return prudent ? undefined : v;
+  if (!prudent) return v;
+  return ex.numero !== null && pasPlusRisquee(vigilanceDe(v.numero), vigilanceDe(ex.numero)) ? v : undefined;
+}
+
+// L'exercice tel qu'on le fait : la variante choisie à la place du prévu, même identifiant. Un champ
+// absent ou null de la variante garde celui de l'exercice.
+export function avecVariante(ex: ExercicePrevu, niveau: NiveauVariante | undefined): ExercicePrevu {
+  const v = niveau ? ex[niveau] : undefined;
+  if (!v) return ex;
+  return { ...ex, numero: v.numero, nom: v.nom, source: v.source, volume: v.volume ?? ex.volume, repos: v.repos ?? ex.repos, note: v.note ?? ex.note };
 }
 
 export function programmeValide(valeur: unknown): valeur is Programme {

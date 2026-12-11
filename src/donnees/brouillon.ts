@@ -6,15 +6,19 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import { estCharge, type Charge } from '../regles/charges';
+import type { NiveauVariante } from '../regles/programme';
 import { effacerBrouillon, lireBrouillon, rangerBrouillon } from './poche';
 
 export type Brouillon = {
   commenceLe: string | null; // « Ouvrir ma séance » (ISO) ; null tant que la séance n'a pas commencé
   cochees: readonly string[]; // identifiants d'exercices
   charges: Readonly<Record<string, Charge>>; // par identifiant d'exercice
+  // Variante choisie (#91), par identifiant d'exercice. La dure est signée : on n'en revient pas.
+  variantes: Readonly<Record<string, NiveauVariante>>;
+  douleurs: readonly string[]; // exercices arrêtés pour une vraie douleur : elle passe avant le pacte
 };
 
-export const BROUILLON_VIDE: Brouillon = { commenceLe: null, cochees: [], charges: {} };
+export const BROUILLON_VIDE: Brouillon = { commenceLe: null, cochees: [], charges: {}, variantes: {}, douleurs: [] };
 
 const memoire = new Map<string, Brouillon>();
 const lus = new Set<string>();
@@ -44,6 +48,11 @@ function lireTexte(texte: string): Brouillon | null {
         b.charges && typeof b.charges === 'object'
           ? Object.fromEntries(Object.entries(b.charges).filter(([, c]) => estCharge(c)))
           : {},
+      variantes:
+        b.variantes && typeof b.variantes === 'object'
+          ? Object.fromEntries(Object.entries(b.variantes).filter(([, v]) => v === 'facile' || v === 'dure'))
+          : {},
+      douleurs: Array.isArray(b.douleurs) ? b.douleurs.filter((c) => typeof c === 'string') : [],
     };
   } catch {
     return null;

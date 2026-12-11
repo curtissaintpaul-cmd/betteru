@@ -16,7 +16,7 @@
 // montré (la préparation et la base l'ont déjà écarté ; ceci au cas où).
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,13 +31,16 @@ import { avecAvertissement } from '../../regles/bibliotheque';
 import { aNoter, derniereCharge, estBlocDeTravail, maxSeries, resumeCharge, seriesPrevues } from '../../regles/charges';
 import { difficulteEnClair, musclesCibles } from '../../regles/explication';
 import { phraseVersion } from '../../regles/forme';
-import { exercicesVisibles, jourEnClair, type Bloc, type ExercicePrevu } from '../../regles/programme';
+import { avecVariante, exercicesVisibles, jourEnClair, variantePermise, type Bloc, type ExercicePrevu, type NiveauVariante } from '../../regles/programme';
 import { jourLocal } from '../../regles/validation';
 import { FondFlou } from '../../ui/FondFlou';
 import { Icone } from '../../ui/Icone';
-import { IconeExercice } from '../../ui/Illustration';
+import { aUneIcone, IconeExercice } from '../../ui/Illustration';
 import { APPARITION, arrivee, COURBE, DUREE, GLISSEMENT } from '../../ui/mouvement';
+import { confirmer } from '../../ui/confirmer';
+import { Repos } from '../../ui/Repos';
 import { Touchable } from '../../ui/Touchable';
+import { Variantes } from '../../ui/Variantes';
 import { Verre } from '../../ui/Verre';
 
 const FONDU_ENTREE = FadeIn.duration(DUREE.normale).easing(COURBE);
@@ -72,6 +75,9 @@ export default function EcranSeance() {
     [cleSeance, modifier],
   );
   const bibliotheque = useBibliotheque();
+  // Un seul repos décompté à la fois (#88), et un seul choix de variante ouvert (#91).
+  const [repos, setRepos] = useState<{ cle: string; fin: number } | null>(null);
+  const [ouverte, setOuverte] = useState<string | null>(null);
 
   if (!seance) {
     return (
@@ -89,6 +95,7 @@ export default function EcranSeance() {
   // l'iPhone, on ne montre rien plutôt que de montrer trop.
   const prudentSansBibliotheque = bibliotheque.prudent && bibliotheque.statut !== 'prete';
   const permise = (numero: number) => !bibliotheque.prudent || bibliotheque.trouver(numero) !== undefined;
+  const vigilanceDe = (numero: number) => bibliotheque.trouver(numero)?.vigilance;
   const blocs = seance.blocs.map((bloc) => ({ bloc, ...exercicesVisibles(bloc, bibliotheque.prudent, permise) }));
   const retires = blocs.reduce((n, b) => n + b.retires, 0);
   const total = blocs.reduce((n, b) => n + b.visibles.length, 0);
@@ -109,6 +116,39 @@ export default function EcranSeance() {
   };
 
   const ouvrirFiche = (numero: number) => router.push(`/exercice/${numero}`);
+
+  const lancerRepos = (cle: string) => (fin: number | null) => setRepos(fin === null ? null : { cle, fin });
+  const repos_ = (cle: string, texte: string, quand: string, retrait: number) => (
+    <Repos texte={texte} quand={quand} actif={enCours} retrait={retrait} fin={repos?.cle === cle ? repos.fin : null} onLancer={lancerRepos(cle)} />
+  );
+
+  const choisirVariante = (exercice: ExercicePrevu, niveau: NiveauVariante | undefined) => {
+    setOuverte(null);
+    modifier((b) => {
+      const variantes = { ...b.variantes };
+      if (niveau) variantes[exercice.id] = niveau;
+      else delete variantes[exercice.id];
+      return { ...b, variantes };
+    });
+  };
+
+  // Une vraie douleur passe avant le pacte : on arrête l'exercice, sans discuter.
+  const arreterPourDouleur = async (exercice: ExercicePrevu) => {
+    const oui = await confirmer(
+      'Tu as mal ?',
+      'Arrête cet exercice maintenant, le pacte ne compte plus. Si la douleur reste, demande un avis médical.',
+      'Arrêter l’exercice',
+    );
+    if (!oui) return;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    modifier((b) => ({
+      ...b,
+      douleurs: [...b.douleurs, exercice.id],
+      cochees: b.cochees.includes(exercice.id) ? b.cochees : [...b.cochees, exercice.id],
+    }));
+  };
+  // La variante dure seulement sur la séance complète : pas quand la forme du jour l'a allégée.
+  const dureProposee = !adaptation || adaptation.version === 'complete';
 
   const commencer = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -229,8 +269,16 @@ export default function EcranSeance() {
               <View key={numeroBloc}>
                 <Verre theme={THEME} rayon={26} relief style={styles.bloc}>
                   <TitreBloc bloc={bloc} />
-                  {visibles.map((exercice, index) => {
+                  {visibles.map((prevuTel, index) => {
+                    // La variante choisie prend la place de l'exercice prévu (même identifiant), si elle
+                    // est toujours permise au profil.
+                    const choix = brouillon.variantes[prevuTel.id];
+                    const niveau = choix && variantePermise(prevuTel, choix, bibliotheque.prudent, vigilanceDe) ? choix : undefined;
+                    const facile = variantePermise(prevuTel, 'facile', bibliotheque.prudent, vigilanceDe);
+                    const dure = dureProposee ? variantePermise(prevuTel, 'dure', bibliotheque.prudent, vigilanceDe) : undefined;
+                    const exercice = avecVariante(prevuTel, niveau);
                     const cochee = cochees.has(exercice.id);
+                    const douleur = brouillon.douleurs.includes(exercice.id);
                     const fiche = exercice.numero !== null ? bibliotheque.trouver(exercice.numero) : undefined;
                     const avertir = fiche ? avecAvertissement(fiche, bibliotheque.prudent) : false;
                     const avecNote = aNoter(exercice, bloc, fiche?.famille);
@@ -239,9 +287,16 @@ export default function EcranSeance() {
                     const enPartie = !cochee && note !== undefined; // des tours notés, pas encore tous
                     const derniere = avecNote ? derniereCharge(validations, exercice.numero) : undefined;
                     const sert = !enCours ? fiche?.fiche.objectif.texte : undefined; // à quoi il sert, avant seulement
-                    const sous = [exercice.volume, exercice.repos ? `repos ${exercice.repos}` : undefined, avertir ? 'si ça tire, on arrête' : undefined].filter(Boolean);
+                    const sous = [exercice.volume, avertir ? 'si ça tire, on arrête' : undefined].filter(Boolean);
+                    // On choisit sa variante tant que l'exercice n'est ni commencé ni coché ; la dure, signée, reste.
+                    const changeable = niveau !== 'dure' && !cochee && note === undefined && (facile !== undefined || dure !== undefined);
+                    const suivant = index < visibles.length - 1;
+                    // Ce qui va sous l'exercice s'aligne sur son nom : après la case (pendant) et l'icône.
+                    const retrait = (enCours ? 42 : 0) + (aUneIcone(fiche?.numero) ? 58 : 0);
+                    const sousLigne = [styles.sousLigne, { paddingLeft: retrait }];
                     return (
-                      <View key={exercice.id} style={[styles.exercice, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: THEME.bordure }]}>
+                      <View key={exercice.id} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: THEME.bordure }}>
+                      <View style={styles.exercice}>
                         {/* Avant la séance, toucher un exercice ouvre sa fiche ; pendant, il se coche */}
                         <Pressable
                           disabled={!enCours && !fiche}
@@ -289,6 +344,38 @@ export default function EcranSeance() {
                             <Icone nom={avertir ? 'alert-triangle' : 'info-circle'} couleur={avertir ? AVERTISSEMENT : THEME.texteDoux} taille={22} />
                           </Touchable>
                         )}
+                      </View>
+                      {douleur ? (
+                        <Text style={[styleTexte(13, true), ...sousLigne, { color: AVERTISSEMENT }]}>
+                          Arrêté : douleur. Si elle reste, demande un avis médical.
+                        </Text>
+                      ) : niveau === 'dure' ? (
+                        <View style={[...sousLigne, styles.ligneAdaptation]}>
+                          <Icone nom="flame" couleur={THEME.texte} taille={16} />
+                          <Text style={[styleTexte(13, true), { color: THEME.texte, flex: 1 }]}>Variante dure · pacte signé</Text>
+                          {enCours && !cochee && (
+                            <Touchable libelle={`J'ai mal : arrêter ${exercice.nom}`} onPress={() => void arreterPourDouleur(exercice)} style={styles.lienCourt}>
+                              <Text style={[styleTexte(13, true), { color: AVERTISSEMENT }]}>J’ai mal</Text>
+                            </Touchable>
+                          )}
+                        </View>
+                      ) : changeable ? (
+                        <Touchable
+                          libelle={ouverte === exercice.id ? 'Fermer les variantes' : `Variantes de ${prevuTel.nom}`}
+                          onPress={() => setOuverte(ouverte === exercice.id ? null : exercice.id)}
+                          style={[...sousLigne, styles.ligneAdaptation, styles.lienCourt]}
+                        >
+                          <Icone nom="arrows-exchange" couleur={THEME.texteDoux} taille={16} />
+                          <Text style={[styleTexte(13, true), { color: THEME.texteDoux }]}>
+                            {niveau === 'facile' ? 'Variante plus facile · changer' : ouverte === exercice.id ? 'Garder la prévue' : `Variante ${[facile && 'plus facile', dure && 'plus dure'].filter(Boolean).join(' ou ')}`}
+                          </Text>
+                        </Touchable>
+                      ) : null}
+                      {ouverte === exercice.id && changeable && (
+                        <Variantes retrait={retrait} exercice={prevuTel} facile={facile} dure={dure} choix={niveau} onChoisir={(n) => choisirVariante(prevuTel, n)} />
+                      )}
+                      {exercice.repos && !cochee ? repos_(`${exercice.id}|series`, exercice.repos, 'entre les séries', retrait) : null}
+                      {suivant && bloc.repos_entre ? repos_(`${exercice.id}|apres`, bloc.repos_entre, 'avant l’exercice suivant', retrait) : null}
                       </View>
                     );
                   })}
@@ -354,6 +441,8 @@ const styles = StyleSheet.create({
   exercice: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 68 },
   exerciceToucher: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
   info: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  sousLigne: { paddingBottom: 8 },
+  lienCourt: { minHeight: 36 },
   case: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   pied: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20 },
   bouton: { height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

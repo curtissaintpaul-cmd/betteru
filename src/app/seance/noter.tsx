@@ -2,7 +2,7 @@
 // quand on touche un exercice du travail principal pendant la séance.
 //
 // Après chaque tour, on touche l'exercice : la feuille s'ouvre sur le tour suivant, avec le poids
-// du tour d'avant déjà rempli. « Pareil, tout fait » le note en un geste. L'exercice se coche tout
+// du tour d'avant déjà rempli. « Pareil, comme prévu » le note en un geste ; sinon « moins » ou « plus », avec les reps ou les secondes si l'on veut (#89, #90). L'exercice se coche tout
 // seul au dernier tour prévu. Un tour déjà noté se corrige en le touchant.
 // Tout est facultatif : « Fait, sans noter » coche l'exercice sans rien noter.
 // « La dernière fois » ne montre que ce qui a vraiment été noté, jamais une charge inventée.
@@ -20,24 +20,33 @@ import { useEtat } from '../../donnees/etat';
 import { useSeanceDuJour } from '../../donnees/forme';
 import {
   derniereCharge,
+  ecartEnClair,
+  enTemps,
   lirePoids,
+  lireReel,
   maxSeries,
   nomSerie,
   poidsPropose,
   resumeCharge,
   seriesCompletes,
   seriesPrevues,
+  type Ecart,
   type Serie,
 } from '../../regles/charges';
+import { avecVariante } from '../../regles/programme';
 import { jourLocal } from '../../regles/validation';
 import { Choix, type Option } from '../../ui/Choix';
 import { GLISSEMENT } from '../../ui/mouvement';
 import { Touchable } from '../../ui/Touchable';
 
-const OUI_NON: Option<boolean>[] = [
-  { valeur: true, libelle: 'Oui' },
-  { valeur: false, libelle: 'Non' },
+// « J'en ai fait plus / moins » (#90), « secondes tenues ? » (#89) : comme prévu, moins ou plus.
+type Fait = 'comme' | Ecart;
+const FAITS: Option<Fait>[] = [
+  { valeur: 'comme', libelle: 'Oui' },
+  { valeur: 'moins', libelle: 'Moins' },
+  { valeur: 'plus', libelle: 'Plus' },
 ];
+const faitDe = (s: Serie | undefined): Fait | undefined => (s ? (s.ecart ?? (s.tout_fait ? 'comme' : 'moins')) : undefined);
 const BORDURE = 'rgba(12,13,16,0.14)';
 
 function enTexte(n: number | null | undefined): string {
@@ -46,7 +55,7 @@ function enTexte(n: number | null | undefined): string {
 
 function enClair(s: Serie): string {
   const poids = s.poids_kg === null ? 'Poids du corps' : `${enTexte(s.poids_kg)} kg`;
-  return `${poids} · ${s.tout_fait ? 'tout fait' : 'pas tout fait'}`;
+  return `${poids} · ${ecartEnClair(s) || 'tout fait'}`;
 }
 
 export default function NoterExercice() {
@@ -58,7 +67,11 @@ export default function NoterExercice() {
   const [brouillon, modifier] = useBrouillon(cle);
 
   const bloc = seance?.blocs.find((b) => b.exercices.some((e) => e.id === exerciceId));
-  const exercice = bloc?.exercices.find((e) => e.id === exerciceId);
+  // La variante choisie dans la séance (#91) : c'est elle qu'on note, sous son propre numéro.
+  const prevuTel = bloc?.exercices.find((e) => e.id === exerciceId);
+  const niveau = exerciceId ? brouillon.variantes[exerciceId] : undefined;
+  const exercice = prevuTel ? avecVariante(prevuTel, niveau) : undefined;
+  const temps = enTemps(exercice?.volume ?? null);
   const series: readonly Serie[] = (exerciceId ? brouillon.charges[exerciceId]?.series : undefined) ?? [];
   const derniere = exercice ? derniereCharge(validations, exercice.numero) : undefined;
   const prevu = exercice && bloc ? seriesPrevues(exercice, bloc) : null;
@@ -69,7 +82,8 @@ export default function NoterExercice() {
   const [rang, setRang] = useState<number | null>(() => (series.length < plafond ? series.length : null));
   const existant = rang !== null ? series[rang] : undefined;
   const [poids, setPoids] = useState(() => enTexte(existant ? existant.poids_kg : poidsPropose(series, derniere)));
-  const [toutFait, setToutFait] = useState<boolean | undefined>(existant?.tout_fait);
+  const [fait, setFait] = useState<Fait | undefined>(faitDe(existant));
+  const [reel, setReel] = useState(() => enTexte(existant?.reps ?? existant?.secondes));
 
   if (!seance || !exercice) {
     return (
@@ -81,7 +95,8 @@ export default function NoterExercice() {
 
   const cochee = brouillon.cochees.includes(exercice.id);
   const poidsLu = lirePoids(poids);
-  const valable = rang !== null && poidsLu !== undefined && toutFait !== undefined;
+  const reelLu = fait === 'comme' ? undefined : lireReel(reel);
+  const valable = rang !== null && poidsLu !== undefined && fait !== undefined && reelLu !== null;
   const nouveau = rang !== null && rang === series.length;
   const precedent = rang !== null && rang > 0 ? series[rang - 1] : undefined;
 
@@ -91,7 +106,8 @@ export default function NoterExercice() {
     const s = series[r];
     setRang(r);
     setPoids(enTexte(s ? s.poids_kg : poidsPropose(series, derniere)));
-    setToutFait(s?.tout_fait);
+    setFait(faitDe(s));
+    setReel(enTexte(s?.reps ?? s?.secondes));
   };
 
   const ajuster = (pas: number) => {
@@ -105,7 +121,9 @@ export default function NoterExercice() {
   const ranger = (nouvelles: readonly Serie[]) => {
     modifier((b) => {
       const charges = { ...b.charges };
-      if (nouvelles.length > 0) charges[exercice.id] = { exercice_id: exercice.id, numero: exercice.numero, nom: exercice.nom, series: nouvelles };
+      if (nouvelles.length > 0) {
+        charges[exercice.id] = { exercice_id: exercice.id, numero: exercice.numero, nom: exercice.nom, series: nouvelles, ...(niveau && { variante: niveau }) };
+      }
       else delete charges[exercice.id];
       // Coché si tous les tours prévus sont notés. Reste coché s'il l'était déjà avec des tours notés
       // (« Fini, sans noter la suite ») et qu'on ne retire rien.
@@ -127,8 +145,13 @@ export default function NoterExercice() {
   };
 
   const enregistrer = () => {
-    if (!valable || poidsLu === undefined || toutFait === undefined) return;
-    noter({ poids_kg: poidsLu, tout_fait: toutFait });
+    if (!valable || poidsLu === undefined || fait === undefined || reelLu === null) return;
+    noter({
+      poids_kg: poidsLu,
+      tout_fait: fait !== 'moins',
+      ...(fait !== 'comme' && { ecart: fait }),
+      ...(reelLu !== undefined && (temps ? { secondes: reelLu } : { reps: reelLu })),
+    });
   };
 
   const pareil = () => precedent && noter({ poids_kg: precedent.poids_kg, tout_fait: true });
@@ -225,22 +248,39 @@ export default function NoterExercice() {
             <Text style={[styleTexte(13, true), { color: THEME.texte, marginTop: 6 }]}>Un nombre de kilos, par exemple 12,5.</Text>
           )}
 
-          <Text style={[styleTexte(15, true), styles.question, { color: THEME.texte }]}>Toutes les reps ?</Text>
+          <Text style={[styleTexte(15, true), styles.question, { color: THEME.texte }]}>{temps ? 'Secondes tenues ?' : 'Fait comme prévu ?'}</Text>
           <View style={{ marginTop: 10 }}>
             <Choix
-              options={OUI_NON}
-              valeur={toutFait}
+              options={FAITS}
+              valeur={fait}
               onChoisir={(v) => {
                 Keyboard.dismiss();
-                setToutFait(v);
+                setFait(v);
               }}
             />
           </View>
+          {fait !== undefined && fait !== 'comme' && (
+            <Animated.View layout={GLISSEMENT} style={[styles.ligne, { marginTop: 12, gap: 12 }]}>
+              <Text style={[styleTexte(15), { color: THEME.texte, flex: 1 }]}>
+                {temps ? 'Combien de secondes ?' : 'Combien de reps ?'} <Text style={{ color: THEME.texteDoux }}>facultatif</Text>
+              </Text>
+              <TextInput
+                value={reel}
+                onChangeText={setReel}
+                keyboardType="number-pad"
+                placeholder="—"
+                placeholderTextColor={THEME.texteDoux}
+                accessibilityLabel={temps ? 'Secondes tenues' : 'Reps faites'}
+                style={[styleTitre(26), styles.champReel, { color: THEME.texte, borderColor: BORDURE }]}
+              />
+            </Animated.View>
+          )}
+          {reelLu === null && <Text style={[styleTexte(13, true), { color: THEME.texte, marginTop: 6 }]}>Un nombre entier, par exemple 12.</Text>}
 
           <View style={[styles.ligne, { marginTop: 24, gap: 10 }]}>
             {nouveau && precedent && (
-              <Touchable libelle={`Pareil que ${nomSerie(prevu, rang)}, tout fait`} onPress={pareil} style={[styles.bouton, styles.boutonClair, { borderColor: THEME.accent }]}>
-                <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Pareil, tout fait</Text>
+              <Touchable libelle={`Pareil que ${nomSerie(prevu, rang)}, ${temps ? 'tenu' : 'comme prévu'}`} onPress={pareil} style={[styles.bouton, styles.boutonClair, { borderColor: THEME.accent }]}>
+                <Text style={[styleTexte(17, true), { color: THEME.texte }]}>{temps ? 'Pareil, tenu' : 'Pareil, comme prévu'}</Text>
               </Touchable>
             )}
             <Touchable
@@ -289,6 +329,7 @@ const styles = StyleSheet.create({
   poids: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 },
   pas: { width: 56, height: 56, borderRadius: 18, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   saisie: { flex: 1, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 6 },
+  champReel: { width: 84, height: 52, borderWidth: 1.5, borderRadius: 16, textAlign: 'center' },
   champ: { textAlign: 'center', minWidth: 80, paddingVertical: 6, position: 'relative' },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   lien: { minHeight: 44, justifyContent: 'center' },
