@@ -12,13 +12,19 @@
 //   vais, l'open gym remplacé prend le contenu de ma séance commune (même identifiant, même jour).
 // - Les objectifs de course (privés) sont relus en même temps et gardés dans la poche : la carte
 //   d'objectif de l'onglet Semaine s'affiche aussi sans réseau. Sans objectif, rien ne s'affiche.
+// - Le programme de base choisi à l'accueil (lot 0, table programme_choisi) passe devant le
+//   programme préparé tant qu'il est plus récent : ses 4 semaines à venir sont fabriquées ici
+//   (src/regles/base.ts) à partir de programme_de_base(), qui ne donne que la version du profil.
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
+import { lundiDe, programmeDeBase, varianteDe, type ChoixDeBase, type ProgrammeDeBase } from '../regles/base';
 import { objectifDuCasier, type ObjectifCourse } from '../regles/course';
 import { appliquerEnsemble } from '../regles/ensemble';
+import type { Niveau } from '../regles/modele';
 import { appliquerDeplacements, deplacementValide, programmeValide, type Deplacement, type Programme, type SeancePrevue } from '../regles/programme';
+import { jourLocal } from '../regles/validation';
 import { useEnsemble } from './ensemble';
 import { useEtat } from './etat';
 import { lireDeplacements, lireProgramme, lireReglage, rangerDeplacement, rangerProgramme, rangerReglage } from './poche';
@@ -32,6 +38,9 @@ export type EtatProgramme = {
   objectifs: ObjectifCourse[]; // mes courses visées, passées comprises (l'écran filtre)
   actualiser: () => Promise<boolean>;
   deplacer: (seanceId: string, vers: string) => Promise<void>;
+  // Fin de l'accueil : jours 0 = lundi … 6 = dimanche ; objectif de l'accueil (Route : 5k, 10k…).
+  // Coureurs : jourLong (0 = lundi, null = peu importe) et piste, tels que l'accueil les donne.
+  choisirProgrammeDeBase: (choix: { cle: string; objectif?: string; niveau: Niveau; jours: number[]; jourLong?: number | null; piste?: boolean }) => Promise<void>;
 };
 
 const Contexte = createContext<EtatProgramme | null>(null);
@@ -57,6 +66,17 @@ async function seancesDe(programmeId: string): Promise<SeancePrevue[]> {
     .order('jour');
   if (error) throw new Error(error.message);
   return (data ?? []) as SeancePrevue[];
+}
+
+// Le programme de base choisi, s'il est plus récent que le programme préparé (`apres`).
+async function programmeDeBaseChoisi(apres: string | null): Promise<Programme | null> {
+  const choix = await supabase.from('programme_choisi').select('cle, variante, niveau, jours, debut, choisi_le, jour_long, piste').maybeSingle();
+  if (choix.error) throw new Error(choix.error.message);
+  const c = choix.data as ChoixDeBase | null;
+  if (!c || (apres && Date.parse(c.choisi_le) < Date.parse(apres))) return null;
+  const { data, error } = await supabase.rpc('programme_de_base', { p_cle: c.cle, p_niveau: c.niveau });
+  if (error) throw new Error(error.message);
+  return data ? programmeDeBase(data as ProgrammeDeBase, c, jourLocal(new Date())) : null;
 }
 
 const cleObjectifs = (proprietaire: string) => `objectifs-course|${proprietaire}`;
@@ -116,9 +136,10 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
     enCours.current = true;
     try {
       const entete = await dernierProgramme();
+      const base = await programmeDeBaseChoisi(entete?.prepare_le ?? null);
       // On relit toujours les séances (28 lignes au plus) : un programme corrigé en gardant le même
       // identifiant (difficultés ajoutées le 28/11, correction en cours de semaine) arrive aussi.
-      const programme = entete ? { ...entete, seances: await seancesDe(entete.id) } : null;
+      const programme = base ?? (entete ? { ...entete, seances: await seancesDe(entete.id) } : null);
       if (compteActuel.current !== proprietaire) return false; // changement de profil entre-temps
       const contenu = JSON.stringify(programme);
       await rapatrierDeplacements(proprietaire).catch((erreur: unknown) => console.warn(`Déplacements non relus : ${String(erreur)}`));
@@ -187,6 +208,18 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
     [compte],
   );
 
+  // Commence le lundi de cette semaine : la séance du jour est là dès la fin de l'accueil.
+  const choisirProgrammeDeBase = useCallback<EtatProgramme['choisirProgrammeDeBase']>(
+    async ({ cle, objectif, niveau, jours, jourLong, piste }) => {
+      if (!compte) return;
+      const ligne = { proprietaire: compte, cle, variante: varianteDe(cle, objectif), niveau, jours, jour_long: jourLong ?? null, piste: piste ?? false, debut: lundiDe(jourLocal(new Date())), choisi_le: new Date().toISOString() };
+      const { error } = await supabase.from('programme_choisi').upsert(ligne);
+      if (error) throw new Error(error.message);
+      await rafraichir(compte);
+    },
+    [compte, rafraichir],
+  );
+
   const valeur = useMemo<EtatProgramme>(() => {
     const aMoi = gardee && gardee.proprietaire === compte ? gardee : null;
     const mesDeplacements = deplacements?.proprietaire === compte ? deplacements.liste : [];
@@ -199,8 +232,9 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
       objectifs: objectifs?.proprietaire === compte ? objectifs.liste : [],
       actualiser: () => (compte ? rafraichir(compte) : Promise.resolve(false)),
       deplacer,
+      choisirProgrammeDeBase,
     };
-  }, [gardee, compte, cherche, rafraichir, deplacements, deplacer, ensemble.etat, ensemble.aujourdhui, objectifs]);
+  }, [gardee, compte, cherche, rafraichir, deplacements, deplacer, choisirProgrammeDeBase, ensemble.etat, ensemble.aujourdhui, objectifs]);
 
   return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>;
 }
