@@ -18,7 +18,9 @@ import { Snack } from 'snack-sdk';
 
 import { arreter, dependancesNecessaires, lireSessionExpo, RACINE, televerser, verifierSnack, versionDuSdk } from './snack-commun.mjs';
 
-const NOM_DU_SNACK = 'BetterU';
+// Pas « BetterU » : depuis le 01/12, @nachoun/betteru est le projet Expo des notifications du Duo
+// (projectId de app.json), et Snack refuse un nom déjà pris (« Experience … already exists »).
+const NOM_DU_SNACK = 'BetterU App';
 const A_BLANC = process.argv.includes('--a-blanc');
 // --banc <fichier> : prépare tout (fichiers envoyés compris) et l'écrit pour le banc d'essai web, sans publier.
 const BANC = process.argv.includes('--banc') ? process.argv[process.argv.indexOf('--banc') + 1] : null;
