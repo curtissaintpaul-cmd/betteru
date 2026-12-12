@@ -24,7 +24,7 @@ const NOM_DU_SNACK = 'BetterU App';
 const A_BLANC = process.argv.includes('--a-blanc');
 // --banc <fichier> : prépare tout (fichiers envoyés compris) et l'écrit pour le banc d'essai web, sans publier.
 const BANC = process.argv.includes('--banc') ? process.argv[process.argv.indexOf('--banc') + 1] : null;
-const EXTENSIONS_FICHIERS = ['.otf', '.ttf', '.jpg', '.jpeg', '.png', '.webp'];
+const EXTENSIONS_FICHIERS = ['.otf', '.ttf', '.jpg', '.jpeg', '.png', '.webp', '.mp4'];
 const refus = []; // en mode à blanc, on liste tous les refus au lieu de s'arrêter au premier
 const EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.json'];
 // Filet de sécurité : ces mots ne doivent jamais apparaître dans le code public.

@@ -41,6 +41,12 @@ export default function FeuilleProfil() {
     void changer(decaler(reglage, pas));
   };
 
+  // Marche A de l'onboarding : le parcours des proches, en essai (rien n'est envoyé ni gardé).
+  const essayerAccueil = () => {
+    if (router.canDismiss()) router.dismissAll();
+    router.push('/bienvenue');
+  };
+
   const changerDeProfil = () => {
     if (router.canDismiss()) router.dismissAll();
     router.replace('/');
@@ -80,6 +86,10 @@ export default function FeuilleProfil() {
       </View>
       <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 10 }]}>{etat}</Text>
 
+      <Touchable libelle="Essayer l’accueil des proches" onPress={essayerAccueil} style={[styles.bouton, { borderColor: BORDURE }]}>
+        <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Essayer l’accueil des proches</Text>
+      </Touchable>
+
       <Touchable libelle="Changer de profil" onPress={changerDeProfil} style={[styles.bouton, { borderColor: BORDURE }]}>
         <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Changer de profil</Text>
       </Touchable>
@@ -94,5 +104,5 @@ const styles = StyleSheet.create({
   capitale: { textTransform: 'uppercase', letterSpacing: 0.8 },
   heure: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
   pas: { width: 56, height: 56, borderRadius: 18, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  bouton: { height: 56, borderRadius: 18, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 28 },
+  bouton: { height: 56, borderRadius: 18, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
 });

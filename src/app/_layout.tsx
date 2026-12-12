@@ -8,6 +8,7 @@
 //   exercice/[numero]  une fiche exercice, en feuille, depuis la séance ou la liste
 //   deplacer           déplacer un open gym, en feuille, depuis l'onglet Semaine
 //   ecrire             écrire un mot à l'autre, page qui monte, depuis Duo et Aujourd'hui
+//   bienvenue          parcours d'accueil d'un proche (onboarding V4), en essai depuis Profil
 // En tout premier : complète le nom d'adresse avant que la navigation démarre (voir le fichier).
 import '../plateforme/nomAdresse';
 
@@ -78,6 +79,8 @@ export default function Racine() {
         <Stack.Screen name="mouvement/[cle]" options={{ presentation: 'modal' }} />
         {/* Page qui monte, champ en haut : le clavier ne cache jamais ce qu'on écrit */}
         <Stack.Screen name="ecrire" options={{ presentation: 'modal' }} />
+        {/* Plein écran, sans geste de retour : le parcours a son propre bouton retour */}
+        <Stack.Screen name="bienvenue" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen
           name="profil"
           options={{
