@@ -26,6 +26,11 @@ export function adresseCachee(profil: Profil): string {
   return `${profil.toLowerCase()}@${DOMAINE}`;
 }
 
+// Un proche : adresse inventée à partir d'un identifiant tiré au hasard sur son iPhone.
+export function adresseProche(identifiant: string): string {
+  return `${identifiant.toLowerCase()}@${DOMAINE}`;
+}
+
 export function profilDeAdresse(adresse: string | undefined | null): Profil | undefined {
   if (!adresse) return undefined;
   return PROFILS.find((profil) => adresseCachee(profil) === adresse.toLowerCase());

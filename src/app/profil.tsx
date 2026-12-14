@@ -3,7 +3,7 @@
 // « Changer de profil ». Les réglages restent sur cet iPhone.
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Image, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Image, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AVATARS } from '../apparence/images';
@@ -11,6 +11,7 @@ import { styleTexte, styleTitre } from '../apparence/polices';
 import { THEME } from '../apparence/themes';
 import { useEtat } from '../donnees/etat';
 import { useProgramme } from '../donnees/programme';
+import { supabase } from '../donnees/supabase';
 import { useRappel } from '../donnees/rappel';
 import { jourEnClair } from '../regles/programme';
 import { decaler, heureEnClair, PAS_MINUTES, rappelsAPlanifier } from '../regles/rappel';
@@ -21,7 +22,7 @@ const BORDURE = 'rgba(12,13,16,0.14)';
 
 export default function FeuilleProfil() {
   const marges = useSafeAreaInsets();
-  const { profil } = useEtat();
+  const { profil, moi } = useEtat();
   const { programme } = useProgramme();
   const { reglage, autorisation, changer } = useRappel();
 
@@ -41,10 +42,25 @@ export default function FeuilleProfil() {
     void changer(decaler(reglage, pas));
   };
 
-  // Marche A de l'onboarding : le parcours des proches, en essai (rien n'est envoyé ni gardé).
+  // Le parcours des proches, en essai sur le compte du duo : rien n'est envoyé ni gardé (voir bienvenue.tsx).
   const essayerAccueil = () => {
     if (router.canDismiss()) router.dismissAll();
-    router.push('/bienvenue');
+    router.push('/bienvenue?essai=1');
+  };
+
+  // Un téléphone = un compte. Le duo revient par « J'ai déjà un compte » avec son code ; un proche
+  // n'a pas encore de code perso : en partant, il perd ce compte.
+  const seDeconnecter = () => {
+    const partir = async () => {
+      await supabase.auth.signOut();
+      if (router.canDismiss()) router.dismissAll();
+      router.replace('/');
+    };
+    if (profil) return void partir();
+    Alert.alert('Quitter ce compte ?', 'Tu n’as pas encore de code perso : tu ne pourras pas revenir sur ce compte.', [
+      { text: 'Rester', style: 'cancel' },
+      { text: 'Quitter', style: 'destructive', onPress: () => void partir() },
+    ]);
   };
 
   const changerDeProfil = () => {
@@ -56,7 +72,7 @@ export default function FeuilleProfil() {
     <View style={[styles.feuille, { paddingBottom: marges.bottom + 16 }]}>
       <View style={styles.ligne}>
         {profil && <Image source={AVATARS[profil]} style={[styles.avatar, { borderColor: THEME.bordure }]} />}
-        <Text style={[styleTitre(30), { color: THEME.texte, flex: 1 }]}>{profil ?? 'Profil'}</Text>
+        <Text style={[styleTitre(30), { color: THEME.texte, flex: 1 }]}>{moi?.prenom || 'Profil'}</Text>
       </View>
 
       <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, marginTop: 26 }]}>Rappel du matin</Text>
@@ -86,12 +102,19 @@ export default function FeuilleProfil() {
       </View>
       <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 10 }]}>{etat}</Text>
 
-      <Touchable libelle="Essayer l’accueil des proches" onPress={essayerAccueil} style={[styles.bouton, { borderColor: BORDURE }]}>
-        <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Essayer l’accueil des proches</Text>
-      </Touchable>
+      {profil && (
+        <>
+          <Touchable libelle="Essayer l’accueil des proches" onPress={essayerAccueil} style={[styles.bouton, { borderColor: BORDURE }]}>
+            <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Essayer l’accueil des proches</Text>
+          </Touchable>
+          <Touchable libelle="Changer de profil" onPress={changerDeProfil} style={[styles.bouton, { borderColor: BORDURE }]}>
+            <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Changer de profil</Text>
+          </Touchable>
+        </>
+      )}
 
-      <Touchable libelle="Changer de profil" onPress={changerDeProfil} style={[styles.bouton, { borderColor: BORDURE }]}>
-        <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Changer de profil</Text>
+      <Touchable libelle="Se déconnecter" onPress={seDeconnecter} style={[styles.bouton, { borderColor: BORDURE }]}>
+        <Text style={[styleTexte(17, true), { color: THEME.texteDoux }]}>Se déconnecter</Text>
       </Touchable>
     </View>
   );

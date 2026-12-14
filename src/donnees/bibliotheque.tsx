@@ -77,7 +77,7 @@ async function toutesLesFiches(): Promise<Exercice[]> {
 }
 
 export function BibliothequeProvider({ children }: { children: ReactNode }) {
-  const { compte, profil } = useEtat();
+  const { compte, moi } = useEtat();
   const [gardee, setGardee] = useState<Gardee | null>(null);
   // Compte pour lequel la poche a été lue ET le casier interrogé une première fois.
   const [cherche, setCherche] = useState<string | null>(null);
@@ -142,7 +142,7 @@ export function BibliothequeProvider({ children }: { children: ReactNode }) {
   const valeur = useMemo<EtatBibliotheque>(() => {
     const aMoi = gardee && gardee.proprietaire === compte ? gardee : null;
     const prudences = aMoi?.contenu.prudences ?? {};
-    const prudent = profil ? estPrudent(prudences, profil) : true;
+    const prudent = moi ? estPrudent(prudences, moi.prenom) : true;
     // Seconde barrière : même si le casier en envoyait trop, l'écran ne les montre pas.
     const exercices = aMoi ? exercicesPermis(aMoi.contenu.exercices, prudent) : [];
     const parNumero = new Map(exercices.map((e) => [e.numero, e]));
@@ -155,7 +155,7 @@ export function BibliothequeProvider({ children }: { children: ReactNode }) {
       trouver: (numero) => parNumero.get(numero),
       actualiser: () => (compte ? rafraichir(compte) : Promise.resolve(false)),
     };
-  }, [gardee, compte, profil, cherche, rafraichir]);
+  }, [gardee, compte, moi, cherche, rafraichir]);
 
   return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>;
 }

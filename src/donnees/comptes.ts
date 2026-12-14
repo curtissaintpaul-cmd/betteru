@@ -1,12 +1,14 @@
 // Code personnel : savoir si un profil a déjà son code, le créer, l'utiliser.
 // Le code n'est jamais gardé par l'app : il part au casier, qui ne garde qu'une empreinte.
 import { isAuthApiError, isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
+import * as Crypto from 'expo-crypto';
 
 import type { Profil } from '../apparence/images';
-import { adresseCachee, estProfil } from '../regles/code';
+import { adresseCachee, adresseProche, estProfil } from '../regles/code';
+import { rangerReglage } from './poche';
 import { supabase } from './supabase';
 
-export type ProblemeEntree = 'code-incorrect' | 'reseau' | 'trop-d-essais' | 'deja-un-code' | 'inconnu';
+export type ProblemeEntree = 'code-incorrect' | 'reseau' | 'trop-d-essais' | 'deja-un-code' | 'invitation-refusee' | 'inconnu';
 export type ResultatEntree = { ok: true; session: Session } | { ok: false; probleme: ProblemeEntree };
 
 // Les prénoms qui ont déjà choisi leur code (la base ne montre que le prénom avant connexion).
@@ -22,6 +24,9 @@ export async function profilsAvecCode(): Promise<Profil[] | undefined> {
 }
 
 function probleme(erreur: unknown): ProblemeEntree {
+  // La base refuse l'inscription (prive.nouveau_compte) : code d'invitation faux, expiré ou plein.
+  // Supabase la range parmi les erreurs réseau (statut 500) : à tester avant elles.
+  if (isAuthRetryableFetchError(erreur) && erreur.status === 500 && /database error/i.test(erreur.message)) return 'invitation-refusee';
   if (isAuthRetryableFetchError(erreur)) return 'reseau';
   if (isAuthApiError(erreur)) {
     if (erreur.status === 429) return 'trop-d-essais';
@@ -52,6 +57,24 @@ export async function entrerCode(profil: Profil, code: string): Promise<Resultat
   try {
     const { data, error } = await supabase.auth.signInWithPassword({ email: adresseCachee(profil), password: code });
     if (error) return { ok: false, probleme: probleme(error) };
+    return { ok: true, session: data.session };
+  } catch (erreur) {
+    return { ok: false, probleme: probleme(erreur) };
+  }
+}
+
+// Un proche entre avec le code d'invitation du groupe (choix de Curtis : le code suffit). Son iPhone
+// invente une adresse et une clé secrète, gardée dans la poche pour se reconnecter si la session se
+// perd. shortcut: sans code perso, effacer l'app perd le compte ; le code perso viendra dans Profil.
+export async function rejoindreGroupe(invitation: string): Promise<ResultatEntree> {
+  try {
+    const adresse = adresseProche(Crypto.randomUUID());
+    const cle = (Crypto.randomUUID() + Crypto.randomUUID()).replace(/-/g, '');
+    const { data, error } = await supabase.auth.signUp({ email: adresse, password: cle, options: { data: { invitation } } });
+    if (error) return { ok: false, probleme: probleme(error) };
+    if (!data.session) return { ok: false, probleme: 'inconnu' };
+    // Le compte existe déjà : une poche illisible ne doit pas le faire passer pour un échec.
+    await rangerReglage(`cle-proche|${data.session.user.id}`, JSON.stringify({ adresse, cle })).catch((e: unknown) => console.warn(`Clé du proche non gardée : ${String(e)}`));
     return { ok: true, session: data.session };
   } catch (erreur) {
     return { ok: false, probleme: probleme(erreur) };

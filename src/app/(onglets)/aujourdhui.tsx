@@ -12,6 +12,7 @@ import { Animated as AnimatedRN, Image, RefreshControl, StyleSheet, Text, View }
 import Animated, { FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AVATAR, POSE_REPOS } from '../../apparence/affiches';
 import { AVATARS } from '../../apparence/images';
 import { MUSCLES_EXERCICE } from '../../apparence/muscles';
 import { styleTexte, styleTitre } from '../../apparence/polices';
@@ -61,7 +62,7 @@ const heure = (iso: string) => {
 type Fiche = { scene: Scene; seance: SeanceAffichee; aujourdhui: boolean };
 
 export default function Aujourdhui() {
-  const { pret, profil, compte, validations } = useEtat();
+  const { pret, profil, moi, compte, validations } = useEtat();
   const [defilement] = useState(() => new AnimatedRN.Value(0));
   const { forme } = useForme();
   const bibliotheque = useBibliotheque();
@@ -105,6 +106,8 @@ export default function Aujourdhui() {
     .sort((a, b) => a.jour.localeCompare(b.jour))
     .slice(0, 2);
 
+  // Un jour sans entraînement, la première scène (la prochaine séance) montre le banc du repos (Curtis, 14/12).
+  const premiereRepos = (s: Seance | SeancePrevue) => s === entrainements[0] && s.jour !== aujourdhui && !('exemple' in s && s.exemple);
   const fiches: Fiche[] = entrainements.map((s) => {
     const quand = quandDe(s);
     const v = validee(s.id);
@@ -117,6 +120,7 @@ export default function Aujourdhui() {
         scene: {
           cle: s.id,
           course: true,
+          decor: premiereRepos(s) ? 'repos' : moi?.sport === 'trail' ? 'trail' : 'piste',
           zones: ZONES_COURSE,
           mot: km ? `${String(Math.round(km * 10) / 10).replace('.', ',')} KM` : s.duree_min ? `${s.duree_min} MIN` : 'GO',
           halo,
@@ -136,7 +140,7 @@ export default function Aujourdhui() {
     const mot = zones.map((z) => NOM_ZONE[z]).sort((a, b) => a.length - b.length)[0] ?? 'Gym';
     return {
       aujourdhui: duJour,
-      scene: { cle: s.id, course: false, zones, mot: mot.toUpperCase(), halo, choix: `${quand} · Muscu`, libelle: `Ton avatar. Travaillé : ${zones.map((z) => NOM_ZONE[z]).join(', ') || 'tout le corps'}` },
+      scene: { cle: s.id, course: false, decor: premiereRepos(s) ? 'repos' : moi?.sport === 'hybride' ? 'hyrox' : 'salle', zones, mot: mot.toUpperCase(), halo, choix: `${quand} · Muscu`, libelle: `Ton avatar. Travaillé : ${zones.map((z) => NOM_ZONE[z]).join(', ') || 'tout le corps'}` },
       seance: {
         sur: [quand, s.duree_min ? `${s.duree_min} min` : '', `${nombreExercices(s)} exercices`].filter(Boolean).join(' · '),
         titre: s.titre,
@@ -151,7 +155,7 @@ export default function Aujourdhui() {
     const chargement = programme.statut === 'chargement';
     fiches.push({
       aujourdhui: false,
-      scene: { cle: 'repos', course: false, zones: [], mot: '', halo: formeVue?.couleur ?? null, choix: '', libelle: 'Ton avatar' },
+      scene: { cle: 'repos', course: false, decor: 'repos', zones: [], mot: '', halo: formeVue?.couleur ?? null, choix: '', libelle: 'Ton avatar' },
       seance: {
         sur: 'Séance du jour',
         titre: chargement ? 'Ouverture…' : 'Programme terminé',
@@ -178,7 +182,7 @@ export default function Aujourdhui() {
   const ouvrirForme = () => router.push('/forme');
 
   // Personne n'est connecté sur cet iPhone : retour à l'accueil pour choisir son profil.
-  if (!profil) return pret ? <Redirect href="/" /> : null;
+  if (!moi) return pret ? <Redirect href="/" /> : null;
 
   // Ta journée, de haut en bas : la forme, ses entraînements du jour, ce qu'a fait l'autre.
   const etapes: Etape[] = [
@@ -209,8 +213,10 @@ export default function Aujourdhui() {
         accueil={
           <PageAccueil
             profil={profil}
+            prenom={moi.prenom}
+            sexe={moi.sexe}
             date={majuscule(date)}
-            imageProfil={AVATARS[profil]}
+            imageProfil={profil ? AVATARS[profil] : AVATAR[moi.sexe][POSE_REPOS].source}
             onProfil={() => router.push('/profil')}
             scenes={fiches.map((f) => f.scene)}
             actif={Math.min(actif, fiches.length - 1)}

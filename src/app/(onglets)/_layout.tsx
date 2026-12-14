@@ -4,6 +4,7 @@
 // Exercices (la bibliothèque) quitte Aujourd'hui pour son propre onglet le 06/12 (choix de Curtis).
 import { Tabs } from 'expo-router';
 
+import { useEtat } from '../../donnees/etat';
 import { useNotificationsDuo } from '../../donnees/notificationsDuo';
 import { BarreOnglets, type Onglet } from '../../ui/BarreOnglets';
 
@@ -17,9 +18,11 @@ const ONGLETS: readonly Onglet[] = [
 
 export default function Onglets() {
   useNotificationsDuo(); // connecté : adresse de notification inscrite, notification touchée → Duo
+  const { profil } = useEtat();
+  const onglets = profil ? ONGLETS : ONGLETS.filter((o) => o.nom !== 'duo'); // un proche n'a pas Duo (en attendant #42)
   return (
     <Tabs
-      tabBar={(props) => <BarreOnglets {...props} onglets={ONGLETS} />}
+      tabBar={(props) => <BarreOnglets {...props} onglets={onglets} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: 'transparent' } }}
     >
       <Tabs.Screen name="aujourdhui" />

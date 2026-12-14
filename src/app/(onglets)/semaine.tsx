@@ -62,7 +62,7 @@ function nomDuJour(jour: string): string {
 export default function OngletSemaine() {
   const marges = useSafeAreaInsets();
   const { width: largeur } = useWindowDimensions();
-  const { pret, profil, validations } = useEtat();
+  const { pret, moi, validations } = useEtat();
   const { statut, programme, objectifs, actualiser } = useProgramme();
   const [actualisation, setActualisation] = useState(false);
   const aujourdhui = jourLocal(new Date());
@@ -89,7 +89,7 @@ export default function OngletSemaine() {
     setActualisation(false);
   };
 
-  if (!profil) return pret ? <Redirect href="/" /> : null;
+  if (!moi) return pret ? <Redirect href="/" /> : null;
 
   return (
     <View style={styles.page}>

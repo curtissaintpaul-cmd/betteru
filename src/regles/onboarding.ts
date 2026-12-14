@@ -178,6 +178,14 @@ export function texteJours(n: number): string {
 }
 export const joursValides = (n: number) => n >= 2 && n <= 5;
 
+// Changer de sport en revenant en arrière efface ce qui dépendait de l'ancien : objectif, questions
+// des coureurs et records (sinon les pompes d'un muscu partiraient au casier d'un coureur).
+export function changerDeSport(r: Reponses, sport: Sport): Reponses {
+  if (r.sport === sport) return r;
+  const mesures = Object.fromEntries(Object.entries(r.mesures).filter(([k]) => !(k in RECORDS)));
+  return { ...r, sport, objectif: undefined, jourLong: undefined, piste: undefined, mesures };
+}
+
 // Gênes : « Aucune » exclut les zones, et inversement.
 export function basculerGene(genes: string[], z: string): string[] {
   if (z === 'Aucune') return genes.includes('Aucune') ? [] : ['Aucune'];
@@ -227,6 +235,29 @@ export function finProgramme(aujourdhui: Date): string {
 }
 export const pacteParDefaut = (r: Reponses, aujourdhui: Date) =>
   `Moi, ${r.prenom ?? ''}, je tiens mes ${r.jours.length} séances par semaine jusqu’au ${finProgramme(aujourdhui)}.`;
+
+// Garde-fou : l'accueil n'enregistre rien en essai, ni sur le compte de Curtis ou Malaurie (le duo).
+// L'essai ouvert depuis Profil tourne sur leur compte : il remplacerait leur vrai programme.
+export const peutEnregistrer = (o: { essai: boolean; duo: boolean }) => !o.essai && !o.duo;
+
+// Ce qui part au casier (choix de Curtis du 09/12) : records compris, et un seul oui/non « prudent »
+// pour les gênes (prudent seulement avec une gêne cochée, choix du 12/12). Le reste du programme
+// (niveau, jours, sortie longue, piste) part avec choisirProgrammeDeBase.
+export function pourLeCasier(r: Reponses) {
+  const records = Object.fromEntries(
+    (Object.keys(RECORDS) as CleRecord[]).filter((k) => k in r.mesures).map((k) => [k, r.mesures[k] ?? null]),
+  );
+  return { p_prenom: r.prenom ?? '', p_sexe: r.sexe ?? null, p_sport: r.sport ?? null, p_objectif: r.objectif ?? null, p_records: records, p_prudent: vraiesGenes(r).length > 0 };
+}
+
+// Ce qui reste sur le téléphone : la santé (seulement si la personne l'a donnée) et le pacte.
+export function pourLeTelephone(r: Reponses, signeLe: string) {
+  const m = r.mesures;
+  return {
+    sante: r.consent ? { genes: vraiesGenes(r), age: m.age ?? null, taille: m.taille ?? null, poids: m.poids ?? null } : null,
+    pacte: r.pacte ? { texte: r.pacte, signeLe } : null,
+  };
+}
 
 // Avatar : mannequin homme ou femme, tenue de course ou de salle. « Je préfère ne pas dire » donne
 // le mannequin neutre (encore l'homme muscu, reste connu du 09/12).

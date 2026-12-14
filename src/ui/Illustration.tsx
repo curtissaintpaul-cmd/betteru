@@ -3,15 +3,15 @@
 // Un exercice encore sans illustration n'affiche rien.
 import { Image, StyleSheet } from 'react-native';
 
-import { SEXE, useMoment } from '../apparence/images';
+import { useMoment } from '../apparence/images';
 import { ILLUSTRATIONS, PROPORTION_ETAPES } from '../apparence/illustrations';
 import { useEtat } from '../donnees/etat';
 
 function useLot(numero: number | null | undefined) {
-  const { profil } = useEtat();
+  const { moi } = useEtat();
   const moment = useMoment();
   if (numero == null) return undefined;
-  return ILLUSTRATIONS[`${SEXE[profil ?? 'Curtis']}-${moment}`][numero];
+  return ILLUSTRATIONS[`${moi?.sexe ?? 'homme'}-${moment}`][numero];
 }
 
 // Pour aligner ce qui va sous la ligne d'un exercice (repos, variantes) sur son nom.

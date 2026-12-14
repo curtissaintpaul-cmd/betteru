@@ -10,13 +10,14 @@ import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import type { Profil } from '../apparence/images';
+import { SEXE, type Profil } from '../apparence/images';
 import type { Charge } from '../regles/charges';
 import { profilDeAdresse } from '../regles/code';
+import type { Sport } from '../regles/onboarding';
 import type { Enregistrement } from '../regles/partage';
 import type { Validation } from '../regles/validation';
-import { creerCode, entrerCode, type ResultatEntree } from './comptes';
-import { lire, ranger, type EnAttente } from './poche';
+import { creerCode, entrerCode, rejoindreGroupe, type ResultatEntree } from './comptes';
+import { lire, lireReglage, ranger, rangerReglage, type EnAttente } from './poche';
 import { supabase } from './supabase';
 import { synchroniser } from './synchro';
 
@@ -26,13 +27,21 @@ export type Complements = { type?: string; dureeMin?: number; charges?: readonly
 
 const NOUVEL_ESSAI = 20_000; // ms entre deux essais d'envoi quand le réseau manque
 
+// Qui est connecté, pour l'affichage : Curtis ou Malaurie (le duo), ou un proche lu dans le casier
+// (gardé aussi dans la poche, pour s'ouvrir sans réseau). accueilFini : le proche a fini l'accueil.
+export type Moi = { prenom: string; sexe: 'homme' | 'femme'; proche: boolean; accueilFini: boolean; sport?: Sport };
+const cleMoi = (compte: string) => `moi|${compte}`;
+
 type Etat = {
   pret: boolean; // la session de l'iPhone a été lue
-  profil: Profil | null; // profil connecté sur cet iPhone
+  profil: Profil | null; // Curtis ou Malaurie connecté sur cet iPhone (null pour un proche)
+  moi: Moi | null; // null : personne, ou proche pas encore lu
   compte: string | null; // son identifiant dans le casier
   validations: readonly Enregistrement[]; // celles du profil connecté seulement (charges comprises)
   enAttente: number; // validations pas encore arrivées au casier
   entrer: (profil: Profil, code: string, premiereFois: boolean) => Promise<ResultatEntree>;
+  rejoindre: (invitation: string) => Promise<ResultatEntree>;
+  finirAccueil: (prenom: string, sexe: 'homme' | 'femme', sport?: Sport) => Promise<void>;
   ajouterValidation: (validation: Validation, complements: Complements) => Promise<void>;
 };
 
@@ -47,6 +56,7 @@ export function EtatProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [pret, setPret] = useState(false);
   const [poche, setPoche] = useState<Poche>({ proprietaire: null, lignes: [] });
+  const [proche, setProche] = useState<{ compte: string; moi: Moi } | null>(null);
 
   const compte = session?.user.id ?? null;
   const profil = profilDeAdresse(session?.user.email) ?? null;
@@ -63,6 +73,28 @@ export function EtatProvider({ children }: { children: ReactNode }) {
     });
     return () => data.subscription.unsubscribe();
   }, []);
+
+  // Un proche : son prénom et son accueil, du casier (sinon de la poche, sans réseau).
+  useEffect(() => {
+    if (!compte || profil) return;
+    let actif = true;
+    (async () => {
+      const garde = await lireReglage(cleMoi(compte)).catch(() => null);
+      if (garde && actif) setProche({ compte, moi: JSON.parse(garde) as Moi });
+      const { data, error } = await supabase.from('profils').select('prenom, sexe, sport, onboarde_le').eq('id', compte).maybeSingle();
+      if (error || !data) {
+        if (error) console.warn(`Profil du proche non relu : ${error.message}`);
+        if (!garde && actif) setProche({ compte, moi: { prenom: '', sexe: 'homme', proche: true, accueilFini: false } });
+        return;
+      }
+      const moi: Moi = { prenom: data.prenom as string, sexe: data.sexe === 'f' ? 'femme' : 'homme', proche: true, accueilFini: !!data.onboarde_le, sport: (data.sport as Sport | null) ?? undefined };
+      await rangerReglage(cleMoi(compte), JSON.stringify(moi)).catch(() => undefined);
+      if (actif) setProche({ compte, moi });
+    })();
+    return () => {
+      actif = false;
+    };
+  }, [compte, profil]);
 
   const relire = useCallback(async (proprietaire: string) => {
     const lignes = await lire(proprietaire);
@@ -113,6 +145,27 @@ export function EtatProvider({ children }: { children: ReactNode }) {
     return resultat;
   }, []);
 
+  const rejoindre = useCallback(async (invitation: string) => {
+    const resultat = await rejoindreGroupe(invitation);
+    if (resultat.ok) {
+      compteActuel.current = resultat.session.user.id;
+      setProche({ compte: resultat.session.user.id, moi: { prenom: '', sexe: 'homme', proche: true, accueilFini: false } });
+      setSession(resultat.session);
+      setPret(true);
+    }
+    return resultat;
+  }, []);
+
+  const finirAccueil = useCallback(
+    async (prenom: string, sexe: 'homme' | 'femme', sport?: Sport) => {
+      if (!compte) throw new Error('Aucun compte connecté');
+      const moi: Moi = { prenom, sexe, proche: true, accueilFini: true, sport };
+      await rangerReglage(cleMoi(compte), JSON.stringify(moi));
+      setProche({ compte, moi });
+    },
+    [compte],
+  );
+
   // Écrit d'abord sur l'iPhone (si ça échoue, l'appelant le dit à l'écran), puis tente l'envoi.
   const ajouterValidation = useCallback(
     async (validation: Validation, complements: Complements) => {
@@ -136,9 +189,14 @@ export function EtatProvider({ children }: { children: ReactNode }) {
     [compte, envoyer],
   );
 
+  const moi = useMemo<Moi | null>(
+    () => (profil ? { prenom: profil, sexe: SEXE[profil], proche: false, accueilFini: true } : proche && proche.compte === compte ? proche.moi : null),
+    [profil, proche, compte],
+  );
+
   const valeur = useMemo<Etat>(
-    () => ({ pret, profil, compte, validations: lignes, enAttente, entrer, ajouterValidation }),
-    [pret, profil, compte, lignes, enAttente, entrer, ajouterValidation],
+    () => ({ pret, profil, moi, compte, validations: lignes, enAttente, entrer, rejoindre, finirAccueil, ajouterValidation }),
+    [pret, profil, moi, compte, lignes, enAttente, entrer, rejoindre, finirAccueil, ajouterValidation],
   );
 
   return <EtatContexte.Provider value={valeur}>{children}</EtatContexte.Provider>;

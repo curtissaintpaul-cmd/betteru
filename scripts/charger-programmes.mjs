@@ -20,6 +20,11 @@ const lit = (v) => {
   if (t.includes('$bu$')) throw new Error('balise $bu$ dans le contenu');
   return `$bu$${t}$bu$`;
 };
+// Une colonne text reçoit le texte tel quel : passé par lit(), « C » arrivait au casier en « "C" ».
+const texte = (v) => {
+  if (v.includes('$bu$')) throw new Error('balise $bu$ dans le contenu');
+  return `$bu$${v}$bu$`;
+};
 
 let lignes = 0;
 for (const cle of CLES) {
@@ -28,12 +33,12 @@ for (const cle of CLES) {
   const { refus } = controlerModele(m, bibliotheque);
   for (const s of Object.values(m.seances)) if (estCourse(s)) for (const p of [s.sorties, s.piste ?? {}]) for (const x of Object.values(p)) for (const l of Object.values(x)) if (!l.every(sortieValide)) refus.push(`${s.titre} : sortie mal formée.`);
   if (refus.length) throw new Error(`${cle} : ${refus.length} refus (node scripts/modele.mjs ${cle}).`);
-  L.push(`insert into prive.programmes_de_base (cle, titre, version, modele) values ('${cle}', ${lit(m.titre)}, ${m.version}, ${lit(m)}::jsonb);`);
+  L.push(`insert into prive.programmes_de_base (cle, titre, version, modele) values ('${cle}', ${texte(m.titre)}, ${m.version}, ${lit(m)}::jsonb);`);
   const valeurs = [];
   for (const [c, s] of Object.entries(m.seances)) {
     if (estCourse(s)) continue;
     for (const n of NIVEAUX.filter((x) => m.semaines[x])) for (let bloc = 0; bloc < 3; bloc++) for (const prudent of [false, true]) {
-      valeurs.push(`('${cle}', ${lit(c)}, '${n}', ${bloc + 1}, ${prudent}, ${lit(exercicesDonnes(s, n, bloc, prudent, parNumero))}::jsonb)`);
+      valeurs.push(`('${cle}', ${texte(c)}, '${n}', ${bloc + 1}, ${prudent}, ${lit(exercicesDonnes(s, n, bloc, prudent, parNumero))}::jsonb)`);
     }
   }
   L.push(`insert into prive.seances_de_base (cle, seance, niveau, bloc, prudent, blocs) values\n${valeurs.join(',\n')};`);

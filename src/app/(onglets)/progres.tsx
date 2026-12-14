@@ -43,13 +43,13 @@ const corps = (fort = false) => [styleTexte(16, fort), { color: THEME.texte }];
 
 export default function OngletProgres() {
   const marges = useSafeAreaInsets();
-  const { pret, profil, compte, validations } = useEtat();
+  const { pret, moi, compte, validations } = useEtat();
   const historique = useHistoriqueOpenGym();
   const [actualisation, setActualisation] = useState(false);
   const [saisie, setSaisie] = useState('');
   const aujourdhui = jourLocal(new Date());
 
-  if (!profil || !compte) return pret ? <Redirect href="/" /> : null;
+  if (!moi || !compte) return pret ? <Redirect href="/" /> : null;
 
   const semaines = regularite(historique.historique.programmes, historique.historique.openGyms, validations, aujourdhui);
   const bilan = bilanRegularite(semaines);

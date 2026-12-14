@@ -3,10 +3,14 @@
 // (src/regles/onboarding.ts) : ouverture, invitation, ce que voit le groupe, plan, les questions
 // devant la statue, consentement santé, point de départ, pacte signé au doigt, éveil.
 //
-// Marche A (09/12) : MODE ESSAI. Ouvert depuis Profil ; rien n'est envoyé ni gardé, et n'importe
-// quel code de 6 caractères marche. Le vrai compte des proches attend les 6 programmes (choix de Curtis).
+// Deux modes :
+// - le vrai parcours d'un proche (pas de session, ou un proche qui n'a pas fini) : le code
+//   d'invitation crée son compte, et « Voir ma semaine » enregistre ses réponses (santé et pacte sur
+//   le téléphone, le reste au casier) puis choisit son programme de base ;
+// - l'essai, ouvert depuis Profil (/bienvenue?essai=1) sur le compte de Curtis ou Malaurie : rien
+//   n'est envoyé ni gardé (garde-fou peutEnregistrer, testé ; la base refuse aussi pour le duo).
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Platform, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
@@ -16,9 +20,15 @@ import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop, SvgXml } from 'r
 
 import { styleTexte, styleTitre } from '../apparence/polices';
 import { THEME } from '../apparence/themes';
+import { useBibliotheque } from '../donnees/bibliotheque';
+import { useEtat } from '../donnees/etat';
+import { rangerReglage } from '../donnees/poche';
+import { useProgramme } from '../donnees/programme';
+import { supabase } from '../donnees/supabase';
+import type { Niveau } from '../regles/modele';
 import {
-  aide, basculerGene, choisir, ECRANS, flux, hauteurLumiere, intitule, JOURS, joursValides, lead, mesureDe, NIVEAUX, OBJECTIFS,
-  pacteParDefaut, pourcent, PROGRAMMES, REC_ZONE, reperes, reponse, reponsesVides, SPORTS, texteJours, valeurDepart,
+  aide, basculerGene, changerDeSport, choisir, ECRANS, flux, hauteurLumiere, intitule, JOURS, joursValides, lead, mesureDe, NIVEAUX, OBJECTIFS,
+  pacteParDefaut, peutEnregistrer, pourcent, pourLeCasier, pourLeTelephone, PROGRAMMES, REC_ZONE, reperes, reponse, reponsesVides, SPORTS, texteJours, valeurDepart,
   vraiesGenes, ZONES, type CleRecord, type Etape, type Reponses, type Sexe, type Sport,
 } from '../regles/onboarding';
 import { Empreinte } from '../ui/bienvenue/Empreinte';
@@ -63,6 +73,12 @@ export default function Bienvenue() {
   const [pos, setPos] = useState(0);
   const [r, setR] = useState<Reponses>(reponsesVides);
   const [signe, setSigne] = useState(false);
+  const { essai } = useLocalSearchParams<{ essai?: string }>();
+  const { profil, compte, rejoindre, finirAccueil } = useEtat();
+  const { choisirProgrammeDeBase } = useProgramme();
+  const bibliotheque = useBibliotheque();
+  const enregistre = peutEnregistrer({ essai: essai === '1', duo: profil !== null });
+  const [envoi, setEnvoi] = useState<{ enCours: boolean; erreur?: string }>({ enCours: false });
   const [h] = useState(() => new Animated.Value(0)); // hauteur de la couleur sur la statue
   const [pc] = useState(() => new Animated.Value(0)); // jauge
   const f = flux(r);
@@ -98,6 +114,32 @@ export default function Bienvenue() {
   );
   const haut = <Haut pc={pc} onRetour={retour} haut={Math.max(14, marges.top)} />;
 
+  // Fin du parcours. En essai : retour au Profil, rien n'est gardé. Pour un proche : santé et pacte
+  // sur le téléphone, le reste au casier, puis son programme de base ; une erreur s'affiche en clair.
+  const voirMaSemaine = async () => {
+    if (!enregistre) {
+      if (router.canGoBack()) router.back();
+      else router.replace('/aujourdhui');
+      return;
+    }
+    setEnvoi({ enCours: true });
+    try {
+      if (!compte) throw new Error('aucun compte connecté');
+      const tel = pourLeTelephone(r, new Date().toISOString());
+      if (tel.sante) await rangerReglage(`sante|${compte}`, JSON.stringify(tel.sante));
+      if (tel.pacte) await rangerReglage(`pacte|${compte}`, JSON.stringify(tel.pacte));
+      const { error } = await supabase.rpc('terminer_accueil', pourLeCasier(r));
+      if (error) throw new Error(error.message);
+      await choisirProgrammeDeBase({ cle: choisir(r), objectif: r.objectif, niveau: r.niveau as Niveau, jours: r.jours, jourLong: r.jourLong, piste: r.piste });
+      await finirAccueil(r.prenom ?? '', r.sexe === 'f' ? 'femme' : 'homme', r.sport);
+      void bibliotheque.actualiser(); // la prudence vient d'être donnée au casier : fiches permises à relire
+      router.replace('/semaine');
+    } catch (erreur) {
+      const detail = erreur instanceof Error ? erreur.message : String(erreur);
+      setEnvoi({ enCours: false, erreur: `Ton programme n’est pas enregistré (${detail}). Vérifie ton réseau et touche encore « Voir ma semaine ».` });
+    }
+  };
+
   // ——— Écrans d'information ———
   if (e === 'ouverture') {
     return page(
@@ -117,18 +159,23 @@ export default function Bienvenue() {
           <Text style={styles.titre}>Ton programme, à ton niveau.</Text>
           <Text style={styles.sous}>Quelques questions, trois minutes, et {MARQUE} te prépare douze semaines d’entraînement.</Text>
         </ReAnimated.View>
-        <Bas bas={bas} style={{ paddingTop: 22 }}><Bouton titre="Commencer" onPress={suivant} /></Bas>
+        <Bas bas={bas} style={{ paddingTop: 22 }}>
+          <Bouton titre="Commencer" onPress={suivant} />
+          {enregistre && !compte && <Lien titre="J’ai déjà un compte" onPress={() => router.replace('/?connexion=1')} />}
+        </Bas>
       </>,
     );
   }
 
-  if (e === 'invitation') return page(<Invitation r={r} bas={bas} onFini={(code) => { maj({ invitation: code }); suivant(); }} />);
+  if (e === 'invitation') {
+    return page(<Invitation r={r} bas={bas} essai={!enregistre} inscrit={enregistre && !!compte} rejoindre={rejoindre} onFini={(code) => { maj({ invitation: code }); suivant(); }} />);
+  }
 
   if (e === 'groupe') {
     return page(
       <>
         <Milieu>
-          <Entete icone={I.groupe} titre="Ce que ton groupe verra" sous={`Groupe de ${HOTE}, 3 membres. Pour s’encourager, pas pour se comparer.`} />
+          <Entete icone={I.groupe} titre="Ce que ton groupe verra" sous={`Groupe de ${HOTE}. Pour s’encourager, pas pour se comparer.`} />
           <Carte rang={1} style={styles.liste}>
             <Ligne ico={<Pastille ok />} titre="Ils voient" sous="Tes séances faites, leur type et leur durée, ton ressenti, tes encouragements." />
             <Ligne ico={<Pastille ok={false} />} titre="Jamais" sous="Tes gênes, ton âge, ta taille, ton poids, tes charges et ton pacte." separe />
@@ -186,7 +233,7 @@ export default function Bienvenue() {
         <Milieu>
           <Entete icone={I.bouclier} titre="Tes infos santé restent sur ce téléphone" sous="Gênes, âge, taille et poids servent seulement à adapter tes séances." />
           <Carte rang={1} style={styles.liste}>
-            <Ligne ico={<Ico d={I.tel} />} titre="Gardées sur cet iPhone" sous="Jamais envoyées." />
+            <Ligne ico={<Ico d={I.tel} />} titre="Gardées sur cet iPhone" sous="Seul un oui ou non « une gêne » part, pour te donner des exercices plus doux." />
             <Ligne ico={<Ico d={I.oeil} />} titre="Invisibles pour ton groupe" sous="Ni la personne qui t’a invité." separe />
             <Ligne ico={<Ico d={I.cadenas} />} titre="Effaçables à tout moment" sous="Dans Profil." separe />
           </Carte>
@@ -220,7 +267,7 @@ export default function Bienvenue() {
     );
   }
 
-  if (e === 'eveil') return page(<Eveil r={r} h={h} reduit={reduit} haut={Math.max(24, marges.top)} bas={bas} />, false);
+  if (e === 'eveil') return page(<Eveil r={r} h={h} reduit={reduit} haut={Math.max(24, marges.top)} bas={bas} envoi={envoi} onVoir={voirMaSemaine} />, false);
 
   // ——— Les questions, devant la statue ———
   const qs = f.filter((x) => !(ECRANS as readonly string[]).includes(x));
@@ -258,7 +305,7 @@ export default function Bienvenue() {
     saisie = choix([{ v: 'h', titre: 'Homme' }, { v: 'f', titre: 'Femme' }, { v: 'n', titre: 'Je préfère ne pas dire' }], (v) => { maj({ sexe: v as Sexe }); suivant(); });
   } else if (e === 'sport') {
     saisie = choix(SPORTS.map((s) => ({ v: s.v, titre: s.t, sous: s.s, icone: I[s.v] })), (v) => {
-      setR((a) => ({ ...a, sport: v as Sport, objectif: a.sport === v ? a.objectif : undefined }));
+      setR((a) => changerDeSport(a, v as Sport));
       suivant();
     });
   } else if (e === 'objectif' && r.sport) {
@@ -433,9 +480,33 @@ function Mesurer({ d, depart, sansReponse, bas, onFini }: { d: Parameters<typeof
   );
 }
 
-function Invitation({ r, bas, onFini }: { r: Reponses; bas: number; onFini: (code: string) => void }) {
+type Rejoindre = (code: string) => Promise<{ ok: true } | { ok: false; probleme: string }>;
+const REFUS: Record<string, string> = {
+  'invitation-refusee': 'Ce code ne marche pas. Vérifie-le, ou demande un nouveau code à la personne qui t’a invité.',
+  reseau: 'Pas de réseau. Réessaie dans un instant.',
+  'trop-d-essais': 'Trop d’essais. Attends quelques minutes avant de réessayer.',
+};
+
+function Invitation({ r, bas, essai, inscrit, rejoindre, onFini }: { r: Reponses; bas: number; essai: boolean; inscrit: boolean; rejoindre: Rejoindre; onFini: (code: string) => void }) {
   const [code, setCode] = useState(r.invitation ?? '');
-  const ok = code.length === 6;
+  const [envoi, setEnvoi] = useState<{ enCours: boolean; erreur?: string }>({ enCours: false });
+  const ok = code.length === 6 && !envoi.enCours;
+  const valider = async () => {
+    if (essai || inscrit) return onFini(code);
+    setEnvoi({ enCours: true });
+    const res = await rejoindre(code);
+    if (res.ok) onFini(code);
+    else setEnvoi({ enCours: false, erreur: REFUS[res.probleme] ?? 'Ça n’a pas marché. Réessaie dans un instant.' });
+  };
+  // Retour sur cet écran après l'inscription (ou accueil repris plus tard) : le code a déjà servi.
+  if (inscrit) {
+    return (
+      <>
+        <Milieu><Entete icone={I.ticket} titre="Tu es dans le groupe" sous={`Ton code d’invitation a marché : tu fais partie du groupe de ${HOTE}.`} /></Milieu>
+        <View style={[styles.bas, { paddingBottom: bas }]}><Bouton titre="Continuer" onPress={() => onFini(code)} /></View>
+      </>
+    );
+  }
   return (
     <>
       <Milieu>
@@ -449,7 +520,7 @@ function Invitation({ r, bas, onFini }: { r: Reponses; bas: number; onFini: (cod
           <TextInput
             style={styles.codeCache}
             value={code}
-            onChangeText={(t) => setCode(t.replace(/[^a-z0-9]/gi, '').slice(0, 6).toUpperCase())}
+            onChangeText={(t) => { setCode(t.replace(/[^a-z0-9]/gi, '').slice(0, 6).toUpperCase()); setEnvoi({ enCours: false }); }}
             autoFocus
             autoCapitalize="characters"
             autoCorrect={false}
@@ -466,13 +537,14 @@ function Invitation({ r, bas, onFini }: { r: Reponses; bas: number; onFini: (cod
           </View>
           <View>
             <Text style={styles.ligneTitre}>Groupe de {HOTE}</Text>
-            <Text style={styles.ligneSous}>2 membres · tu seras le 3ᵉ</Text>
+            <Text style={styles.ligneSous}>Tu rejoins son groupe</Text>
           </View>
         </View>
       </Milieu>
       <View style={[styles.bas, { paddingBottom: bas }]}>
-        <Bouton titre="Rejoindre le groupe" onPress={() => onFini(code)} desactive={!ok} />
-        <Text style={styles.note}>Essai : n’importe quel code de 6 caractères marche, rien n’est envoyé.</Text>
+        <Bouton titre={envoi.enCours ? 'Un instant…' : 'Rejoindre le groupe'} onPress={valider} desactive={!ok} />
+        {envoi.erreur ? <Text style={[styles.note, { color: '#C2410C' }]} accessibilityLiveRegion="polite">{envoi.erreur}</Text>
+          : essai ? <Text style={styles.note}>Essai : n’importe quel code de 6 caractères marche, rien n’est envoyé.</Text> : null}
       </View>
     </>
   );
@@ -582,7 +654,7 @@ function Pacte({ r, signe, bas, onTexte, onSigne, onSuite }: { r: Reponses; sign
   );
 }
 
-function Eveil({ r, h, reduit, haut, bas }: { r: Reponses; h: Animated.Value; reduit: boolean; haut: number; bas: number }) {
+function Eveil({ r, h, reduit, haut, bas, envoi, onVoir }: { r: Reponses; h: Animated.Value; reduit: boolean; haut: number; bas: number; envoi: { enCours: boolean; erreur?: string }; onVoir: () => void }) {
   const cle = cleAvatar(r);
   const avecFilm = r.sexe !== 'n' && !!FILMS[cle] && !reduit;
   const [reveil, setReveil] = useState(false);
@@ -637,7 +709,8 @@ function Eveil({ r, h, reduit, haut, bas }: { r: Reponses; h: Animated.Value; re
         </View>
       </Animated.View>
       <Animated.View style={[styles.bas, { paddingTop: 22, paddingBottom: bas, opacity: basVu }]}>
-        <Bouton titre="Voir ma semaine" onPress={() => (router.canGoBack() ? router.back() : router.replace('/aujourdhui'))} />
+        <Bouton titre={envoi.enCours ? 'On prépare ta semaine…' : 'Voir ma semaine'} onPress={onVoir} desactive={envoi.enCours} />
+        {envoi.erreur && <Text style={[styles.note, { color: '#C2410C' }]} accessibilityLiveRegion="polite">{envoi.erreur}</Text>}
       </Animated.View>
     </>
   );

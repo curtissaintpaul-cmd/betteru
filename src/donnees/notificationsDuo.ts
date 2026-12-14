@@ -58,7 +58,7 @@ function ouvrir(reponse: Notifications.NotificationResponse | null): void {
 
 // À placer sous la barre d'onglets : il faut être connecté, et le Duo chargé.
 export function useNotificationsDuo(): void {
-  const { compte } = useEtat();
+  const { compte, profil } = useEtat();
   const { actualiser: actualiserDuo } = useDuo();
   const { actualiser: actualiserEnsemble } = useEnsemble();
   const actualiser = useCallback(async () => {
@@ -71,7 +71,7 @@ export function useNotificationsDuo(): void {
   }, [actualiser]);
 
   useEffect(() => {
-    if (!compte || !NOTIFICATIONS) return;
+    if (!compte || !profil || !NOTIFICATIONS) return; // le Duo seulement : un proche n'en a pas encore
     let actif = true;
     const essayer = () => {
       if (inscrit.current === compte) return;
@@ -89,7 +89,7 @@ export function useNotificationsDuo(): void {
       actif = false;
       abonnement.remove();
     };
-  }, [compte]);
+  }, [compte, profil]);
 
   useEffect(() => {
     if (!NOTIFICATIONS) return;

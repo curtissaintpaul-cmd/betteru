@@ -5,7 +5,7 @@
 // La photo est affichée sur toute la largeur de l'écran, sans être agrandie : on la voit en
 // entier. Son bas se fond dans une version floutée d'elle-même, qui remplit le reste de l'écran.
 import { BlurView } from 'expo-blur';
-import { router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -29,9 +29,16 @@ export default function Accueil() {
   const marges = useSafeAreaInsets();
   const ecran = useWindowDimensions();
   const fond = useFond();
-  const { pret, profil: connecte } = useEtat();
+  const { pret, profil: connecte, compte, moi } = useEtat();
+  const { connexion } = useLocalSearchParams<{ connexion?: string }>();
   const [choisi, setChoisi] = useState<Profil | null>(null);
   const hauteurAffichee = Math.round(ecran.width * fond.proportion);
+
+  // Le parcours d'accueil remplace cet écran (choix de Curtis) : personne de connecté → l'accueil d'un
+  // proche ; un proche → son accueil s'il n'est pas fini, sinon Aujourd'hui. Cet écran ne reste que
+  // pour Curtis et Malaurie, et pour « J'ai déjà un compte » (/?connexion=1).
+  if (pret && !compte && connexion !== '1') return <Redirect href="/bienvenue" />;
+  if (pret && compte && !connecte) return moi ? <Redirect href={moi.accueilFini ? '/aujourdhui' : '/bienvenue'} /> : null;
 
   const entrer = () => router.replace('/aujourdhui');
   const ouvrir = (profil: Profil) => {

@@ -18,6 +18,10 @@ begin
   r := r || format('programmes : %s | ', n);
   select count(*) into n from prive.seances_de_base where prudent;
   r := r || format('versions prudentes : %s | ', n);
+  -- 0. Chaque séance donnée porte le nom d'une séance du modèle (sinon l'app n'y trouve aucun exercice).
+  select count(*) into n from prive.seances_de_base d join prive.programmes_de_base p using (cle)
+   where not (p.modele -> 'seances' ? d.seance);
+  r := r || format('séances sans nom du modèle : %s %s | ', n, case when n = 0 then 'OK' else 'ÉCHEC' end);
 
   -- 1. Fiches interdites (exercice ou variante), variante « modérée » sur une « faible », plus de 2 « modérée ».
   select count(*) into n

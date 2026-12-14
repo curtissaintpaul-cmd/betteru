@@ -10,8 +10,8 @@ import { useCallback, useId, useRef, useState } from 'react';
 import { Animated, Image, Platform, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { AVATAR, AVATAR_SPORT, POSE_COURSE, POSE_DE_ZONE, POSE_REPOS } from '../apparence/affiches';
-import { SEXE, type Profil } from '../apparence/images';
+import { AVATAR, AVATAR_SCENE, AVATAR_SPORT, PHOTO_SCENE, POSE_COURSE, POSE_DE_ZONE, POSE_REPOS, type Decor } from '../apparence/affiches';
+import type { Profil } from '../apparence/images';
 import { styleTexte, styleTitre } from '../apparence/polices';
 import { THEME } from '../apparence/themes';
 import type { Zone } from '../regles/zones';
@@ -25,6 +25,7 @@ const HALO_NEUTRE = '#7A8CB4'; // tant que la forme n'est pas donnée
 export type Scene = {
   cle: string;
   course: boolean;
+  decor: Decor; // le fond et l'avatar détouré de qui n'a pas d'avatar par sport
   zones: readonly Zone[]; // allumées sur l'avatar en muscu
   mot: string; // le mot géant derrière l'avatar
   halo: string | null; // couleur de la forme du jour (entraînement d'aujourd'hui seulement)
@@ -34,8 +35,8 @@ export type Scene = {
 
 // L'image de l'avatar : son avatar par sport s'il existe (la course telle quelle ; en muscu, la tenue avec la zone
 // principale allumée si on l'a), sinon le mannequin des exercices.
-function imageAvatar(profil: Profil, zones: readonly Zone[], course: boolean) {
-  const sport = AVATAR_SPORT[profil];
+function imageAvatar(profil: Profil | null, sexe: 'homme' | 'femme', zones: readonly Zone[], course: boolean) {
+  const sport = profil ? AVATAR_SPORT[profil] : undefined;
   if (sport) {
     const lueur = zones.map((z) => sport.lueurs.find((l) => l.zones.includes(z))).find(Boolean);
     return course ? sport.course : (lueur?.image ?? sport.muscu);
@@ -44,7 +45,7 @@ function imageAvatar(profil: Profil, zones: readonly Zone[], course: boolean) {
   // de la séance quand il y en a une. Inutile une fois les avatars par sport de Malaurie générés.
   const poses = zones.map((z) => POSE_DE_ZONE[z]);
   const pose = course ? POSE_COURSE : (poses.find((p) => p !== '126b' && p !== '46b') ?? poses[0] ?? POSE_REPOS);
-  return AVATAR[SEXE[profil]][pose];
+  return AVATAR[sexe][pose];
 }
 
 const AMPLITUDE = 0.35; // rad (~20°) : au-delà, le relief ne bouge plus
@@ -98,13 +99,14 @@ function useInclinaison() {
 }
 
 type Props = {
-  profil: Profil;
+  profil: Profil | null; // null : un proche
+  sexe: 'homme' | 'femme';
   scenes: readonly Scene[];
   actif: number;
   onActif: (i: number) => void;
 };
 
-export function SceneRelief({ profil, scenes, actif, onActif }: Props) {
+export function SceneRelief({ profil, sexe, scenes, actif, onActif }: Props) {
   const [taille, setTaille] = useState({ w: 0, h: 0 });
   const [defilX] = useState(() => new Animated.Value(0));
   const rail = useRef<ScrollViewInstance>(null);
@@ -142,7 +144,7 @@ export function SceneRelief({ profil, scenes, actif, onActif }: Props) {
           })}
         >
           {scenes.map((s, i) => (
-            <PlanScene key={s.cle} profil={profil} scene={s} i={i} w={w} h={h} defilX={defilX} inclinaison={inclinaison} />
+            <PlanScene key={s.cle} profil={profil} sexe={sexe} scene={s} i={i} w={w} h={h} defilX={defilX} inclinaison={inclinaison} />
           ))}
         </Animated.ScrollView>
       )}
@@ -168,7 +170,8 @@ export function SceneRelief({ profil, scenes, actif, onActif }: Props) {
 }
 
 type PropsScene = {
-  profil: Profil;
+  profil: Profil | null;
+  sexe: 'homme' | 'femme';
   scene: Scene;
   i: number;
   w: number;
@@ -177,7 +180,7 @@ type PropsScene = {
   inclinaison: { x: Animated.Value; y: Animated.Value };
 };
 
-function PlanScene({ profil, scene, i, w, h, defilX, inclinaison }: PropsScene) {
+function PlanScene({ profil, sexe, scene, i, w, h, defilX, inclinaison }: PropsScene) {
   const id = useId().replace(/:/g, ''); // un dégradé par dessin : deux scènes ne se volent pas leurs couleurs
   // Un plan se décale de `glisse` × largeur quand la scène quitte le centre (négatif : il traîne derrière),
   // et de `penche` points au maximum de l'inclinaison.
@@ -198,7 +201,9 @@ function PlanScene({ profil, scene, i, w, h, defilX, inclinaison }: PropsScene) 
       outputRange: [-penche, penche],
     });
 
-  const { source, proportion } = imageAvatar(profil, scene.zones, scene.course);
+  // Sans avatar par sport (proches, Malaurie) : la photo de la séance floutée derrière, son mannequin détouré devant.
+  const photo = profil && AVATAR_SPORT[profil] ? null : PHOTO_SCENE[scene.decor][sexe];
+  const { source, proportion } = photo ? AVATAR_SCENE[scene.decor][sexe] : imageAvatar(profil, sexe, scene.zones, scene.course);
   const hauteurAvatar = Math.min((h - 60) * 0.8, w * 0.92 * proportion);
   // Le mot tient toujours sur la largeur (« 8 KM » est plus long que « DOS ») : ~0,68 em par lettre en Aileron.
   const tailleMot = Math.min(210, Math.max(150, w * 0.46), (w - 24) / (0.68 * Math.max(1, scene.mot.length)));
@@ -214,9 +219,9 @@ function PlanScene({ profil, scene, i, w, h, defilX, inclinaison }: PropsScene) 
           },
         ]}
       >
-        {scene.course ? (
+        {photo || scene.course ? (
           <Image
-            source={PISTE}
+            source={photo ?? PISTE}
             blurRadius={5}
             resizeMode="cover"
             style={{
@@ -243,7 +248,8 @@ function PlanScene({ profil, scene, i, w, h, defilX, inclinaison }: PropsScene) 
       <Svg width={w} height={h + 2} style={styles.voile}>
         <Defs>
           <LinearGradient id={`voile${id}`} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={scene.course ? 0.35 : 0} />
+            {/* En haut, la date et le bonjour restent lisibles, même sur une photo sombre */}
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={photo ? 0.6 : scene.course ? 0.35 : 0} />
             <Stop offset="0.3" stopColor="#FFFFFF" stopOpacity={0} />
             <Stop offset="0.5" stopColor={THEME.fond} stopOpacity={0} />
             <Stop offset="0.68" stopColor={THEME.fond} stopOpacity={0.4} />
@@ -300,7 +306,7 @@ function PlanScene({ profil, scene, i, w, h, defilX, inclinaison }: PropsScene) 
               textAlign: 'center',
               paddingHorizontal: 12,
             },
-            scene.course ? styles.motPiste : { color: THEME.texte, opacity: 0.9 },
+            photo || scene.course ? styles.motPiste : { color: THEME.texte, opacity: 0.9 },
           ]}
         >
           {scene.mot}

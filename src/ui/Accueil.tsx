@@ -95,7 +95,9 @@ export type Action = { libelle: string; onPress: () => void; faite: boolean | nu
 export type SeanceAffichee = { sur: string; titre: string; detail: string | null; action: Action | null };
 
 type PropsAccueil = {
-  profil: Profil;
+  profil: Profil | null; // null : un proche
+  prenom: string;
+  sexe: 'homme' | 'femme';
   date: string;
   imageProfil: ImageSourcePropType;
   onProfil: () => void;
@@ -106,18 +108,18 @@ type PropsAccueil = {
   barre: Barre;
 };
 
-export function PageAccueil({ profil, date, imageProfil, onProfil, scenes, actif, onActif, seance, barre }: PropsAccueil) {
+export function PageAccueil({ profil, prenom, sexe, date, imageProfil, onProfil, scenes, actif, onActif, seance, barre }: PropsAccueil) {
   const marges = useSafeAreaInsets();
   const allerALaSuite = useContext(AllerALaSuite);
   return (
     <View style={[styles.page, { backgroundColor: THEME.fond, paddingBottom: marges.bottom + BAS }]}>
-      <SceneRelief profil={profil} scenes={scenes} actif={actif} onActif={onActif} />
+      <SceneRelief profil={profil} sexe={sexe} scenes={scenes} actif={actif} onActif={onActif} />
 
       {/* Posé sur la scène */}
       <View style={[styles.entete, { top: marges.top + 8 }]} pointerEvents="box-none">
         <View style={{ flex: 1 }} pointerEvents="none">
           <Text style={[styleTexte(13, true), { color: THEME.texteDoux }]}>{date}</Text>
-          <Text style={[styleTitre(28), { color: THEME.texte, marginTop: 2 }]}>Bonjour {profil}</Text>
+          <Text style={[styleTitre(28), { color: THEME.texte, marginTop: 2 }]}>Bonjour {prenom}</Text>
         </View>
         <Touchable libelle="Ouvrir mon profil" onPress={onProfil}>
           <Image source={imageProfil} style={[styles.profil, { borderColor: 'rgba(255,255,255,0.9)' }]} />

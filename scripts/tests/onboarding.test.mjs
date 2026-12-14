@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { basculerGene, choisir, flux, pourcent, reperes, reponse, reponsesVides, valeurAuCran, RECORDS, zonesAllumees } from '../../src/regles/onboarding.ts';
+import { basculerGene, changerDeSport, choisir, flux, peutEnregistrer, pourcent, pourLeCasier, pourLeTelephone, reperes, reponse, reponsesVides, valeurAuCran, RECORDS, zonesAllumees } from '../../src/regles/onboarding.ts';
 
 const r = (extra) => ({ ...reponsesVides(), ...extra });
 
@@ -62,4 +62,37 @@ test('règle, bulle et gênes', () => {
   assert.equal(reponse(r({ mesures: { cinq: 1695 } }), 'rec:cinq'), '28:15 min');
   assert.deepEqual(basculerGene(['Genou'], 'Aucune'), ['Aucune']);
   assert.deepEqual(basculerGene(['Aucune'], 'Genou'), ['Genou']);
+});
+
+test('garde-fou : l\'essai depuis Profil et le compte du duo n\'enregistrent jamais rien', () => {
+  assert.equal(peutEnregistrer({ essai: true, duo: true }), false); // essai depuis le Profil de Curtis ou Malaurie
+  assert.equal(peutEnregistrer({ essai: false, duo: true }), false); // ouvert sans le mot « essai », mais sur leur compte
+  assert.equal(peutEnregistrer({ essai: true, duo: false }), false);
+  assert.equal(peutEnregistrer({ essai: false, duo: false }), true); // le vrai parcours d'un proche
+});
+
+test('casier et téléphone : la santé ne part jamais au casier', () => {
+  const rep = r({ prenom: 'Léa', sexe: 'f', sport: 'route', objectif: '10k', consent: true, genes: ['Genou'], pacte: 'Moi, Léa…',
+    mesures: { cinq: 1500, longue: null, age: 34, taille: 168, poids: 60 } });
+  const casier = pourLeCasier(rep);
+  assert.deepEqual(casier.p_records, { cinq: 1500, longue: null });
+  assert.equal(casier.p_prudent, true);
+  assert.ok(!JSON.stringify(casier).match(/Genou|168|"age"|poids|taille|pacte/));
+  const tel = pourLeTelephone(rep, '2026-12-12T10:00:00.000Z');
+  assert.deepEqual(tel.sante, { genes: ['Genou'], age: 34, taille: 168, poids: 60 });
+  assert.equal(tel.pacte.texte, 'Moi, Léa…');
+  // Sans gêne (ou santé passée) : pas prudent, et rien de santé gardé si elle n'a pas été donnée.
+  assert.equal(pourLeCasier(r({ genes: ['Aucune'] })).p_prudent, false);
+  assert.equal(pourLeTelephone(r({ consent: false }), 'x').sante, null);
+});
+
+test('changer de sport efface objectif, questions des coureurs et records, garde la santé', () => {
+  const route = r({ sport: 'route', objectif: '10k', jourLong: 5, piste: true, mesures: { cinq: 1500, longue: 12, age: 30 } });
+  const muscu = changerDeSport(route, 'muscu');
+  assert.equal(muscu.sport, 'muscu');
+  assert.equal(muscu.objectif, undefined);
+  assert.equal(muscu.jourLong, undefined);
+  assert.equal(muscu.piste, undefined);
+  assert.deepEqual(muscu.mesures, { age: 30 });
+  assert.equal(changerDeSport(route, 'route'), route); // même sport : rien ne change
 });

@@ -211,7 +211,7 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
   // Commence le lundi de cette semaine : la séance du jour est là dès la fin de l'accueil.
   const choisirProgrammeDeBase = useCallback<EtatProgramme['choisirProgrammeDeBase']>(
     async ({ cle, objectif, niveau, jours, jourLong, piste }) => {
-      if (!compte) return;
+      if (!compte) throw new Error('Aucun compte connecté : le programme n’est pas enregistré.');
       const ligne = { proprietaire: compte, cle, variante: varianteDe(cle, objectif), niveau, jours, jour_long: jourLong ?? null, piste: piste ?? false, debut: lundiDe(jourLocal(new Date())), choisi_le: new Date().toISOString() };
       const { error } = await supabase.from('programme_choisi').upsert(ligne);
       if (error) throw new Error(error.message);

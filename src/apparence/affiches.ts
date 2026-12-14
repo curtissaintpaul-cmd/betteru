@@ -39,6 +39,26 @@ export const AVATAR_SPORT: Partial<Record<Profil, AvatarSport>> = {
   },
 };
 
+// Le fond d'Aujourd'hui selon la séance (Curtis, 14/12), flouté derrière l'avatar : le mannequin dans son décor, tiré du catalogue de tenues
+// (betteru-avatars/catalogue : 06 piste, 24 salle, 04 repos, 10 et 27 trail, hyrox-*). Pour qui n'a pas d'avatar par sport.
+export type Decor = 'piste' | 'trail' | 'salle' | 'hyrox' | 'repos';
+export const PHOTO_SCENE: Record<Decor, Record<'homme' | 'femme', ImageSourcePropType>> = {
+  piste: { homme: require('../../assets/images/scene/piste-homme.jpg'), femme: require('../../assets/images/scene/piste-femme.jpg') },
+  trail: { homme: require('../../assets/images/scene/trail-homme.jpg'), femme: require('../../assets/images/scene/trail-femme.jpg') },
+  salle: { homme: require('../../assets/images/scene/salle-homme.jpg'), femme: require('../../assets/images/scene/salle-femme.jpg') },
+  hyrox: { homme: require('../../assets/images/scene/hyrox-homme.jpg'), femme: require('../../assets/images/scene/hyrox-femme.jpg') },
+  repos: { homme: require('../../assets/images/scene/repos-homme.jpg'), femme: require('../../assets/images/scene/repos-femme.jpg') },
+};
+
+// Le même mannequin détouré (ChatGPT, fond transparent, 14/12) : il passe devant la photo floutée, avec le mot de la séance entre les deux.
+export const AVATAR_SCENE: Record<Decor, Record<'homme' | 'femme', Image>> = {
+  piste: { homme: { source: require('../../assets/images/scene/piste-homme-avatar.png'), proportion: 1000 / 356 }, femme: { source: require('../../assets/images/scene/piste-femme-avatar.png'), proportion: 1000 / 320 } },
+  trail: { homme: { source: require('../../assets/images/scene/trail-homme-avatar.png'), proportion: 1000 / 346 }, femme: { source: require('../../assets/images/scene/trail-femme-avatar.png'), proportion: 1000 / 318 } },
+  salle: { homme: { source: require('../../assets/images/scene/salle-homme-avatar.png'), proportion: 1000 / 360 }, femme: { source: require('../../assets/images/scene/salle-femme-avatar.png'), proportion: 1000 / 320 } },
+  hyrox: { homme: { source: require('../../assets/images/scene/hyrox-homme-avatar.png'), proportion: 1000 / 696 }, femme: { source: require('../../assets/images/scene/hyrox-femme-avatar.png'), proportion: 1000 / 476 } },
+  repos: { homme: { source: require('../../assets/images/scene/repos-homme-avatar.png'), proportion: 1000 / 482 }, femme: { source: require('../../assets/images/scene/repos-femme-avatar.png'), proportion: 1000 / 398 } },
+};
+
 export const AVATAR: Record<'homme' | 'femme', Record<Pose, Image>> = {
   homme: {
     '44a': { source: require('../../assets/images/avatar/homme-jour/44a.png'), proportion: 900 / 236 },
