@@ -40,7 +40,7 @@ import {
   type SeancePrevue,
 } from '../../regles/programme';
 import { jourLocal } from '../../regles/validation';
-import { exercicesPrincipaux, NOM_ZONE, ZONES_COURSE, zonesDeSeance } from '../../regles/zones';
+import { exercicesPrincipaux, NOM_ZONE, zonesDeSeance } from '../../regles/zones';
 import { Bloc, EcranFeuille, FilJournee, Mosaique, PageAccueil, TuileAutre, TuileForme, TuileSemaine, type Etape, type SeanceAffichee } from '../../ui/Accueil';
 import { confirmer } from '../../ui/confirmer';
 import { DefilementContexte } from '../../ui/Defilement';
@@ -106,9 +106,10 @@ export default function Aujourdhui() {
     .sort((a, b) => a.jour.localeCompare(b.jour))
     .slice(0, 2);
 
-  // Un jour sans entraînement, la première scène (la prochaine séance) montre le banc du repos (Curtis, 14/12).
-  const premiereRepos = (s: Seance | SeancePrevue) => s === entrainements[0] && s.jour !== aujourdhui && !('exemple' in s && s.exemple);
-  const fiches: Fiche[] = entrainements.map((s) => {
+  // Un jour sans entraînement a sa scène à lui, le banc, avant la prochaine séance et son vrai décor (Curtis, 14/12).
+  const premiere = entrainements[0];
+  const reposAujourdhui = !!premiere && premiere.jour !== aujourdhui && !('exemple' in premiere && premiere.exemple);
+  const fiches: Fiche[] = (reposAujourdhui ? entrainements.slice(0, 1) : entrainements).map((s) => {
     const quand = quandDe(s);
     const v = validee(s.id);
     const duJour = s.jour === aujourdhui || ('exemple' in s && s.exemple);
@@ -120,8 +121,7 @@ export default function Aujourdhui() {
         scene: {
           cle: s.id,
           course: true,
-          decor: premiereRepos(s) ? 'repos' : moi?.sport === 'trail' ? 'trail' : 'piste',
-          zones: ZONES_COURSE,
+          decor: moi?.sport === 'trail' ? 'trail' : 'piste',
           mot: km ? `${String(Math.round(km * 10) / 10).replace('.', ',')} KM` : s.duree_min ? `${s.duree_min} MIN` : 'GO',
           halo,
           choix: `${quand} · Course`,
@@ -140,7 +140,7 @@ export default function Aujourdhui() {
     const mot = zones.map((z) => NOM_ZONE[z]).sort((a, b) => a.length - b.length)[0] ?? 'Gym';
     return {
       aujourdhui: duJour,
-      scene: { cle: s.id, course: false, decor: premiereRepos(s) ? 'repos' : moi?.sport === 'hybride' ? 'hyrox' : 'salle', zones, mot: mot.toUpperCase(), halo, choix: `${quand} · Muscu`, libelle: `Ton avatar. Travaillé : ${zones.map((z) => NOM_ZONE[z]).join(', ') || 'tout le corps'}` },
+      scene: { cle: s.id, course: false, decor: moi?.sport === 'hybride' ? 'hyrox' : 'salle', mot: mot.toUpperCase(), halo, choix: `${quand} · Muscu`, libelle: `Ton avatar. Travaillé : ${zones.map((z) => NOM_ZONE[z]).join(', ') || 'tout le corps'}` },
       seance: {
         sur: [quand, s.duree_min ? `${s.duree_min} min` : '', `${nombreExercices(s)} exercices`].filter(Boolean).join(' · '),
         titre: s.titre,
@@ -150,12 +150,19 @@ export default function Aujourdhui() {
       },
     };
   });
+  if (reposAujourdhui) {
+    fiches.unshift({
+      aujourdhui: false,
+      scene: { cle: 'repos', course: false, decor: 'repos', mot: '', halo: formeVue?.couleur ?? null, choix: 'Aujourd’hui · Repos', libelle: 'Ton avatar, au repos' },
+      seance: { sur: 'Aujourd’hui · Repos', titre: 'Jour de repos', detail: `Prochaine séance : ${quandDe(premiere).toLowerCase()}`, action: null },
+    });
+  }
   // Plus rien de prévu (ou programme en route) : l'avatar seul, et on le dit.
   if (!fiches.length) {
     const chargement = programme.statut === 'chargement';
     fiches.push({
       aujourdhui: false,
-      scene: { cle: 'repos', course: false, decor: 'repos', zones: [], mot: '', halo: formeVue?.couleur ?? null, choix: '', libelle: 'Ton avatar' },
+      scene: { cle: 'repos', course: false, decor: 'repos', mot: '', halo: formeVue?.couleur ?? null, choix: '', libelle: 'Ton avatar' },
       seance: {
         sur: 'Séance du jour',
         titre: chargement ? 'Ouverture…' : 'Programme terminé',
@@ -212,7 +219,6 @@ export default function Aujourdhui() {
         rafraichir={<RefreshControl refreshing={actualisation} onRefresh={actualiser} tintColor={THEME.texteDoux} />}
         accueil={
           <PageAccueil
-            profil={profil}
             prenom={moi.prenom}
             sexe={moi.sexe}
             date={majuscule(date)}

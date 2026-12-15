@@ -1,46 +1,14 @@
-// L'avatar d'Aujourd'hui, direction « Halo » choisie par Curtis le 07/12 : le mannequin 3D des illustrations
-// d'exercices, détouré (betteru-avatars/detourer.swift), seul au centre, avec les muscles du jour allumés.
-// Une pose par zone, prise parmi les illustrations existantes ; la course a sa propre pose.
-// shortcut: poses d'exercices existantes (avec matériel, version jour seulement) ; à remplacer par les poses
-// générées (debout neutre avec une zone allumée par image, vraie foulée, versions nuit) avant l'ouverture au public.
+// Les images d'Aujourd'hui : la scène de chaque séance (fond flouté et mannequin détouré, ci-dessous), et le
+// mannequin des exercices, debout, en photo de profil d'un proche.
 import type { ImageSourcePropType } from 'react-native';
-
-import type { Zone } from '../regles/zones';
-import type { Profil } from './images';
 
 type Pose = '44a' | '126b' | '46b' | '41a' | '31a' | '28a' | '4a' | '1c';
 type Image = { source: ImageSourcePropType; proportion: number }; // proportion = hauteur / largeur
 
-export const POSE_DE_ZONE: Record<Zone, Pose> = {
-  epaules: '44a', // tirage menton, départ
-  dos: '126b', // écarté à l'élastique
-  pectoraux: '46b', // poussée à la kettlebell
-  bras: '41a', // curl, départ
-  abdos: '31a', // farmer's walk
-  fessiers: '28a', // soulevé de terre jambes tendues, départ
-  cuisses: '4a', // fente arrière, départ
-  mollets: '1c', // demi-fente sur la pointe
-};
-export const POSE_COURSE: Pose = '1c'; // en foulée, cuisses et mollets allumés
-export const POSE_REPOS: Pose = '44a'; // pas de séance : debout
-
-// L'avatar par sport (Curtis, 07/12) : une tenue pour la muscu et le CrossFit, une pour la course (déjà en foulée,
-// sans muscles allumés). En muscu, les muscles de la séance s'allument sur la tenue : une image par groupe de zones.
-// Un profil sans avatar par sport garde le mannequin des exercices ci-dessous.
-// Générés directement sur fond transparent par ChatGPT (bords propres, ombre au sol) ; le détourage du Mac faisait « autocollant ».
-type AvatarSport = { muscu: Image; course: Image; lueurs: readonly { zones: readonly Zone[]; image: Image }[] };
-export const AVATAR_SPORT: Partial<Record<Profil, AvatarSport>> = {
-  Curtis: {
-    muscu: { source: require('../../assets/images/avatar/curtis/muscu.png'), proportion: 1306 / 450 }, // sa tenue de salle
-    course: { source: require('../../assets/images/avatar/curtis/course.png'), proportion: 1448 / 546 }, // H3, sur la piste
-    lueurs: [
-      { zones: ['epaules', 'dos'], image: { source: require('../../assets/images/avatar/curtis/muscu-epaules-dos.png'), proportion: 1296 / 450 } },
-    ],
-  },
-};
+export const POSE_REPOS: Pose = '44a'; // debout
 
 // Le fond d'Aujourd'hui selon la séance (Curtis, 14/12), flouté derrière l'avatar : le mannequin dans son décor, tiré du catalogue de tenues
-// (betteru-avatars/catalogue : 06 piste, 24 salle, 04 repos, 10 et 27 trail, hyrox-*). Pour qui n'a pas d'avatar par sport.
+// (betteru-avatars/catalogue : 06 piste, 24 salle, 04 repos, 10 et 27 trail, hyrox-*). Pour tout le monde depuis le 14/12.
 export type Decor = 'piste' | 'trail' | 'salle' | 'hyrox' | 'repos';
 export const PHOTO_SCENE: Record<Decor, Record<'homme' | 'femme', ImageSourcePropType>> = {
   piste: { homme: require('../../assets/images/scene/piste-homme.jpg'), femme: require('../../assets/images/scene/piste-femme.jpg') },

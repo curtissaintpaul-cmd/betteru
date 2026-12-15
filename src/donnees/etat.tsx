@@ -10,7 +10,7 @@ import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { SEXE, type Profil } from '../apparence/images';
+import { SEXE, SPORT, type Profil } from '../apparence/images';
 import type { Charge } from '../regles/charges';
 import { profilDeAdresse } from '../regles/code';
 import type { Sport } from '../regles/onboarding';
@@ -190,7 +190,7 @@ export function EtatProvider({ children }: { children: ReactNode }) {
   );
 
   const moi = useMemo<Moi | null>(
-    () => (profil ? { prenom: profil, sexe: SEXE[profil], proche: false, accueilFini: true } : proche && proche.compte === compte ? proche.moi : null),
+    () => (profil ? { prenom: profil, sexe: SEXE[profil], proche: false, accueilFini: true, sport: SPORT[profil] } : proche && proche.compte === compte ? proche.moi : null),
     [profil, proche, compte],
   );
 

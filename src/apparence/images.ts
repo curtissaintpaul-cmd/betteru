@@ -4,6 +4,8 @@
 // Les autres images d'inspiration restent dans le dossier privé (jamais dans Git ni sur Snack).
 import { useColorScheme, type ImageSourcePropType } from 'react-native';
 
+import type { Sport } from '../regles/onboarding';
+
 export type Moment = 'jour' | 'nuit';
 
 // « flou » : la même photo, déjà floutée et réduite (≈ 6 Ko, faite une fois avec ffmpeg).
@@ -45,6 +47,8 @@ export type Profil = keyof typeof AVATARS;
 
 // Les illustrations d'exercices existent en version femme et homme (choix de Curtis, 05/12).
 export const SEXE: Record<Profil, 'femme' | 'homme'> = { Curtis: 'homme', Malaurie: 'femme' };
+// Leur sport choisit le décor d'Aujourd'hui (piste ou trail, salle ou Hyrox) ; choix de Curtis le 14/12.
+export const SPORT: Record<Profil, Sport> = { Curtis: 'route', Malaurie: 'hybride' };
 
 // Le moment suit le mode sombre de l'iPhone (réglage « Auto » validé le 27/11).
 export function useMoment(): Moment {

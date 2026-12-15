@@ -1,6 +1,6 @@
 // La scène d'Aujourd'hui en relief (prototype validé par Curtis le 08/12) : une scène par entraînement (celui du
 // jour, puis le suivant), qu'on fait glisser du doigt. Chaque scène a trois plans qui bougent à des vitesses
-// différentes : le fond (studio en muscu, piste en course), le mot géant de la séance (« DOS », « 8 KM »), l'avatar.
+// différentes : la photo de la séance floutée, le mot géant de la séance (« DOS », « 8 KM »), le mannequin détouré.
 // Les plans suivent aussi l'inclinaison du téléphone (DeviceMotion d'expo-sensors, inclus dans Expo Go).
 // Derrière l'avatar, un halo prend la couleur de la forme du jour une fois donnée.
 import * as Haptics from 'expo-haptics';
@@ -10,43 +10,24 @@ import { useCallback, useId, useRef, useState } from 'react';
 import { Animated, Image, Platform, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { AVATAR, AVATAR_SCENE, AVATAR_SPORT, PHOTO_SCENE, POSE_COURSE, POSE_DE_ZONE, POSE_REPOS, type Decor } from '../apparence/affiches';
-import type { Profil } from '../apparence/images';
+import { AVATAR_SCENE, PHOTO_SCENE, type Decor } from '../apparence/affiches';
 import { styleTexte, styleTitre } from '../apparence/polices';
 import { THEME } from '../apparence/themes';
-import type { Zone } from '../regles/zones';
 import { useMouvementReduit } from './Defilement';
 import { Touchable } from './Touchable';
 import { Verre } from './Verre';
 
-const PISTE = require('../../assets/images/scene/piste.jpg');
 const HALO_NEUTRE = '#7A8CB4'; // tant que la forme n'est pas donnée
 
 export type Scene = {
   cle: string;
   course: boolean;
-  decor: Decor; // le fond et l'avatar détouré de qui n'a pas d'avatar par sport
-  zones: readonly Zone[]; // allumées sur l'avatar en muscu
+  decor: Decor; // la photo floutée derrière et le mannequin détouré devant
   mot: string; // le mot géant derrière l'avatar
   halo: string | null; // couleur de la forme du jour (entraînement d'aujourd'hui seulement)
   choix: string; // « Aujourd’hui · Muscu »
   libelle: string; // pour VoiceOver
 };
-
-// L'image de l'avatar : son avatar par sport s'il existe (la course telle quelle ; en muscu, la tenue avec la zone
-// principale allumée si on l'a), sinon le mannequin des exercices.
-function imageAvatar(profil: Profil | null, sexe: 'homme' | 'femme', zones: readonly Zone[], course: boolean) {
-  const sport = profil ? AVATAR_SPORT[profil] : undefined;
-  if (sport) {
-    const lueur = zones.map((z) => sport.lueurs.find((l) => l.zones.includes(z))).find(Boolean);
-    return course ? sport.course : (lueur?.image ?? sport.muscu);
-  }
-  // shortcut: les poses « bras en croix avec l'élastique » et « à genoux » font schéma ; on prend une autre zone
-  // de la séance quand il y en a une. Inutile une fois les avatars par sport de Malaurie générés.
-  const poses = zones.map((z) => POSE_DE_ZONE[z]);
-  const pose = course ? POSE_COURSE : (poses.find((p) => p !== '126b' && p !== '46b') ?? poses[0] ?? POSE_REPOS);
-  return AVATAR[sexe][pose];
-}
 
 const AMPLITUDE = 0.35; // rad (~20°) : au-delà, le relief ne bouge plus
 const borne = (v: number) => Math.max(-1, Math.min(1, v));
@@ -99,14 +80,13 @@ function useInclinaison() {
 }
 
 type Props = {
-  profil: Profil | null; // null : un proche
   sexe: 'homme' | 'femme';
   scenes: readonly Scene[];
   actif: number;
   onActif: (i: number) => void;
 };
 
-export function SceneRelief({ profil, sexe, scenes, actif, onActif }: Props) {
+export function SceneRelief({ sexe, scenes, actif, onActif }: Props) {
   const [taille, setTaille] = useState({ w: 0, h: 0 });
   const [defilX] = useState(() => new Animated.Value(0));
   const rail = useRef<ScrollViewInstance>(null);
@@ -144,7 +124,7 @@ export function SceneRelief({ profil, sexe, scenes, actif, onActif }: Props) {
           })}
         >
           {scenes.map((s, i) => (
-            <PlanScene key={s.cle} profil={profil} sexe={sexe} scene={s} i={i} w={w} h={h} defilX={defilX} inclinaison={inclinaison} />
+            <PlanScene key={s.cle} sexe={sexe} scene={s} i={i} w={w} h={h} defilX={defilX} inclinaison={inclinaison} />
           ))}
         </Animated.ScrollView>
       )}
@@ -170,7 +150,6 @@ export function SceneRelief({ profil, sexe, scenes, actif, onActif }: Props) {
 }
 
 type PropsScene = {
-  profil: Profil | null;
   sexe: 'homme' | 'femme';
   scene: Scene;
   i: number;
@@ -180,7 +159,7 @@ type PropsScene = {
   inclinaison: { x: Animated.Value; y: Animated.Value };
 };
 
-function PlanScene({ profil, sexe, scene, i, w, h, defilX, inclinaison }: PropsScene) {
+function PlanScene({ sexe, scene, i, w, h, defilX, inclinaison }: PropsScene) {
   const id = useId().replace(/:/g, ''); // un dégradé par dessin : deux scènes ne se volent pas leurs couleurs
   // Un plan se décale de `glisse` × largeur quand la scène quitte le centre (négatif : il traîne derrière),
   // et de `penche` points au maximum de l'inclinaison.
@@ -201,9 +180,7 @@ function PlanScene({ profil, sexe, scene, i, w, h, defilX, inclinaison }: PropsS
       outputRange: [-penche, penche],
     });
 
-  // Sans avatar par sport (proches, Malaurie) : la photo de la séance floutée derrière, son mannequin détouré devant.
-  const photo = profil && AVATAR_SPORT[profil] ? null : PHOTO_SCENE[scene.decor][sexe];
-  const { source, proportion } = photo ? AVATAR_SCENE[scene.decor][sexe] : imageAvatar(profil, sexe, scene.zones, scene.course);
+  const { source, proportion } = AVATAR_SCENE[scene.decor][sexe];
   const hauteurAvatar = Math.min((h - 60) * 0.8, w * 0.92 * proportion);
   // Le mot tient toujours sur la largeur (« 8 KM » est plus long que « DOS ») : ~0,68 em par lettre en Aileron.
   const tailleMot = Math.min(210, Math.max(150, w * 0.46), (w - 24) / (0.68 * Math.max(1, scene.mot.length)));
@@ -219,29 +196,16 @@ function PlanScene({ profil, sexe, scene, i, w, h, defilX, inclinaison }: PropsS
           },
         ]}
       >
-        {photo || scene.course ? (
-          <Image
-            source={photo ?? PISTE}
-            blurRadius={5}
-            resizeMode="cover"
-            style={{
-              width: w + 80,
-              height: h + 80,
-              transform: [{ scale: 1.08 }],
-            }}
-          />
-        ) : (
-          <Svg width={w + 80} height={h + 80}>
-            <Defs>
-              <RadialGradient id={`studio${id}`} cx="50%" cy="42%" rx="120%" ry="75%" fx="50%" fy="42%">
-                <Stop offset="0" stopColor="#FFFFFF" />
-                <Stop offset="0.58" stopColor="#E4E9F1" />
-                <Stop offset="1" stopColor="#CDD6E6" />
-              </RadialGradient>
-            </Defs>
-            <Rect width={w + 80} height={h + 80} fill={`url(#studio${id})`} />
-          </Svg>
-        )}
+        <Image
+          source={PHOTO_SCENE[scene.decor][sexe]}
+          blurRadius={5}
+          resizeMode="cover"
+          style={{
+            width: w + 80,
+            height: h + 80,
+            transform: [{ scale: 1.08 }],
+          }}
+        />
       </Animated.View>
       {/* Le bas de la scène se fond dans la couleur de la page : aucune ligne entre la scène et la séance */}
       {/* Plein avant le bord et débordant de 2 pt : sur iPhone, le bord fractionnaire laissait voir une ligne de l'image (Curtis, 08/12) */}
@@ -249,7 +213,7 @@ function PlanScene({ profil, sexe, scene, i, w, h, defilX, inclinaison }: PropsS
         <Defs>
           <LinearGradient id={`voile${id}`} x1="0" y1="0" x2="0" y2="1">
             {/* En haut, la date et le bonjour restent lisibles, même sur une photo sombre */}
-            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={photo ? 0.6 : scene.course ? 0.35 : 0} />
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.6} />
             <Stop offset="0.3" stopColor="#FFFFFF" stopOpacity={0} />
             <Stop offset="0.5" stopColor={THEME.fond} stopOpacity={0} />
             <Stop offset="0.68" stopColor={THEME.fond} stopOpacity={0.4} />
@@ -306,7 +270,7 @@ function PlanScene({ profil, sexe, scene, i, w, h, defilX, inclinaison }: PropsS
               textAlign: 'center',
               paddingHorizontal: 12,
             },
-            photo || scene.course ? styles.motPiste : { color: THEME.texte, opacity: 0.9 },
+            styles.motPiste,
           ]}
         >
           {scene.mot}

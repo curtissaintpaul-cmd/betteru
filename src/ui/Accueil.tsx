@@ -10,7 +10,6 @@ import ReAnimated, { ZoomIn } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { Profil } from '../apparence/images';
 import { styleTexte, styleTitre } from '../apparence/polices';
 import { GRIS_FORME, THEME } from '../apparence/themes';
 import type { JourDuo } from '../regles/duo';
@@ -95,7 +94,6 @@ export type Action = { libelle: string; onPress: () => void; faite: boolean | nu
 export type SeanceAffichee = { sur: string; titre: string; detail: string | null; action: Action | null };
 
 type PropsAccueil = {
-  profil: Profil | null; // null : un proche
   prenom: string;
   sexe: 'homme' | 'femme';
   date: string;
@@ -108,12 +106,12 @@ type PropsAccueil = {
   barre: Barre;
 };
 
-export function PageAccueil({ profil, prenom, sexe, date, imageProfil, onProfil, scenes, actif, onActif, seance, barre }: PropsAccueil) {
+export function PageAccueil({ prenom, sexe, date, imageProfil, onProfil, scenes, actif, onActif, seance, barre }: PropsAccueil) {
   const marges = useSafeAreaInsets();
   const allerALaSuite = useContext(AllerALaSuite);
   return (
     <View style={[styles.page, { backgroundColor: THEME.fond, paddingBottom: marges.bottom + BAS }]}>
-      <SceneRelief profil={profil} sexe={sexe} scenes={scenes} actif={actif} onActif={onActif} />
+      <SceneRelief sexe={sexe} scenes={scenes} actif={actif} onActif={onActif} />
 
       {/* Posé sur la scène */}
       <View style={[styles.entete, { top: marges.top + 8 }]} pointerEvents="box-none">
