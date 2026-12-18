@@ -179,13 +179,21 @@ for (const { prenom, p } of programmes) {
         else {
           const lourd = estJambesLourdes(s, bibliotheque) ? ' · jambes lourdes' : '';
           md += `- ${date(jour)} : **open gym · ${s.titre}** (${s.duree_min} min · ${s.difficulte ?? 'difficulté ?'}${lourd})\n`;
-          for (const b of s.blocs) {
-            const noms = b.exercices.map((e) => {
-              const fiche = e.numero === null ? null : parNumero.get(e.numero);
-              const v = fiche && fiche.vigilance === 'moderee' && PROFILS[prenom].prudent ? ' ⚠︎' : '';
-              return `${e.nom}${e.volume ? ` ${e.volume}` : ''}${v}`;
-            });
-            md += `  - ${b.finisher ? `Finisher ${b.theme}` : b.titre}${b.format ? ` (${b.format})` : ''}${b.duree_min ? `, ${b.duree_min} min` : ''} : ${noms.join(' · ')}\n`;
+          const blocs = (liste, retrait) => {
+            for (const b of liste) {
+              const noms = b.exercices.map((e) => {
+                const fiche = e.numero === null ? null : parNumero.get(e.numero);
+                const v = fiche && fiche.vigilance === 'moderee' && PROFILS[prenom].prudent ? ' ⚠︎' : '';
+                return `${e.nom}${e.volume ? ` ${e.volume}` : ''}${v}`;
+              });
+              md += `${retrait}- ${b.finisher ? `Finisher ${b.theme}` : b.titre}${b.format ? ` (${b.format})` : ''}${b.duree_min ? `, ${b.duree_min} min` : ''} : ${noms.join(' · ')}\n`;
+            }
+          };
+          if (s.bureau) md += '  - **version salle**\n';
+          blocs(s.blocs, s.bureau ? '    ' : '  ');
+          if (s.bureau) {
+            md += `  - **version bureau** (${s.bureau.duree_min} min)\n`;
+            blocs(s.bureau.blocs, '    ');
           }
         }
       }
@@ -202,9 +210,9 @@ for (const { prenom, p } of programmes) {
   sql += `insert into public.programmes (id, proprietaire, du, au, prepare_le, resume) values (${q(p.id)}, ${qui}, ${q(p.du)}, ${q(p.au)}, ${q(p.prepare_le)}, ${q(p.resume)});\n`;
   const lignes = p.seances.map(
     (s) =>
-      `(${q(p.id)}, ${q(s.id)}, ${qui}, ${q(s.jour)}, ${q(s.nature)}, ${q(s.titre)}, ${q(s.objectif)}, ${s.duree_min ?? 'null'}, ${q(s.difficulte ?? null)}, ${s.cle}, ${q(JSON.stringify(s.blocs))}::jsonb, ${s.sortie ? `${q(JSON.stringify(s.sortie))}::jsonb` : 'null'})`,
+      `(${q(p.id)}, ${q(s.id)}, ${qui}, ${q(s.jour)}, ${q(s.nature)}, ${q(s.titre)}, ${q(s.objectif)}, ${s.duree_min ?? 'null'}, ${q(s.difficulte ?? null)}, ${s.cle}, ${q(JSON.stringify(s.blocs))}::jsonb, ${s.sortie ? `${q(JSON.stringify(s.sortie))}::jsonb` : 'null'}, ${s.bureau ? `${q(JSON.stringify(s.bureau))}::jsonb` : 'null'})`,
   );
-  sql += `insert into public.seances_prevues (programme, id, proprietaire, jour, nature, titre, objectif, duree_min, difficulte, cle, blocs, sortie) values\n${lignes.join(',\n')};\n`;
+  sql += `insert into public.seances_prevues (programme, id, proprietaire, jour, nature, titre, objectif, duree_min, difficulte, cle, blocs, sortie, bureau) values\n${lignes.join(',\n')};\n`;
   const objectifs = objectifsParPrenom[prenom] ?? [];
   if (objectifs.length) {
     const valeurs = objectifs.map((o) => `(${qui}, ${q(o.id)}, ${q(o.nom)}, ${q(o.lieu)}, ${q(o.du)}, ${q(o.au)}, ${o.distance_km ?? 'null'}, ${q(o.but)}, ${q(o.depuis)})`);

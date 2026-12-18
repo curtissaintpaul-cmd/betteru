@@ -72,7 +72,15 @@ export type SeancePrevue = {
   sortie?: Sortie | null;
   deplaceDe?: string; // posé par l'app : le jour prévu par la préparation, si l'open gym a été déplacé
   aPlusieurs?: boolean; // posé par l'app : l'open gym est remplacé par la séance commune du jour
+  // Open gym seulement : la même séance avec le matériel de la salle du bureau, en 1 h au plus
+  // (Curtis, 18/12). Absente ou null : une seule version, pas de bascule dans la séance.
+  bureau?: VersionBureau | null;
 };
+
+// Ses blocs remplacent ceux de la séance (version « salle ») quand on choisit « Bureau ». Ses
+// exercices ont leurs propres identifiants : la séance faite dit ainsi quelle version a été faite.
+export type VersionBureau = { duree_min: number; blocs: Bloc[] };
+export const DUREE_BUREAU = 60; // minutes de sport sur la pause de midi, échauffement compris
 
 export type Programme = {
   id: string;
@@ -128,8 +136,27 @@ export function lundiDe(jour: string): string {
 export type Contexte = {
   prudent: boolean;
   finisher: boolean; // finisher autorisé pour ce profil (Curtis seulement, au départ)
-  bibliotheque: readonly Pick<Exercice, 'numero' | 'famille' | 'vigilance'>[]; // la bibliothèque COMPLÈTE
+  // La bibliothèque COMPLÈTE. Avec la fiche (préparation sur le Mac), le matériel de la version
+  // bureau est contrôlé ; sans (dans l'app), il ne l'est pas.
+  bibliotheque: readonly (Pick<Exercice, 'numero' | 'famille' | 'vigilance'> & { fiche?: { materiel?: { liste: readonly string[] } } })[];
 };
+
+// Le matériel de la salle du bureau, tel que les fiches l'écrivent (banc plat, haltères de 2,5 à
+// 10 kg, poids de poignet, élastiques à poignées, tapis, rameur, vélo). Une fiche qui demande autre
+// chose (barre, kettlebell, box, disque, barre de traction…) n'entre pas dans la version bureau.
+const MATERIEL_BUREAU = new Set([
+  'aucun', 'rien : au poids du corps', 'un tapis', 'un petit tapis pour les genoux', 'un petit tapis pour les genoux (version à genoux)',
+  'un haltère', 'un petit haltère', '2 haltères', 'des haltères', '2 haltères ou 2 kettlebells', '1 kettlebell ou 1 haltère',
+  'un élastique', 'un banc', 'un banc ou une box', 'une box ou un banc', 'un mur', 'un appui', 'un appui pour la main',
+  'une barre ou un appui', 'des chaussures stables', 'des poignées pour les mains (facultatif)', 'un coussin sous le bas du dos (facultatif)',
+  'un rameur', 'un vélo',
+]);
+
+// La séance dans la version choisie : avec « bureau », ses blocs et sa durée prennent la place de
+// ceux de la salle. Sans version bureau, la séance telle quelle.
+export function enVersion<S extends SeancePrevue>(s: S, bureau: boolean): S {
+  return bureau && s.bureau ? { ...s, blocs: s.bureau.blocs, duree_min: s.bureau.duree_min } : s;
+}
 
 export type Controle = { refus: string[]; remarques: string[] };
 
@@ -258,8 +285,39 @@ export function controlerProgramme(p: Programme, ctx: Contexte): Controle {
     controlerExercices(s);
   }
 
+  // Version bureau : open gym seulement, 1 h au plus, ses propres identifiants d'exercices, et le
+  // matériel du bureau seulement (variantes comprises). Le reste des règles est vérifié plus bas.
   for (const s of p.seances) {
-    const memeJour = p.seances.filter((x) => x.jour === s.jour && x.id !== s.id && dansLeCalendrier(x));
+    if (!s.bureau) continue;
+    if (s.nature !== 'open-gym') {
+      refus.push(`${s.id} : une version bureau est réservée aux open gym.`);
+      continue;
+    }
+    if (s.bureau.duree_min > DUREE_BUREAU) refus.push(`${s.id} (bureau) : ${s.bureau.duree_min} min, la version bureau tient en ${DUREE_BUREAU} min, échauffement compris.`);
+    const salle = new Set(s.blocs.flatMap((b) => b.exercices.map((e) => e.id)));
+    for (const e of s.bureau.blocs.flatMap((b) => b.exercices)) {
+      if (salle.has(e.id)) refus.push(`${s.id} (bureau) · ${e.nom} : identifiant ${e.id} déjà pris par la version salle.`);
+      for (const x of [e, e.facile, e.dure]) {
+        if (!x) continue;
+        if (x.numero === null) {
+          remarques.push(`${s.id} (bureau) · ${x.nom} : ajout du coach, matériel à vérifier.`);
+          continue;
+        }
+        const liste = parNumero.get(x.numero)?.fiche?.materiel?.liste;
+        const manque = liste?.filter((m) => !MATERIEL_BUREAU.has(m.trim().toLowerCase()));
+        if (manque?.length) refus.push(`${s.id} (bureau) · ${x.nom} : demande ${manque.join(', ')}, absent de la salle du bureau.`);
+      }
+    }
+  }
+
+  // Chaque open gym est contrôlé tel quel, puis dans sa version bureau, avec les mêmes règles.
+  const versions = p.seances.flatMap((s) =>
+    s.nature === 'open-gym' && s.bureau
+      ? [{ s, id: s.id }, { s: { ...enVersion(s, true), id: `${s.id} (bureau)`, bureau: null }, id: s.id }]
+      : [{ s, id: s.id }],
+  );
+  for (const { s, id } of versions) {
+    const memeJour = p.seances.filter((x) => x.jour === s.jour && x.id !== id && dansLeCalendrier(x));
     if (s.nature !== 'open-gym' && s.nature !== 'commune') continue;
     // Une séance commune remplace un open gym : mêmes règles de contenu. Les règles du jour (jour
     // double, veille de course clé…) sont appliquées par l'app le jour où on y va ensemble.

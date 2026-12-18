@@ -16,9 +16,10 @@ export type Brouillon = {
   // Variante choisie (#91), par identifiant d'exercice. La dure est signée : on n'en revient pas.
   variantes: Readonly<Record<string, NiveauVariante>>;
   douleurs: readonly string[]; // exercices arrêtés pour une vraie douleur : elle passe avant le pacte
+  bureau: boolean; // version bureau choisie (open gym qui en a une, Curtis 18/12) ; sinon la salle
 };
 
-export const BROUILLON_VIDE: Brouillon = { commenceLe: null, cochees: [], charges: {}, variantes: {}, douleurs: [] };
+export const BROUILLON_VIDE: Brouillon = { commenceLe: null, cochees: [], charges: {}, variantes: {}, douleurs: [], bureau: false };
 
 const memoire = new Map<string, Brouillon>();
 const lus = new Set<string>();
@@ -53,6 +54,7 @@ function lireTexte(texte: string): Brouillon | null {
           ? Object.fromEntries(Object.entries(b.variantes).filter(([, v]) => v === 'facile' || v === 'dure'))
           : {},
       douleurs: Array.isArray(b.douleurs) ? b.douleurs.filter((c) => typeof c === 'string') : [],
+      bureau: b.bureau === true,
     };
   } catch {
     return null;

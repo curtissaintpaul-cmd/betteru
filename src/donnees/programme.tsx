@@ -61,7 +61,7 @@ async function dernierProgramme(): Promise<Programme | null> {
 async function seancesDe(programmeId: string): Promise<SeancePrevue[]> {
   const { data, error } = await supabase
     .from('seances_prevues')
-    .select('id, jour, nature, titre, objectif, duree_min, difficulte, cle, blocs, sortie')
+    .select('id, jour, nature, titre, objectif, duree_min, difficulte, cle, blocs, sortie, bureau')
     .eq('programme', programmeId)
     .order('jour');
   if (error) throw new Error(error.message);

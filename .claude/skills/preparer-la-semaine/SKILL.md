@@ -36,7 +36,7 @@ Avec `execute_sql` (lecture seule), exporte les tables `profils`, `seances_faite
 - La bibliothèque : `assets/prive/bibliotheque/exercices.json` (numéro, famille, vigilance, fiche) et `inspirations.json`.
 
 ### 3. Demander à Curtis ce qui change cette semaine
-Une seule question groupée (AskUserQuestion) : cours coachés toujours mercredi et vendredi pour les deux ? un imprévu, une gêne, un jour où l'un de vous ne peut pas ? du temps en moins ? Sans réponse particulière, garde le rythme habituel.
+Une seule question groupée (AskUserQuestion) : cours coachés toujours mercredi et vendredi pour les deux ? un imprévu, une gêne, un jour où l'un de vous ne peut pas ? pour Curtis, des jours de télétravail ? du temps en moins ? Sans réponse particulière, garde le rythme habituel.
 
 ### 4. Écrire le programme
 Dossier : `assets/prive/programmes/<lundi de départ>/` avec `curtis.json` et `malaurie.json`, au format `Programme` de `src/regles/programme.ts` (sans `id`) : `du` (le lundi qui suit), `au` (= du + 27 jours), `prepare_le` (maintenant, ISO), `resume`, `seances`.
@@ -60,6 +60,14 @@ Dossier : `assets/prive/programmes/<lundi de départ>/` avec `curtis.json` et `m
   Les exercices pointent vers leur fiche (`numero`), avec leur volume et leur source. Pioche dans les séances T/V et adapte-les. Respecte les objectifs de chacun (section 2 du PRD).
   Écris le repos entre les séries (`repos`, « 60 s ») et entre deux exercices du bloc (`repos_entre` sur le bloc) ; même règle de source que le volume. L'app les affiche sous chaque exercice, avec un décompte au toucher.
   Quand la bibliothèque le permet, ajoute une variante plus facile et une plus dure pour le même temps (`facile`, `dure` sur l'exercice : `{ numero, nom, source, volume?, note? }`, sans volume elle garde celui de l'exercice). Le contrôle et la base les vérifient comme l'exercice prévu, prudence comprise : pour un profil prudent, jamais plus risquées que lui (pas de « modérée » à la place d'une « faible »).
+- **Version bureau des open gym de Curtis (choix de Curtis, 18/12)** : depuis le 14/12, Curtis travaille au bureau et fait souvent son open gym sur la pause de midi (1 h 30, dont **1 h de sport** ; le reste pour manger et se doucher). Chaque open gym de Curtis existe donc en deux versions de la même séance, et il choisit dans l'app avec le bouton « Salle / Bureau » en haut de la séance :
+  - la version **salle** (la séance normale : `blocs`, `duree_min`), avec toute la salle de CrossFit ;
+  - la version **bureau**, dans `bureau: { duree_min, blocs }` sur la séance : **60 minutes au plus, échauffement et finisher compris**, et **seulement le matériel de la salle du bureau** : un banc plat, des haltères (paires de 2,5 / 3,5 / 5 / 7,5 / 10 kg), des poids de poignet (0,45 / 0,8 / 1,2 kg), des élastiques à poignées (léger, moyen, fort), un tapis, un rameur, un vélo. Pas de barre, de disque, de kettlebell, de box, de barre de traction, d'anneaux, de SkiErg ni de corde. Pas d'haltère de plus de 10 kg : compense par le tempo, les reps ou l'unilatéral, et dis-le dans la `note`.
+  - Même objectif, même difficulté, mêmes muscles travaillés que la salle, autant que possible ; mêmes règles que tout open gym (minutes des blocs dont la somme fait `duree_min`, repos, variantes `facile`/`dure` au matériel du bureau, finisher de 10 min).
+  - Identifiants des exercices de la version bureau : `<id séance>-b<n>` (jamais ceux de la salle) : la séance faite dit ainsi quelle version a été faite. À l'étape 2, une charge dont l'`exercice_id` finit par `-b<n>` a été faite au bureau, avec des haltères de 10 kg au plus : ne la compare pas à une charge de la salle.
+  - Le contrôle refuse une version bureau de plus de 60 min, une fiche dont le matériel n'est pas dans la liste du bureau (variantes comprises), un identifiant déjà pris par la salle ; un « ajout du coach » y est signalé « matériel à vérifier » : vérifie-le toi-même.
+  - Le jeudi, la pause de midi sert au footing : l'open gym du jeudi se fait le soir à la salle ou en version courte. Sa version bureau suit la même règle de jour double (30 min au plus). Jours de télétravail (24-25/12, 31/12-01/01, puis à demander à Curtis) : la version bureau reste écrite, il choisira.
+  - Pas de version bureau pour Malaurie ni pour les proches pour l'instant (« voir comment ça rend »).
 - **Finisher de Curtis** : chaque open gym finit par un bloc `finisher: true`, `theme` parmi abdos, dos, isométrie et mobilité, `format` « 10 min … ». Le thème change d'une séance à l'autre.
 - **Récupération de la semaine** : pour chacun, une séance `nature: "recuperation"`, rangée au lundi de sa semaine, proposée par l'app quand la forme du jour est « pas bien ». Mobilité douce seulement (fiches de la famille mobilité, permises au profil), 15 à 30 min, `difficulte: "facile"`, sans finisher, minutes du bloc écrites. Identifiant `recup-AAAA-MM-JJ`. Pioche dans T11, T13 ou V04 ; laisse de côté les fiches inconnues ou fortes.
 - **Séances communes de la semaine (« On y va ensemble », choix de Curtis du 01/12)** : pour chacun, deux séances `nature: "commune"`, rangées au lundi de leur semaine, identifiants `commune-a-AAAA-MM-JJ` et `commune-b-AAAA-MM-JJ` (le lundi). Elles n'ajoutent JAMAIS de séance : l'app s'en sert seulement quand deux personnes ou plus vont ensemble à l'open gym, à la place d'un open gym déjà prévu (A la première fois de la semaine, B la deuxième). Donc :
@@ -78,7 +86,7 @@ Dossier : `assets/prive/programmes/<lundi de départ>/` avec `curtis.json` et `m
 ### 6. Faire valider par Curtis
 Montre-lui le résumé (`resume.md`), en clair :
 - ce qui change ;
-- les open gym de chacun ;
+- les open gym de chacun (pour Curtis, la version salle et la version bureau) ;
 - les séances communes A et B de la semaine (ce que fait chacun) ;
 - les remarques du contrôle.
 

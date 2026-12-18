@@ -50,7 +50,7 @@ const THEMES: Record<string, string> = { abdos: 'abdos', dos: 'dos', isometrie: 
 
 export default function EcranSeance() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { seance, adaptation, aujourdhui: duJour } = useSeanceDuJour(id);
+  const { seance, complete, adaptation, aujourdhui: duJour } = useSeanceDuJour(id);
   const marges = useSafeAreaInsets();
   const { compte, validations } = useEtat();
   const aujourdhui = jourLocal(new Date());
@@ -150,6 +150,17 @@ export default function EcranSeance() {
   // La variante dure seulement sur la séance complète : pas quand la forme du jour l'a allégée.
   const dureProposee = !adaptation || adaptation.version === 'complete';
 
+  // Bureau ou salle (Curtis, 18/12) : tous les exercices changent d'un coup, tant que rien n'est fait.
+  // Les variantes choisies (repérées par exercice) ne suivent pas : on repart de la séance prévue.
+  const bureau = brouillon.bureau;
+  const choisirLieu = (versBureau: boolean) => {
+    if (versBureau === bureau || !rienFait) return;
+    Haptics.selectionAsync();
+    setOuverte(null);
+    setRepos(null);
+    modifier((b) => ({ ...b, bureau: versBureau, variantes: {} }));
+  };
+
   const commencer = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     modifier((b) => ({ ...b, commenceLe: b.commenceLe ?? new Date().toISOString() }));
@@ -182,6 +193,25 @@ export default function EcranSeance() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.barreHaut}>
+          {complete?.bureau ? (
+            <Verre theme={THEME} rayon={22} liquide style={[styles.lieux, !rienFait && { opacity: 0.6 }]}>
+              {([['Salle', false], ['Bureau', true]] as const).map(([nom, versBureau]) => {
+                const choisi = bureau === versBureau;
+                return (
+                  <Touchable
+                    key={nom}
+                    libelle={rienFait || choisi ? `Version ${nom.toLowerCase()}` : `Version ${nom.toLowerCase()} : plus possible, la séance a commencé`}
+                    choisi={choisi}
+                    desactive={!rienFait && !choisi}
+                    onPress={() => choisirLieu(versBureau)}
+                    style={[styles.lieu, choisi && { backgroundColor: THEME.accent }]}
+                  >
+                    <Text style={[styleTexte(15, true), { color: choisi ? THEME.surAccent : THEME.texte }]}>{nom}</Text>
+                  </Touchable>
+                );
+              })}
+            </Verre>
+          ) : null}
           <Touchable libelle="Fermer la séance" onPress={() => router.back()}>
             <Verre theme={THEME} rayon={22} liquide style={styles.rond}>
               <Icone nom="x" couleur={THEME.texte} taille={20} />
@@ -428,7 +458,9 @@ function TitreBloc({ bloc }: { bloc: Bloc }) {
 const styles = StyleSheet.create({
   page: { flex: 1 },
   centre: { justifyContent: 'center', alignItems: 'center' },
-  barreHaut: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 12 },
+  barreHaut: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 12, marginBottom: 12 },
+  lieux: { flexDirection: 'row', height: 44, padding: 4, marginRight: 'auto' },
+  lieu: { minWidth: 84, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
   rond: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   etiquette: { height: 20, justifyContent: 'center' },
   adaptation: { marginTop: 14, paddingHorizontal: 16, paddingVertical: 14 },

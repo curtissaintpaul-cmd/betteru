@@ -14,9 +14,10 @@ import { AppState } from 'react-native';
 
 import { aNoter, estBlocDeTravail } from '../regles/charges';
 import { adapterSeance, type Adaptation, type FormeDuJour } from '../regles/forme';
-import { recuperationDe } from '../regles/programme';
+import { enVersion, recuperationDe } from '../regles/programme';
 import { jourLocal } from '../regles/validation';
 import { useBibliotheque } from './bibliotheque';
+import { cleBrouillon, useBrouillon } from './brouillon';
 import { useEtat } from './etat';
 import { lireForme, rangerForme } from './poche';
 import { useProgramme } from './programme';
@@ -85,7 +86,7 @@ export function useForme(): EtatForme {
 
 export type SeanceDuJour = {
   seance: Seance | undefined; // la version à faire (complète si rien ne l'adapte)
-  complete: Seance | undefined; // celle du programme
+  complete: Seance | undefined; // celle du programme, dans la version choisie (bureau ou salle)
   adaptation: Adaptation | null; // null : pas aujourd'hui, ou séance d'exemple
   aujourdhui: boolean;
 };
@@ -94,8 +95,13 @@ export function useSeanceDuJour(id: string | undefined): SeanceDuJour {
   const { programme } = useProgramme();
   const bibliotheque = useBibliotheque();
   const { forme, jour } = useForme();
+  const { compte } = useEtat();
+  // Version bureau ou salle (Curtis, 18/12) : choisie dans la séance, gardée dans son brouillon.
+  const [brouillon] = useBrouillon(compte && id ? cleBrouillon(compte, id, jour) : null);
+  const bureau = brouillon.bureau;
   return useMemo(() => {
-    const complete = trouverSeance(id, programme);
+    const trouvee = trouverSeance(id, programme);
+    const complete = trouvee && enVersion(trouvee, bureau);
     const aujourdhui = complete !== undefined && !complete.exemple && complete.jour === jour;
     if (!complete || !aujourdhui) return { seance: complete, complete, adaptation: null, aujourdhui };
     const fiche = (numero: number) => {
@@ -111,5 +117,5 @@ export function useSeanceDuJour(id: string | undefined): SeanceDuJour {
     // Repos conseillé sans récupération prévue : on garde la séance sous la main, au cas où.
     const seance = adaptation.seance ? { ...adaptation.seance, exemple: false } : complete;
     return { seance, complete, adaptation, aujourdhui };
-  }, [id, programme, bibliotheque, forme, jour]);
+  }, [id, programme, bibliotheque, forme, jour, bureau]);
 }
