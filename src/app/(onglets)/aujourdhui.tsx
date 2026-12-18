@@ -12,8 +12,7 @@ import { Animated as AnimatedRN, Image, RefreshControl, StyleSheet, Text, View }
 import Animated, { FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AVATAR, POSE_REPOS } from '../../apparence/affiches';
-import { AVATARS } from '../../apparence/images';
+import { imageDeMoi, imageDuo } from '../../apparence/images';
 import { MUSCLES_EXERCICE } from '../../apparence/muscles';
 import { styleTexte, styleTitre } from '../../apparence/polices';
 import { FORME_DE_COULEUR, FORMES, THEME } from '../../apparence/themes';
@@ -222,7 +221,7 @@ export default function Aujourdhui() {
             prenom={moi.prenom}
             sexe={moi.sexe}
             date={majuscule(date)}
-            imageProfil={profil ? AVATARS[profil] : AVATAR[moi.sexe][POSE_REPOS].source}
+            imageProfil={imageDeMoi(profil, moi)}
             onProfil={() => router.push('/profil')}
             scenes={fiches.map((f) => f.scene)}
             actif={Math.min(actif, fiches.length - 1)}
@@ -231,7 +230,7 @@ export default function Aujourdhui() {
             barre={{
               forme: { couleur: formeVue?.couleur ?? null, titre: formeVue?.titre ?? 'Ta forme' },
               semaine: prevues ? `Semaine ${semaine.faites}/${prevues}` : `Semaine ${semaine.faites}`,
-              autre: duo.autre && faitesAutre !== null ? { image: AVATARS[duo.autre.prenom], prenom: duo.autre.prenom, nombre: faitesAutre } : null,
+              autre: duo.autre && faitesAutre !== null ? { image: imageDuo(duo.autre.prenom, duo.autre.portrait), prenom: duo.autre.prenom, nombre: faitesAutre } : null,
             }}
           />
         }
@@ -285,7 +284,7 @@ function TuileDeLAutre() {
   return (
     <TuileAutre
       prenom={autre.prenom}
-      image={AVATARS[autre.prenom]}
+      image={imageDuo(autre.prenom, autre.portrait)}
       ligne={derniere ? `${derniere.type ?? 'Séance'} faite · ${quandEnClair(derniere.noteeLe, new Date())}` : 'Pas encore de séance'}
       phrases={seance ? [...PHRASES_APRES_SEANCE].sort((a, b) => a.length - b.length).slice(0, 2) : []} // les plus courtes : la tuile est étroite
       envoye={envoye?.texte ?? null}
@@ -318,7 +317,7 @@ function BulleMot() {
       <View style={{ flex: 1 }}>
         <Touchable libelle={`Ouvrir le Duo : message de ${autre.prenom}`} onPress={ouvrir}>
           <View style={styles.ligne}>
-            <Image source={AVATARS[autre.prenom]} style={styles.avatarBulle} />
+            <Image source={imageDuo(autre.prenom, autre.portrait)} style={styles.avatarBulle} />
             <View style={{ flex: 1 }}>
               <Text style={[styleTexte(12), { color: 'rgba(255,255,255,0.62)' }]} numberOfLines={1}>
                 {`${autre.prenom} t’encourage${aVoir.length > 1 ? ` · ${aVoir.length - 1} autre${aVoir.length > 2 ? 's' : ''}` : ''}`}

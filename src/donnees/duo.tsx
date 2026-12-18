@@ -10,7 +10,7 @@ import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import type { Profil } from '../apparence/images';
+import { estPortrait, type Portrait, type Profil } from '../apparence/images';
 import { conversation, DEBUT_DUO, filActivite, nonVus, seanceAEncourager, texteEnvoyable, type Activite, type Encouragement } from '../regles/duo';
 import { jourLocal } from '../regles/validation';
 import { useEtat } from './etat';
@@ -20,7 +20,7 @@ import { synchroniser } from './synchro';
 
 const RELECTURE = 60_000; // ms entre deux relectures quand l'app est ouverte
 
-export type Autre = { id: string; prenom: Profil };
+export type Autre = { id: string; prenom: Profil; portrait?: Portrait | null };
 
 export type EtatDuo = {
   statut: 'chargement' | 'pret' | 'hors-ligne';
@@ -101,7 +101,7 @@ export function DuoProvider({ children }: { children: ReactNode }) {
         await synchroniser(proprietaire).catch(() => undefined);
         const depuis = DEBUT_DUO;
         const [profils, vitrine, messages] = await Promise.all([
-          supabase.from('profils').select('id, prenom'),
+          supabase.from('profils').select('id, prenom, portrait'),
           supabase
             .from('duo')
             .select('id, proprietaire, jour, faite, type, duree_min, bien_passee, notee_le')
@@ -115,7 +115,7 @@ export function DuoProvider({ children }: { children: ReactNode }) {
         if (compteActuel.current !== proprietaire) return;
 
         const ligneAutre = (profils.data ?? []).find((p) => p.id !== proprietaire);
-        const autre: Autre | null = ligneAutre ? { id: ligneAutre.id as string, prenom: ligneAutre.prenom as Profil } : null;
+        const autre: Autre | null = ligneAutre ? { id: ligneAutre.id as string, prenom: ligneAutre.prenom as Profil, portrait: estPortrait(ligneAutre.portrait) ? ligneAutre.portrait : null } : null;
         if (autre) await rangerReglage(cleAutre(proprietaire), JSON.stringify(autre));
         await rangerVitrine(proprietaire, (vitrine.data as LigneVitrine[]).map(versActivite));
         for (const m of messages.data ?? []) {

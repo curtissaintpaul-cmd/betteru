@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AVATARS } from '../apparence/images';
+import { imageDuo } from '../apparence/images';
 import { styleTexte, styleTitre } from '../apparence/polices';
 import { THEME } from '../apparence/themes';
 import { useDuo } from '../donnees/duo';
@@ -52,7 +52,7 @@ export default function Ecrire() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.barreHaut}>
-          {autre && <Image source={AVATARS[autre.prenom]} style={styles.avatar} />}
+          {autre && <Image source={imageDuo(autre.prenom, autre.portrait)} style={styles.avatar} />}
           <Text style={[styleTitre(28), { color: THEME.texte, flex: 1 }]} numberOfLines={1}>
             Pour {prenom}
           </Text>

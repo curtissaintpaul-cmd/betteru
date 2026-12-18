@@ -10,7 +10,7 @@ import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { SEXE, SPORT, type Profil } from '../apparence/images';
+import { estPortrait, SEXE, SPORT, type Portrait, type Profil } from '../apparence/images';
 import type { Charge } from '../regles/charges';
 import { profilDeAdresse } from '../regles/code';
 import type { Sport } from '../regles/onboarding';
@@ -29,8 +29,10 @@ const NOUVEL_ESSAI = 20_000; // ms entre deux essais d'envoi quand le réseau ma
 
 // Qui est connecté, pour l'affichage : Curtis ou Malaurie (le duo), ou un proche lu dans le casier
 // (gardé aussi dans la poche, pour s'ouvrir sans réseau). accueilFini : le proche a fini l'accueil.
-export type Moi = { prenom: string; sexe: 'homme' | 'femme'; proche: boolean; accueilFini: boolean; sport?: Sport };
+// portrait : choisi dans Profil, gardé au casier et vu du groupe ; null = celui par défaut (voir images.ts).
+export type Moi = { prenom: string; sexe: 'homme' | 'femme'; proche: boolean; accueilFini: boolean; sport?: Sport; portrait?: Portrait | null };
 const cleMoi = (compte: string) => `moi|${compte}`;
+const clePortrait = (compte: string) => `portrait|${compte}`;
 
 type Etat = {
   pret: boolean; // la session de l'iPhone a été lue
@@ -42,6 +44,7 @@ type Etat = {
   entrer: (profil: Profil, code: string, premiereFois: boolean) => Promise<ResultatEntree>;
   rejoindre: (invitation: string) => Promise<ResultatEntree>;
   finirAccueil: (prenom: string, sexe: 'homme' | 'femme', sport?: Sport) => Promise<void>;
+  choisirPortrait: (portrait: Portrait | null) => Promise<void>; // rejette si le casier refuse ou sans réseau
   ajouterValidation: (validation: Validation, complements: Complements) => Promise<void>;
 };
 
@@ -57,6 +60,7 @@ export function EtatProvider({ children }: { children: ReactNode }) {
   const [pret, setPret] = useState(false);
   const [poche, setPoche] = useState<Poche>({ proprietaire: null, lignes: [] });
   const [proche, setProche] = useState<{ compte: string; moi: Moi } | null>(null);
+  const [portrait, setPortrait] = useState<{ compte: string; portrait: Portrait | null } | null>(null);
 
   const compte = session?.user.id ?? null;
   const profil = profilDeAdresse(session?.user.email) ?? null;
@@ -95,6 +99,35 @@ export function EtatProvider({ children }: { children: ReactNode }) {
       actif = false;
     };
   }, [compte, profil]);
+
+  // Le portrait de chacun (duo ou proche) : la poche d'abord, pour s'ouvrir sans réseau, puis le casier.
+  useEffect(() => {
+    if (!compte) return;
+    let actif = true;
+    (async () => {
+      const garde = await lireReglage(clePortrait(compte)).catch(() => null);
+      if (actif && garde !== null) setPortrait({ compte, portrait: estPortrait(garde) ? garde : null });
+      const { data, error } = await supabase.from('profils').select('portrait').eq('id', compte).maybeSingle();
+      if (error || !data) return void (error && console.warn(`Portrait non relu : ${error.message}`));
+      const lu = estPortrait(data.portrait) ? data.portrait : null;
+      await rangerReglage(clePortrait(compte), lu ?? '').catch(() => undefined);
+      if (actif) setPortrait({ compte, portrait: lu });
+    })();
+    return () => {
+      actif = false;
+    };
+  }, [compte]);
+
+  const choisirPortrait = useCallback(
+    async (choisi: Portrait | null) => {
+      if (!compte) throw new Error('Aucun compte connecté');
+      const { error } = await supabase.rpc('choisir_portrait', { p_portrait: choisi });
+      if (error) throw new Error(error.message);
+      await rangerReglage(clePortrait(compte), choisi ?? '').catch(() => undefined);
+      setPortrait({ compte, portrait: choisi });
+    },
+    [compte],
+  );
 
   const relire = useCallback(async (proprietaire: string) => {
     const lignes = await lire(proprietaire);
@@ -189,14 +222,14 @@ export function EtatProvider({ children }: { children: ReactNode }) {
     [compte, envoyer],
   );
 
-  const moi = useMemo<Moi | null>(
-    () => (profil ? { prenom: profil, sexe: SEXE[profil], proche: false, accueilFini: true, sport: SPORT[profil] } : proche && proche.compte === compte ? proche.moi : null),
-    [profil, proche, compte],
-  );
+  const moi = useMemo<Moi | null>(() => {
+    const base = profil ? { prenom: profil, sexe: SEXE[profil], proche: false, accueilFini: true, sport: SPORT[profil] } : proche && proche.compte === compte ? proche.moi : null;
+    return base && { ...base, portrait: portrait?.compte === compte ? portrait.portrait : null };
+  }, [profil, proche, compte, portrait]);
 
   const valeur = useMemo<Etat>(
-    () => ({ pret, profil, moi, compte, validations: lignes, enAttente, entrer, rejoindre, finirAccueil, ajouterValidation }),
-    [pret, profil, moi, compte, lignes, enAttente, entrer, rejoindre, finirAccueil, ajouterValidation],
+    () => ({ pret, profil, moi, compte, validations: lignes, enAttente, entrer, rejoindre, finirAccueil, choisirPortrait, ajouterValidation }),
+    [pret, profil, moi, compte, lignes, enAttente, entrer, rejoindre, finirAccueil, choisirPortrait, ajouterValidation],
   );
 
   return <EtatContexte.Provider value={valeur}>{children}</EtatContexte.Provider>;

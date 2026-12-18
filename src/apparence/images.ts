@@ -50,6 +50,33 @@ export const SEXE: Record<Profil, 'femme' | 'homme'> = { Curtis: 'homme', Malaur
 // Leur sport choisit le décor d'Aujourd'hui (piste ou trail, salle ou Hyrox) ; choix de Curtis le 14/12.
 export const SPORT: Record<Profil, Sport> = { Curtis: 'route', Malaurie: 'hybride' };
 
+// Les portraits de profil (choix de Curtis, 18/12) : le mannequin des scènes d'Aujourd'hui en buste,
+// générés par ChatGPT (betteru-avatars/portraits.py). Aucun visage réel : le casier ne garde que le nom.
+export const PORTRAITS = {
+  'piste-homme': require('../../assets/images/portrait/piste-homme.jpg'),
+  'piste-femme': require('../../assets/images/portrait/piste-femme.jpg'),
+  'trail-homme': require('../../assets/images/portrait/trail-homme.jpg'),
+  'trail-femme': require('../../assets/images/portrait/trail-femme.jpg'),
+  'salle-homme': require('../../assets/images/portrait/salle-homme.jpg'),
+  'salle-femme': require('../../assets/images/portrait/salle-femme.jpg'),
+  'hyrox-homme': require('../../assets/images/portrait/hyrox-homme.jpg'),
+  'hyrox-femme': require('../../assets/images/portrait/hyrox-femme.jpg'),
+} satisfies Record<string, ImageSourcePropType>;
+export type Portrait = keyof typeof PORTRAITS;
+export const estPortrait = (valeur: unknown): valeur is Portrait => typeof valeur === 'string' && Object.hasOwn(PORTRAITS, valeur);
+
+const DECOR_PORTRAIT: Record<Sport, string> = { route: 'piste', trail: 'trail', muscu: 'salle', hybride: 'hyrox' };
+export const portraitParDefaut = (sport: Sport | undefined, sexe: 'homme' | 'femme') => `${DECOR_PORTRAIT[sport ?? 'route']}-${sexe}` as Portrait;
+
+// Curtis ou Malaurie : le portrait choisi, sinon leur avatar dessiné (choix de Curtis, 18/12).
+export const imageDuo = (prenom: Profil, portrait?: Portrait | null): ImageSourcePropType => (portrait ? PORTRAITS[portrait] : AVATARS[prenom]);
+
+// Soi : le portrait choisi, sinon l'avatar dessiné du duo, sinon celui de son sport et de son sexe.
+export function imageDeMoi(profil: Profil | null, moi: { sexe: 'homme' | 'femme'; sport?: Sport; portrait?: Portrait | null }): ImageSourcePropType {
+  if (profil) return imageDuo(profil, moi.portrait);
+  return PORTRAITS[moi.portrait ?? portraitParDefaut(moi.sport, moi.sexe)];
+}
+
 // Le moment suit le mode sombre de l'iPhone (réglage « Auto » validé le 27/11).
 export function useMoment(): Moment {
   return useColorScheme() === 'dark' ? 'nuit' : 'jour';

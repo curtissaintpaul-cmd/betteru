@@ -1,12 +1,13 @@
 // Feuille Profil (PRD, section 10 : « Profil en rond en haut »), ouverte en touchant sa photo sur
-// Aujourd'hui. Pour l'instant : le rappel du matin (marche/arrêt, heure au quart d'heure) et
-// « Changer de profil ». Les réglages restent sur cet iPhone.
+// Aujourd'hui : le portrait (gardé au casier, vu du groupe), le rappel du matin (marche/arrêt, heure au
+// quart d'heure, gardé sur cet iPhone) et « Changer de profil ».
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { Alert, Image, StyleSheet, Switch, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Image, ScrollView, StyleSheet, Switch, Text, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AVATARS } from '../apparence/images';
+import { AVATARS, imageDeMoi, PORTRAITS, portraitParDefaut, type Portrait } from '../apparence/images';
 import { styleTexte, styleTitre } from '../apparence/polices';
 import { THEME } from '../apparence/themes';
 import { useEtat } from '../donnees/etat';
@@ -22,7 +23,8 @@ const BORDURE = 'rgba(12,13,16,0.14)';
 
 export default function FeuilleProfil() {
   const marges = useSafeAreaInsets();
-  const { profil, moi } = useEtat();
+  const { profil, moi, choisirPortrait } = useEtat();
+  const [choix, setChoix] = useState<Portrait | null | undefined>(undefined); // affiché tout de suite, avant la réponse du casier
   const { programme } = useProgramme();
   const { reglage, autorisation, changer } = useRappel();
 
@@ -63,6 +65,21 @@ export default function FeuilleProfil() {
     ]);
   };
 
+  // Le duo garde son avatar dessiné par défaut (null) ; un proche a par défaut le portrait de son sport.
+  const portraitActuel = choix !== undefined ? choix : (moi?.portrait ?? (profil || !moi ? null : portraitParDefaut(moi.sport, moi.sexe)));
+  const autreSexe = moi?.sexe === 'femme' ? 'homme' : 'femme';
+  const portraits = (Object.keys(PORTRAITS) as Portrait[]).sort((a, b) => Number(a.endsWith(autreSexe)) - Number(b.endsWith(autreSexe)));
+  const choisir = async (portrait: Portrait | null) => {
+    if (portrait === portraitActuel) return;
+    setChoix(portrait);
+    try {
+      await choisirPortrait(portrait);
+    } catch {
+      setChoix(undefined);
+      Alert.alert('Portrait non changé', 'Le casier ne répond pas. Vérifie le réseau et réessaie.');
+    }
+  };
+
   const changerDeProfil = () => {
     if (router.canDismiss()) router.dismissAll();
     router.replace('/');
@@ -71,9 +88,22 @@ export default function FeuilleProfil() {
   return (
     <View style={[styles.feuille, { paddingBottom: marges.bottom + 16 }]}>
       <View style={styles.ligne}>
-        {profil && <Image source={AVATARS[profil]} style={[styles.avatar, { borderColor: THEME.bordure }]} />}
+        {moi && <Image source={imageDeMoi(profil, { ...moi, portrait: portraitActuel })} style={[styles.avatar, { borderColor: THEME.bordure }]} />}
         <Text style={[styleTitre(30), { color: THEME.texte, flex: 1 }]}>{moi?.prenom || 'Profil'}</Text>
       </View>
+
+      {moi && (
+        <>
+          <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, marginTop: 26 }]}>Portrait</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.portraits} contentContainerStyle={styles.rangee}>
+            {profil && <Vignette image={AVATARS[profil]} libelle="Ton avatar" choisi={portraitActuel === null} onPress={() => void choisir(null)} />}
+            {portraits.map((p) => (
+              <Vignette key={p} image={PORTRAITS[p]} libelle={`Portrait ${p.replace('-', ' ')}`} choisi={portraitActuel === p} onPress={() => void choisir(p)} />
+            ))}
+          </ScrollView>
+          <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 8 }]}>Ton groupe voit ce portrait.</Text>
+        </>
+      )}
 
       <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, marginTop: 26 }]}>Rappel du matin</Text>
       <View style={[styles.ligne, { marginTop: 10 }]}>
@@ -120,10 +150,22 @@ export default function FeuilleProfil() {
   );
 }
 
+function Vignette({ image, libelle, choisi, onPress }: { image: ImageSourcePropType; libelle: string; choisi: boolean; onPress: () => void }) {
+  return (
+    <Touchable libelle={libelle} onPress={onPress} choisi={choisi} style={[styles.vignette, { borderColor: choisi ? THEME.accent : 'transparent' }]}>
+      <Image source={image} style={styles.vignetteImage} />
+    </Touchable>
+  );
+}
+
 const styles = StyleSheet.create({
   feuille: { paddingHorizontal: 24, paddingTop: 28 },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: { width: 56, height: 56, borderRadius: 28, borderWidth: 1 },
+  portraits: { marginTop: 10, marginHorizontal: -24 },
+  rangee: { gap: 10, paddingHorizontal: 24 },
+  vignette: { width: 70, height: 70, borderRadius: 35, borderWidth: 2.5, padding: 3 },
+  vignetteImage: { width: '100%', height: '100%', borderRadius: 30 },
   capitale: { textTransform: 'uppercase', letterSpacing: 0.8 },
   heure: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
   pas: { width: 56, height: 56, borderRadius: 18, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },

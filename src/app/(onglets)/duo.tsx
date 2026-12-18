@@ -10,7 +10,7 @@ import { Image, type ImageSourcePropType, RefreshControl, ScrollView, StyleSheet
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AVATARS, type Profil } from '../../apparence/images';
+import { imageDuo, type Profil } from '../../apparence/images';
 import { styleTexte, styleTitre } from '../../apparence/polices';
 import { THEME } from '../../apparence/themes';
 import { useDuo } from '../../donnees/duo';
@@ -30,7 +30,7 @@ const FIL_MAX = 20;
 
 export default function OngletDuo() {
   const marges = useSafeAreaInsets();
-  const { pret, profil, compte } = useEtat();
+  const { pret, profil, moi, compte } = useEtat();
   const duo = useDuo();
   const [actualisation, setActualisation] = useState(false);
   const maintenant = new Date();
@@ -48,7 +48,9 @@ export default function OngletDuo() {
   };
 
   const nomDe = (id: string): Profil | 'Toi' => (id === compte || !autre ? 'Toi' : autre.prenom);
-  const avatarDe = (id: string) => AVATARS[id === compte ? profil : (autre?.prenom ?? profil)];
+  const imageMoi = imageDuo(profil, moi?.portrait);
+  const imageAutre = autre ? imageDuo(autre.prenom, autre.portrait) : imageMoi;
+  const avatarDe = (id: string) => (id === compte ? imageMoi : imageAutre);
 
   const semaineMoi = semaineDe(duo.fil, compte, aujourdhui);
   const semaineAutre = autre?.id ? semaineDe(duo.fil, autre.id, aujourdhui) : null;
@@ -70,8 +72,8 @@ export default function OngletDuo() {
           <Animated.View entering={arrivee(0)} style={styles.entete}>
             <Text style={[styleTitre(34), { color: THEME.texte, flex: 1 }]}>Duo</Text>
             <View style={styles.avatars}>
-              <Image source={AVATARS[profil]} style={[styles.avatar, { borderColor: THEME.bordure }]} />
-              {autre && <Image source={AVATARS[autre.prenom]} style={[styles.avatar, styles.avatarDecale, { borderColor: THEME.bordure }]} />}
+              <Image source={imageMoi} style={[styles.avatar, { borderColor: THEME.bordure }]} />
+              {autre && <Image source={imageAutre} style={[styles.avatar, styles.avatarDecale, { borderColor: THEME.bordure }]} />}
             </View>
           </Animated.View>
 
@@ -86,8 +88,8 @@ export default function OngletDuo() {
           <Animated.View entering={arrivee(1)}>
             <Verre theme={THEME} rayon={24} relief style={styles.carte}>
               <Text style={[petit(true), styles.capitale]}>Cette semaine</Text>
-              <LigneSemaine lettres avatar={AVATARS[profil]} nom="Toi" jours={semaineMoi.jours} faites={semaineMoi.faites} />
-              {autre && semaineAutre && <LigneSemaine avatar={AVATARS[autre.prenom]} nom={autre.prenom} jours={semaineAutre.jours} faites={semaineAutre.faites} />}
+              <LigneSemaine lettres avatar={imageMoi} nom="Toi" jours={semaineMoi.jours} faites={semaineMoi.faites} />
+              {autre && semaineAutre && <LigneSemaine avatar={imageAutre} nom={autre.prenom} jours={semaineAutre.jours} faites={semaineAutre.faites} />}
               <Text style={[petit(), { marginTop: 12 }]}>Seulement les séances faites et validées dans l’app.</Text>
               <View style={[styles.ligne, styles.ensemble, { borderColor: BORDURE }]}>
                 <Icone nom="users" couleur={THEME.texte} taille={20} />
