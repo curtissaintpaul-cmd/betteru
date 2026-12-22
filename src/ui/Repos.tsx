@@ -12,6 +12,10 @@ import { enMinutes, secondesDeRepos } from '../regles/repos';
 import { Icone } from './Icone';
 import { Touchable } from './Touchable';
 
+// Décompte mis de côté (Curtis, 22/12 : il ne lance jamais le repos). La ligne reste écrite ;
+// remettre à true pour que « · lancer » revienne.
+const DECOMPTE = false;
+
 type Props = {
   texte: string; // tel qu'écrit par le coach : « 60 s »
   quand: string; // « entre les séries », « avant l'exercice suivant »
@@ -41,7 +45,7 @@ export function Repos({ texte, quand, fin, actif, onLancer, retrait }: Props) {
 
   // Plafonné à la durée prévue : au premier rendu, « maintenant » date encore d'avant le lancement.
   const restant = fin === null ? null : Math.min(secondes ?? 0, Math.max(0, (fin - maintenant) / 1000));
-  const touchable = actif && secondes !== null;
+  const touchable = DECOMPTE && actif && secondes !== null;
   const contenu = (
     <View style={styles.ligne}>
       <Icone nom="clock" couleur={restant !== null ? THEME.texte : THEME.texteDoux} taille={16} />
