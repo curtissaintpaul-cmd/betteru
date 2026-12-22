@@ -17,6 +17,7 @@ import { useRappel } from '../donnees/rappel';
 import { jourEnClair } from '../regles/programme';
 import { decaler, heureEnClair, PAS_MINUTES, rappelsAPlanifier } from '../regles/rappel';
 import { jourLocal } from '../regles/validation';
+import { LienStrava } from '../ui/LienStrava';
 import { Touchable } from '../ui/Touchable';
 
 const BORDURE = 'rgba(12,13,16,0.14)';
@@ -142,6 +143,8 @@ export default function FeuilleProfil() {
           </Touchable>
         </>
       )}
+
+      <LienStrava />
 
       <Touchable libelle="Se déconnecter" onPress={seDeconnecter} style={[styles.bouton, { borderColor: BORDURE }]}>
         <Text style={[styleTexte(17, true), { color: THEME.texteDoux }]}>Se déconnecter</Text>
