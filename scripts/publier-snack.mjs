@@ -15,6 +15,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { Snack } from 'snack-sdk';
+import ts from 'typescript';
 
 import { arreter, dependancesNecessaires, lireSessionExpo, RACINE, televerser, verifierSnack, versionDuSdk } from './snack-commun.mjs';
 
@@ -50,17 +51,88 @@ function placerPourSnack(nom, contenu) {
   return { nom: dansApp, contenu: contenu.replace(motif, `$1${sortie}src/`) };
 }
 
+// Snack ne lit pas .env.local : on écrit en dur les valeurs EXPO_PUBLIC_ (publiques par nature,
+// la clé publique Supabase est faite pour être dans l'app ; ce sont les règles de la base qui protègent).
+function lireEnvPublic() {
+  const fichier = join(RACINE, '.env.local');
+  if (!existsSync(fichier)) return {};
+  const valeurs = {};
+  for (const ligne of readFileSync(fichier, 'utf8').split('\n')) {
+    const m = ligne.match(/^(EXPO_PUBLIC_[A-Z_]+)=(.+)$/);
+    if (!m) continue;
+    if (/SECRET|SERVICE/.test(m[1]) || m[2].startsWith('sb_secret')) arreter(`${m[1]} ressemble à une clé secrète : publication annulée.`);
+    valeurs[m[1]] = m[2].trim();
+  }
+  return valeurs;
+}
+const ENV_PUBLIC = lireEnvPublic();
+
+// Le Babel embarqué dans Expo Go pour Snack lit mal certains types TypeScript que le Mac accepte
+// (vu le 20/12 : `type Temps = 15 | 30` → « Unexpected token », et l'app plantait au démarrage).
+// On envoie donc du JavaScript sans types : le nom du fichier ne change pas, les imports non plus.
+function sansTypes(nom, contenu) {
+  if (!/\.tsx?$/.test(nom)) return contenu;
+  const { outputText, diagnostics } = ts.transpileModule(contenu, {
+    fileName: nom,
+    reportDiagnostics: true,
+    compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.Preserve },
+  });
+  if (diagnostics?.length) refus.push(`${nom} : ${ts.flattenDiagnosticMessageText(diagnostics[0].messageText, ' ')}`);
+  return outputText;
+}
+
+// Snack ne fournit que l'entrée principale d'une bibliothèque, jamais un sous-chemin
+// (vu le 20/12 sur iPhone : « Unable to resolve module expo-sqlite/localStorage/install »).
+// Chaque sous-chemin utilisé a ici un remplaçant, envoyé comme un fichier du Snack.
+const REMPLACANTS = {
+  'expo-sqlite/localStorage/install': {
+    fichier: 'snack/localStorage.js',
+    // Même base et même table que l'original (expo-sqlite/build/Storage.js) : la session de connexion y est rangée.
+    contenu: `import { Platform } from 'react-native';
+import { openDatabaseSync } from 'expo-sqlite';
+
+if (Platform.OS !== 'web') {
+  const base = openDatabaseSync('ExpoSQLiteStorage');
+  base.execSync('CREATE TABLE IF NOT EXISTS storage (key TEXT PRIMARY KEY NOT NULL, value TEXT);');
+  globalThis.localStorage = {
+    getItem: (cle) => base.getFirstSync('SELECT value FROM storage WHERE key = ?;', cle)?.value ?? null,
+    setItem: (cle, valeur) => { base.runSync('INSERT INTO storage (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value;', cle, String(valeur)); },
+    removeItem: (cle) => { base.runSync('DELETE FROM storage WHERE key = ?;', cle); },
+  };
+}
+`,
+  },
+};
+
+// 'expo-sqlite/localStorage/install' → '../../snack/localStorage' (chemin relatif au fichier qui l'importe).
+function remplacerSousChemins(nom, contenu) {
+  return contenu.replace(/((?:from|import)\s*|require\(\s*)(['"])((?:@[\w.-]+\/)?[\w.-]+\/[^'"]+)\2/g, (tout, avant, guillemet, cible) => {
+    if (cible.startsWith('.')) return tout; // un fichier de l'app, pas une bibliothèque
+    const remplacant = REMPLACANTS[cible];
+    if (!remplacant) {
+      refus.push(`${nom} importe « ${cible} » : Snack ne fournit pas ce sous-chemin, il faut lui ajouter un remplaçant.`);
+      return tout;
+    }
+    const vers = relative(dirname(nom), remplacant.fichier).replace(/\.js$/, '');
+    return avant + guillemet + (vers.startsWith('.') ? vers : `./${vers}`) + guillemet;
+  });
+}
+
 function preparerFichiers() {
   const fichiers = { 'App.js': { type: 'CODE', contents: "import 'expo-router/entry';\n" } };
+  for (const { fichier, contenu } of Object.values(REMPLACANTS)) fichiers[fichier] = { type: 'CODE', contents: contenu };
   for (const chemin of listerFichiers(join(RACINE, 'src'))) {
-    const contenu = readFileSync(chemin, 'utf8');
+    const contenu = readFileSync(chemin, 'utf8').replace(/process\.env\.(EXPO_PUBLIC_[A-Z_]+)/g, (tout, nom) => {
+      if (!(nom in ENV_PUBLIC)) refus.push(`${nom} manque dans .env.local : l'app planterait sur Snack.`);
+      return nom in ENV_PUBLIC ? JSON.stringify(ENV_PUBLIC[nom]) : tout;
+    });
     const nom = relative(RACINE, chemin);
     const motTrouve = MOTS_INTERDITS.find((mot) => contenu.toLowerCase().includes(mot));
     if (motTrouve) refus.push(`« ${motTrouve} » apparaît dans ${nom}. Ce code serait public.`);
     if (contenu.includes('assets/prive')) refus.push(`${nom} utilise des photos privées (assets/prive), qui ne doivent pas partir sur Snack.`);
     if (refus.length && !A_BLANC) arreter(`${refus[0]} Publication annulée.`);
     const place = placerPourSnack(nom, contenu);
-    fichiers[place.nom] = { type: 'CODE', contents: place.contenu };
+    fichiers[place.nom] = { type: 'CODE', contents: remplacerSousChemins(place.nom, sansTypes(place.nom, place.contenu)) };
   }
   return fichiers;
 }
@@ -121,7 +193,9 @@ if (BANC) {
 try {
   const { id, url } = await snack.saveAsync();
   console.log(`\n✅ Publié : https://snack.expo.dev/${id}`);
-  console.log(`   Dans Expo Go : onglet Projects, ou ${url}\n`);
+  console.log(`   Dans Expo Go : onglet Projects, ou ${url}`);
+  // Vu le 21/12 : Expo Go encore ouvert sur une autre version charge la nouvelle par-dessus → erreur rouge.
+  console.log('   Avant d’ouvrir la nouvelle version : fermer complètement Expo Go (balayer vers le haut).\n');
 } catch (erreur) {
   arreter(`Snack a refusé la publication : ${erreur.message}`);
 }
