@@ -7,7 +7,7 @@
 // Principe : un grand dégradé, découpé par un « pochoir » qui ne laisse voir que le bord
 // de la carte (MaskedView). Le dégradé bouge moins vite que la page : les reflets glissent.
 import { memo } from 'react';
-import { Animated, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Animated, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useDefilement, useMouvementReduit } from './Defilement';
@@ -83,8 +83,9 @@ export function ContourIrise({ variante, forme, epaisseur = 1.5, bordBas = true,
   const mouvementReduit = useMouvementReduit();
 
   // Pour 100 points de défilement, les reflets glissent de 60 points le long du bord.
+  // Sur le web, ils restent fixes : redécouper chaque carte à chaque image ferait saccader le défilement.
   const translateY =
-    suitLeDefilement && !mouvementReduit
+    suitLeDefilement && !mouvementReduit && Platform.OS !== 'web'
       ? defilement.interpolate({ inputRange: [-300, 1500], outputRange: [180, -900], extrapolate: 'clamp' })
       : 0;
 
@@ -92,6 +93,16 @@ export function ContourIrise({ variante, forme, epaisseur = 1.5, bordBas = true,
     <Masque
       pointerEvents="none"
       style={StyleSheet.absoluteFill}
+      // En CSS : toute la carte, moins son intérieur = il ne reste que le bord.
+      masqueWeb={{
+        ...(forme as Record<string, number>),
+        overflow: 'hidden',
+        padding: epaisseur,
+        paddingBottom: bordBas ? epaisseur : 0,
+        maskImage: 'linear-gradient(#000 0 0), linear-gradient(#000 0 0)',
+        maskClip: 'content-box, border-box',
+        maskComposite: 'exclude',
+      }}
       maskElement={
         <View
           style={[

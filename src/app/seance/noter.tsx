@@ -94,6 +94,9 @@ export default function NoterExercice() {
     setToutFait(s?.tout_fait);
   };
 
+  // Page rechargée (web) : rien derrière, on revient à la séance.
+  const fermer = () => (router.canGoBack() ? router.back() : router.replace(`/seance/${id}`));
+
   const ajuster = (pas: number) => {
     Keyboard.dismiss();
     const actuel = lirePoids(poids) ?? 0;
@@ -123,7 +126,7 @@ export default function NoterExercice() {
     const nouvelles = [...series];
     nouvelles[rang] = serie;
     ranger(nouvelles);
-    router.back();
+    fermer();
   };
 
   const enregistrer = () => {
@@ -136,18 +139,18 @@ export default function NoterExercice() {
   const retirerDernier = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     ranger(series.slice(0, -1));
-    router.back();
+    fermer();
   };
 
   const cocherSansNoter = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     modifier((b) => ({ ...b, cochees: b.cochees.includes(exercice.id) ? b.cochees : [...b.cochees, exercice.id] }));
-    router.back();
+    fermer();
   };
 
   const decocher = () => {
     modifier((b) => ({ ...b, cochees: b.cochees.filter((c) => c !== exercice.id) }));
-    router.back();
+    fermer();
   };
 
   const prevuEnClair = prevu

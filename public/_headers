@@ -1,0 +1,12 @@
+# Réglages lus par Cloudflare (jamais affichés aux visiteurs).
+/*
+  X-Robots-Tag: noindex, nofollow
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+
+# Ces fichiers changent de nom dès que leur contenu change : le téléphone peut les garder longtemps.
+/_expo/static/*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

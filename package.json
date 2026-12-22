@@ -47,7 +47,9 @@
     "lint": "expo lint",
     "verifier": "tsc --noEmit && eslint src scripts && node --test scripts/tests/*.test.mjs && node scripts/publier-snack.mjs --a-blanc",
     "tests": "node --test scripts/tests/*.test.mjs",
-    "banc": "node scripts/publier-snack.mjs --banc scripts/banc/snack.json"
+    "banc": "node scripts/publier-snack.mjs --banc scripts/banc/snack.json",
+    "web:preparer": "expo export --platform web && node scripts/verifier-web.mjs",
+    "web:publier": "npm run web:preparer && npx wrangler@4 deploy"
   },
   "private": true
 }

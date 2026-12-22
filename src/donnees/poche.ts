@@ -4,6 +4,7 @@
 // « séance envoyée » et « vitrine envoyée ». Tant qu'une case n'est pas cochée, la validation est
 // dans la file d'envoi. Une ligne n'est jamais modifiée ni effacée, seules ces cases changent.
 import * as SQLite from 'expo-sqlite';
+import { Platform } from 'react-native';
 
 import { chargesLues } from '../regles/charges';
 import { formeValide, type FormeDuJour } from '../regles/forme';
@@ -118,9 +119,22 @@ CREATE TABLE IF NOT EXISTS programme (
 
 let ouverture: Promise<SQLite.SQLiteDatabase> | undefined;
 
+// Sur le web, une seule page à la fois peut tenir la poche. Juste après un rechargement, l'ancienne page
+// la tient parfois encore un instant : on réessaie un peu. Sur l'iPhone, rien ne change : un seul essai.
+async function ouvrir(): Promise<SQLite.SQLiteDatabase> {
+  for (let reste = Platform.OS === 'web' ? 4 : 0; ; reste -= 1) {
+    try {
+      return await SQLite.openDatabaseAsync('betteru.db');
+    } catch (erreur) {
+      if (reste === 0) throw erreur;
+      await new Promise((suite) => setTimeout(suite, 400));
+    }
+  }
+}
+
 function base(): Promise<SQLite.SQLiteDatabase> {
   ouverture ??= (async () => {
-    const db = await SQLite.openDatabaseAsync('betteru.db');
+    const db = await ouvrir();
     await db.execAsync(STRUCTURE);
     // iPhone qui avait déjà la poche avant les charges (28/11) : on ajoute la colonne, rien n'est effacé.
     const colonnes = await db.getAllAsync<{ name: string }>('PRAGMA table_info(validations)');
@@ -133,6 +147,11 @@ function base(): Promise<SQLite.SQLiteDatabase> {
     throw erreur;
   });
   return ouverture;
+}
+
+// Échoue si la poche ne s'ouvre pas du tout (voir ui/AlertePoche).
+export async function essayerPoche(): Promise<void> {
+  await base();
 }
 
 function depuisLigne(l: Ligne): EnAttente {

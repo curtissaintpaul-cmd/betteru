@@ -13,9 +13,12 @@ import '../plateforme/nomAdresse';
 
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import type { ComponentProps } from 'react';
+import { Platform } from 'react-native';
 
 import { useFond } from '../apparence/images';
 import { useChargerPolices } from '../apparence/polices';
+import { THEME } from '../apparence/themes';
 import { BibliothequeProvider } from '../donnees/bibliotheque';
 import { DuoProvider } from '../donnees/duo';
 import { EnsembleProvider } from '../donnees/ensemble';
@@ -23,6 +26,19 @@ import { EtatProvider } from '../donnees/etat';
 import { FormeProvider } from '../donnees/forme';
 import { RappelProvider } from '../donnees/rappel';
 import { ProgrammeProvider } from '../donnees/programme';
+import { AlertePoche } from '../ui/AlertePoche';
+import { ConseilInstallation } from '../ui/ConseilInstallation';
+import { FermerFeuille } from '../ui/FermerFeuille';
+
+// Petite feuille qui monte du bas. Sur l'iPhone, on la referme en la tirant vers le bas. Un navigateur
+// ne connaît pas ces feuilles : elles y prennent tout l'écran, d'où un fond clair et une croix.
+const FEUILLE: ComponentProps<typeof Stack.Screen>['options'] = {
+  presentation: 'formSheet',
+  sheetAllowedDetents: 'fitToContents',
+  sheetGrabberVisible: true,
+  sheetCornerRadius: 32,
+  ...(Platform.OS === 'web' && { headerShown: true, header: () => <FermerFeuille />, contentStyle: { backgroundColor: THEME.fond } }),
+};
 
 export default function Racine() {
   const policesChargees = useChargerPolices();
@@ -43,51 +59,21 @@ export default function Racine() {
         <Stack.Screen name="index" options={{ animation: 'fade' }} />
         <Stack.Screen name="(onglets)" options={{ animation: 'fade' }} />
         <Stack.Screen name="seance/[id]" />
-        <Stack.Screen
-          name="seance/valider"
-          options={{
-            presentation: 'formSheet',
-            sheetAllowedDetents: 'fitToContents',
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 32,
-          }}
-        />
-        <Stack.Screen
-          name="seance/noter"
-          options={{
-            presentation: 'formSheet',
-            sheetAllowedDetents: 'fitToContents',
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 32,
-          }}
-        />
+        <Stack.Screen name="seance/valider" options={FEUILLE} />
+        <Stack.Screen name="seance/noter" options={FEUILLE} />
         {/* Feuille iOS classique : elle glisse par-dessus et se referme en la tirant vers le bas */}
         <Stack.Screen name="exercice/[numero]" options={{ presentation: 'modal' }} />
-        <Stack.Screen
-          name="deplacer"
-          options={{
-            presentation: 'formSheet',
-            sheetAllowedDetents: 'fitToContents',
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 32,
-          }}
-        />
+        <Stack.Screen name="deplacer" options={FEUILLE} />
         <Stack.Screen name="forme" options={{ presentation: 'modal' }} />
         <Stack.Screen name="course/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="objectif/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="mouvement/[cle]" options={{ presentation: 'modal' }} />
         {/* Page qui monte, champ en haut : le clavier ne cache jamais ce qu'on écrit */}
         <Stack.Screen name="ecrire" options={{ presentation: 'modal' }} />
-        <Stack.Screen
-          name="profil"
-          options={{
-            presentation: 'formSheet',
-            sheetAllowedDetents: 'fitToContents',
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 32,
-          }}
-        />
+        <Stack.Screen name="profil" options={FEUILLE} />
       </Stack>
+      <ConseilInstallation />
+      <AlertePoche />
       </DuoProvider>
       </RappelProvider>
       </FormeProvider>

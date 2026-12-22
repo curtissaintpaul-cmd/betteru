@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Page d'accueil de la version web. Expo y ajoute l'app à la construction (npx expo export).
+     Les balises « apple- » et le manifeste servent à l'installation : Partager → Sur l'écran d'accueil. -->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <!-- viewport-fit=cover : l'app connaît la place de l'encoche et de la barre du bas -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>%WEB_TITLE%</title>
+    <!-- Site d'essai entre proches : pas dans les moteurs de recherche -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#EEF0F3" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/icones/icone-180.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="BetterU" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- Réglages conseillés par react-native-web : l'app prend tout l'écran et gère son défilement -->
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+        background: #eef0f3;
+      }
+      body {
+        overflow: hidden;
+        overscroll-behavior: none;
+        -webkit-text-size-adjust: 100%;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>BetterU a besoin de JavaScript. Active-le dans les réglages de ton navigateur.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

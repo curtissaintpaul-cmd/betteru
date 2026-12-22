@@ -72,13 +72,15 @@ export default function EcranSeance() {
     [cleSeance, modifier],
   );
   const bibliotheque = useBibliotheque();
+  // Page rechargée ou ouverte par un lien direct (web) : rien derrière, on va à Aujourd'hui.
+  const fermer = () => (router.canGoBack() ? router.back() : router.replace('/aujourdhui'));
 
   if (!seance) {
     return (
       <View style={[styles.page, styles.centre]}>
         <FondFlou />
         <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Cette séance n’est plus au programme.</Text>
-        <Touchable libelle="Revenir" onPress={() => router.back()} style={[styles.bouton, { backgroundColor: THEME.accent, alignSelf: 'stretch', margin: 20 }]}>
+        <Touchable libelle="Revenir" onPress={fermer} style={[styles.bouton, { backgroundColor: THEME.accent, alignSelf: 'stretch', margin: 20 }]}>
           <Text style={[styleTexte(17, true), { color: THEME.surAccent }]}>Revenir</Text>
         </Touchable>
       </View>
@@ -142,7 +144,7 @@ export default function EcranSeance() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.barreHaut}>
-          <Touchable libelle="Fermer la séance" onPress={() => router.back()}>
+          <Touchable libelle="Fermer la séance" onPress={fermer}>
             <Verre theme={THEME} rayon={22} liquide style={styles.rond}>
               <Icone nom="x" couleur={THEME.texte} taille={20} />
             </Verre>

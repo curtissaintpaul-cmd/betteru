@@ -1,0 +1,12 @@
+// Mise en ligne de la version web sur Cloudflare (Workers Static Assets, sans code serveur).
+// Pas « Cloudflare Pages » : son envoi ignore les dossiers node_modules, or Expo y range les polices et
+// la petite base de données de l'app (vérifié le 22/12 dans wrangler 4.176.2).
+{
+  "name": "betteru",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Un lien direct (/progres, /seance/…) ouvre l'app, qui affiche le bon écran.
+    "not_found_handling": "single-page-application"
+  }
+}

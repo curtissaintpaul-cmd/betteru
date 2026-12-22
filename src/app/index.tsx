@@ -48,6 +48,7 @@ export default function Accueil() {
       {/* La photo nette, en entier, qui s'efface doucement vers le bas */}
       <Masque
         style={{ position: 'absolute', top: 0, left: 0, width: ecran.width, height: hauteurAffichee }}
+        masqueWeb={{ maskImage: 'linear-gradient(to bottom, #000 72%, transparent)' }}
         maskElement={
           <Svg width={ecran.width} height={hauteurAffichee}>
             <Defs>
