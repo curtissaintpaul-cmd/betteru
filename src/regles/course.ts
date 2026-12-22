@@ -125,12 +125,51 @@ export function compteARebours(o: Pick<ObjectifCourse, 'du' | 'au'>, aujourdhui:
   return `Dans ${n} jours`;
 }
 
-// Part de la préparation écoulée, de 0 à 1 ; null sans date de début.
-export function avancement(o: Pick<ObjectifCourse, 'du' | 'depuis'>, aujourdhui: string): number | null {
+// Où on en est de la préparation : « semaine 4 sur 14 », et la part déjà passée de cette semaine. null sans date de début.
+export function semainePreparation(o: Pick<ObjectifCourse, 'du' | 'depuis'>, aujourdhui: string): { semaine: number; total: number; part: number } | null {
   if (!o.depuis || o.depuis >= o.du) return null;
-  const total = enJours(o.du) - enJours(o.depuis);
-  const fait = enJours(aujourdhui) - enJours(o.depuis);
-  return Math.min(1, Math.max(0, fait / total));
+  const total = Math.ceil((enJours(o.du) - enJours(o.depuis)) / 7);
+  const passees = Math.max(0, enJours(aujourdhui) - enJours(o.depuis)) / 7;
+  const semaine = Math.min(total, Math.floor(passees) + 1);
+  return { semaine, total, part: Math.min(1, passees - (semaine - 1)) };
+}
+
+// Le temps visé, lu dans le but écrit en clair (« 1h50 à 1h55 » : le plus long), et l'allure qu'il demande au kilomètre.
+// Une allure impossible pour un coureur veut dire qu'on a mal lu : on ne montre rien plutôt qu'un faux chiffre.
+export function tempsVise(o: Pick<ObjectifCourse, 'but' | 'distance_km'>): { temps: string; allure: string } | null {
+  if (!o.but || !o.distance_km) return null;
+  const lus = [...o.but.matchAll(/(?:(\d{1,2})\s*h\s*(\d{2})|(\d{2,3})\s*min)/g)].map((m) => (m[3] ? Number(m[3]) : Number(m[1]) * 60 + Number(m[2])));
+  const minutes = Math.max(0, ...lus);
+  const secondes = Math.round((minutes * 60) / o.distance_km);
+  if (secondes < 150 || secondes > 900) return null;
+  const deux = (n: number) => String(n).padStart(2, '0');
+  return {
+    temps: minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h${deux(minutes % 60)}`,
+    allure: `${Math.floor(secondes / 60)}:${deux(secondes % 60)}`,
+  };
+}
+
+// Le grand mot d'une sortie : « 8  KM », « 40  MIN ». Sans détail, la distance est souvent dans le titre (« 5 km chronométré »).
+export function motDeSortie(s: Pick<SeancePrevue, 'sortie' | 'titre' | 'duree_min'>): string {
+  const km = s.sortie?.distance_km ?? Number(/(\d+(?:[.,]\d+)?)\s*km\b/i.exec(s.titre)?.[1].replace(',', '.') ?? 0);
+  if (km) return `${String(Math.round(km * 10) / 10).replace('.', ',')}  KM`;
+  return s.duree_min ? `${s.duree_min}  MIN` : 'GO';
+}
+
+// Une barre par bloc : sa longueur suit le temps (estimé à 6 min du kilomètre quand il est en mètres), sa hauteur dit
+// seulement si on force ou non. Rien de plus précis : le reste est écrit dans le détail du bloc.
+export type Barre = { minutes: number; fort: boolean };
+const DOUX = /facile|marche|échauffement|calme|footing|endurance|récup|tranquille/i;
+export function barresDeSortie(blocs: readonly BlocSortie[]): Barre[] {
+  const lues = blocs.map(({ titre, duree }) => {
+    const [, fois, nombre, unite] = /(?:(\d+)\s*×\s*)?(\d+(?:[.,]\d+)?)\s*(min|km|m)\b/i.exec(duree ?? titre) ?? [];
+    const n = Number(nombre?.replace(',', '.') ?? 0) * Number(fois ?? 1);
+    return unite === 'min' ? n : unite === 'km' ? n * 6 : (n * 6) / 1000;
+  });
+  const connues = lues.filter((n) => n > 0);
+  const moyenne = connues.length ? connues.reduce((a, b) => a + b, 0) / connues.length : 1;
+  const forts = blocs.map((b) => !DOUX.test(b.rythme?.zone ?? b.titre));
+  return lues.map((n, i) => ({ minutes: n || moyenne, fort: forts[i] || !forts.includes(true) }));
 }
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];

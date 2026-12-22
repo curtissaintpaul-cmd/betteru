@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { conversation, detailActivite, filActivite, nonVus, seanceAEncourager, semaineDe, texteEnvoyable } from '../../src/regles/duo.ts';
+import { conversation, dernieresBulles, dernierFait, detailActivite, filActivite, nonVus, seanceAEncourager, semaineDe, texteEnvoyable } from '../../src/regles/duo.ts';
 
 const A = 'profil-a';
 const B = 'profil-b';
@@ -83,4 +83,21 @@ test('bloc « a fait son open gym » : aujourd’hui ou hier, pas encore encoura
   assert.equal(seanceAEncourager(fil, [], B, A, '2026-12-01', null), null, 'ses propres séances : jamais');
   const pasFaite = filActivite([ligne('s2', B, '2026-12-01', false)]);
   assert.equal(seanceAEncourager(pasFaite, [], A, B, '2026-12-01', null), null, 'pas faite : jamais');
+});
+
+test('sous le prénom : la dernière séance faite, ou rien, sans reproche', () => {
+  const maintenant = new Date('2026-12-04T13:00:00Z');
+  const fil = filActivite([ligne('1', A, '2026-12-04', true), ligne('2', A, '2026-12-01', true), ligne('3', B, '2026-12-04', false)]);
+  assert.equal(dernierFait(fil, A, maintenant), 'Open gym, il y a 3 h');
+  assert.equal(dernierFait(fil, B, maintenant), 'Rien pour l’instant');
+});
+
+test('bulles : le dernier mot reçu, et le mien seulement s’il vient après', () => {
+  const mot = (id, de, envoyeLe) => ({ id, de, pour: de === A ? B : A, texte: id, envoyeLe });
+  const vieux = mot('vieux', A, '2026-12-01T10:00:00Z');
+  const recu = mot('reçu', B, '2026-12-02T10:00:00Z');
+  const reponse = mot('réponse', A, '2026-12-02T11:00:00Z');
+  assert.deepEqual(dernieresBulles([recu, vieux], A), { recu, envoye: null });
+  assert.deepEqual(dernieresBulles([reponse, recu, vieux], A), { recu, envoye: reponse });
+  assert.deepEqual(dernieresBulles([vieux], A), { recu: null, envoye: vieux });
 });

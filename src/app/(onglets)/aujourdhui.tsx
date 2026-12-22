@@ -12,7 +12,7 @@ import { Animated as AnimatedRN, Image, RefreshControl, StyleSheet, Text, View }
 import Animated, { FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { decorDeSalle } from '../../apparence/affiches';
+import { decorDeCourse, decorDeSalle } from '../../apparence/affiches';
 import { imageDeMoi, imageDuo } from '../../apparence/images';
 import { MUSCLES_EXERCICE } from '../../apparence/muscles';
 import { styleTexte, styleTitre } from '../../apparence/polices';
@@ -27,7 +27,7 @@ import { useProgramme } from '../../donnees/programme';
 import { SEANCE_EXEMPLE, type Seance } from '../../donnees/seances';
 import { PHRASES_APRES_SEANCE, quandEnClair } from '../../regles/duo';
 import { heureEnClair } from '../../regles/base';
-import { resumeSortie } from '../../regles/course';
+import { motDeSortie, resumeSortie } from '../../regles/course';
 import { carteEnsemble, listeDePrenoms } from '../../regles/ensemble';
 import { couleurForme, phraseVersion } from '../../regles/forme';
 import {
@@ -105,14 +105,11 @@ export default function Aujourdhui() {
       };
     }
     if (s.nature === 'course') {
-      // Sans sortie détaillée, la distance est souvent dans le titre (« 5 km chronométré »).
-      const km = s.sortie?.distance_km ?? Number(/(\d+(?:[.,]\d+)?)\s*km\b/i.exec(s.titre)?.[1].replace(',', '.') ?? 0);
-      const mot = km ? `${String(Math.round(km * 10) / 10).replace('.', ',')}  KM` : s.duree_min ? `${s.duree_min}  MIN` : 'GO';
       return {
         ...base,
         detail: detail(s.sortie ? resumeSortie(s) : 'Course', s.duree_min && `${s.duree_min} min`),
         action: { libelle: faite === null ? 'Voir la course' : 'Revoir', onPress: () => router.push(`/course/${s.id}`) },
-        scene: { cle: s.id, decor: moi?.sport === 'trail' ? 'trail' : 'piste', mot: faite ? 'FAIT' : mot, libelle: `Ton avatar, en course : ${s.titre}` },
+        scene: { cle: s.id, decor: decorDeCourse(moi?.sport), mot: faite ? 'FAIT' : motDeSortie(s), libelle: `Ton avatar, en course : ${s.titre}` },
       };
     }
     const { mot, zones } = afficheDeSeance(s.blocs, MUSCLES_EXERCICE);

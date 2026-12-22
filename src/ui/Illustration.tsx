@@ -1,24 +1,14 @@
-// Illustrations d'un exercice (05/12) : l'icône sur sa ligne, la grille des étapes dans sa fiche.
-// Version femme ou homme selon le profil connecté, nuit ou jour selon le mode sombre de l'iPhone.
-// Un exercice encore sans illustration n'affiche rien.
+// Illustrations d'un exercice (05/12) : sa vignette, et la grille de ses étapes dans sa fiche.
+// Version femme ou homme selon le profil connecté, toujours claire comme les écrans de la refonte (22/12).
 import { Image, StyleSheet, Text, View } from 'react-native';
 
-import { useMoment } from '../apparence/images';
 import { ILLUSTRATIONS, PROPORTION_ETAPES } from '../apparence/illustrations';
 import { styleTexte } from '../apparence/polices';
 import { THEME } from '../apparence/themes';
 import { useEtat } from '../donnees/etat';
 import { Icone } from './Icone';
 
-function useLot(numero: number | null | undefined) {
-  const { moi } = useEtat();
-  const moment = useMoment();
-  if (numero == null) return undefined;
-  return ILLUSTRATIONS[`${moi?.sexe ?? 'homme'}-${moment}`][numero];
-}
-
-// La vignette d'un exercice dans la page de la séance : toujours la version claire, comme tout cet écran (refonte du 22/12).
-// Sans illustration, son nom.
+// La vignette d'un exercice. Sans illustration, son nom.
 export function Vignette({ numero, nom, largeur = 74, hauteur = 92, rayon = 18 }: { numero: number | null; nom: string; largeur?: number; hauteur?: number; rayon?: number }) {
   const { moi } = useEtat();
   const image = numero === null ? undefined : ILLUSTRATIONS[`${moi?.sexe ?? 'homme'}-jour`][numero]?.icone;
@@ -42,14 +32,9 @@ export function Vignette({ numero, nom, largeur = 74, hauteur = 92, rayon = 18 }
   );
 }
 
-export function IconeExercice({ numero, largeur = 44 }: { numero: number | null | undefined; largeur?: number }) {
-  const lot = useLot(numero);
-  if (!lot) return null;
-  return <Image source={lot.icone} style={[styles.icone, { width: largeur, height: largeur * 1.25 }]} accessibilityIgnoresInvertColors />;
-}
-
 export function EtapesExercice({ numero, largeur }: { numero: number; largeur: number }) {
-  const lot = useLot(numero);
+  const { moi } = useEtat();
+  const lot = ILLUSTRATIONS[`${moi?.sexe ?? 'homme'}-jour`][numero];
   if (!lot || largeur <= 0) return null;
   return (
     <Image
@@ -63,7 +48,6 @@ export function EtapesExercice({ numero, largeur }: { numero: number; largeur: n
 
 const styles = StyleSheet.create({
   coupe: { overflow: 'hidden' },
-  icone: { borderRadius: 10 },
   etapes: { borderRadius: 18 },
   sansImage: { padding: 7, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: '#DFE8F7' },
 });

@@ -14,6 +14,7 @@ import {
   estPrudent,
   exerciceValide,
   exercicesPermis,
+  kettlebellEnEntier,
   type Exercice,
   type Prudences,
 } from '../regles/bibliotheque';
@@ -144,7 +145,7 @@ export function BibliothequeProvider({ children }: { children: ReactNode }) {
     const prudences = aMoi?.contenu.prudences ?? {};
     const prudent = moi ? estPrudent(prudences, moi.prenom) : true;
     // Seconde barrière : même si le casier en envoyait trop, l'écran ne les montre pas.
-    const exercices = aMoi ? exercicesPermis(aMoi.contenu.exercices, prudent) : [];
+    const exercices = aMoi ? kettlebellEnEntier(exercicesPermis(aMoi.contenu.exercices, prudent)) : [];
     const parNumero = new Map(exercices.map((e) => [e.numero, e]));
     return {
       statut: aMoi ? 'prete' : cherche === compte ? 'indisponible' : 'chargement',

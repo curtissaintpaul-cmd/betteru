@@ -49,3 +49,6 @@ export const APPARITION = ZoomIn.duration(DUREE.normale).easing(COURBE);
 
 // Quand un élément change de taille, ses voisins glissent au lieu de sauter.
 export const GLISSEMENT = LinearTransition.duration(DUREE.normale).easing(COURBE);
+
+// Une bulle qui surgit (un mot reçu ou envoyé) : elle grossit depuis sa place, avec un soupçon de rebond.
+export const SURGIT = SUR_LE_WEB ? undefined : ZoomIn.springify().duration(RESSORT.vif.duration).dampingRatio(RESSORT.vif.dampingRatio);

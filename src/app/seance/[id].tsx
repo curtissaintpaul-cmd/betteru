@@ -24,7 +24,7 @@ import { estBlocDeTravail, resumeCharge } from '../../regles/charges';
 import { cleEtape, depart, formatEnClair, repriseDe, titreDuBloc } from '../../regles/deroule';
 import { difficulteEnClair, musclesCibles } from '../../regles/explication';
 import { phraseVersion } from '../../regles/forme';
-import { jourEnClair } from '../../regles/programme';
+import { deplacable, jourEnClair } from '../../regles/programme';
 import type { RaisonNonFaite } from '../../regles/validation';
 import { afficheDeSeance } from '../../regles/zones';
 import { Carte } from '../../ui/Carte';
@@ -50,7 +50,7 @@ export default function EcranSeance() {
   const { width: w } = useWindowDimensions();
   const marges = useSafeAreaInsets();
   const devant = useIsFocused();
-  const { moi } = useEtat();
+  const { moi, validations } = useEtat();
   const bibliotheque = useBibliotheque();
   const { seance, complete, adaptation, duJour, aujourdhui, cle, brouillon, modifier, blocs, total, retires, deroule, prudentSansBibliotheque, notee } = useSeanceEnCours(id);
   const { valider, envoi, erreur } = useValider(seance, cle, brouillon);
@@ -71,7 +71,7 @@ export default function EcranSeance() {
     return (
       <View style={[styles.page, styles.introuvable]}>
         <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Cette séance n’est plus au programme.</Text>
-        <Touchable libelle="Revenir" onPress={() => router.back()} style={styles.principal}>
+        <Touchable libelle="Revenir" onPress={() => (router.canGoBack() ? router.back() : router.replace('/aujourdhui'))} style={[styles.principal, { flexGrow: 0, flexShrink: 0, flexBasis: 60, alignSelf: 'stretch' }]}>
           <Text style={[styleTexte(18, true), { color: THEME.surAccent }]}>Revenir</Text>
         </Touchable>
       </View>
@@ -193,13 +193,18 @@ export default function EcranSeance() {
                   </Touchable>
                 </>
               ) : (
-                <View style={[styles.ligne, { gap: 8 }]}>
+                <View style={[styles.ligne, { gap: 8, flexWrap: 'wrap' }]}>
                   <Touchable libelle="Déjà faite" onPress={terminer} style={styles.discret}>
                     <Text style={[styleTexte(15, true), { color: THEME.texte }]}>Déjà faite</Text>
                   </Touchable>
                   {notee === undefined && (
                     <Touchable libelle="Je ne la fais pas" onPress={() => setPasFaite(true)} style={styles.discret}>
                       <Text style={[styleTexte(15, true), { color: THEME.texte }]}>Je ne la fais pas</Text>
+                    </Touchable>
+                  )}
+                  {!seance.exemple && deplacable(seance, validations, aujourdhui) && (
+                    <Touchable libelle="Changer cette séance de jour" onPress={() => router.push({ pathname: '/deplacer', params: { id: seance.id } })} style={styles.discret}>
+                      <Text style={[styleTexte(15, true), { color: THEME.texte }]}>Déplacer</Text>
                     </Touchable>
                   )}
                 </View>
@@ -398,7 +403,7 @@ const styles = StyleSheet.create({
   trait: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(12,13,16,0.14)' },
   exercice: { flexDirection: 'row', gap: 14, paddingVertical: 12 },
   apres: { marginTop: 14 },
-  discret: { flex: 1, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(12,13,16,0.065)' },
+  discret: { flexGrow: 1, height: 50, paddingHorizontal: 16, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(12,13,16,0.065)' },
   lien: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   haut: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
   lieux: { flexDirection: 'row', height: 44, padding: 4 },

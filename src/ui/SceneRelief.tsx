@@ -6,8 +6,8 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
 import { DeviceMotion } from 'expo-sensors';
-import { useCallback, useState, type ReactNode } from 'react';
-import { Animated, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Platform, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FORMAT_SCENE, SCENES, type Decor } from '../apparence/affiches';
@@ -19,6 +19,7 @@ export type Scene = {
   cle: string;
   decor: Decor;
   miroir?: boolean; // la même photo retournée : un cours ne se confond pas avec une séance à la salle
+  sexe?: 'homme' | 'femme'; // si ce n'est pas celui de la page
   mot: string; // le mot géant derrière l'avatar
   libelle: string; // pour VoiceOver
 };
@@ -87,24 +88,45 @@ type Props = {
 export function SceneRelief({ sexe, scenes, actif, onActif, panneau }: Props) {
   const { width: w } = useWindowDimensions();
   const [h, setH] = useState(0);
-  const [defilX] = useState(() => new Animated.Value(0));
+  const [depart] = useState(actif * w);
+  const [defilX] = useState(() => new Animated.Value(depart));
   const reduit = useMouvementReduit();
   const inclinaison = useInclinaison(reduit);
+  // Une autre scène choisie ailleurs que du doigt (une vignette) : on y glisse, sans annoncer celles qu'on traverse.
+  const rail = useRef<ScrollViewInstance>(null);
+  const affiche = useRef(actif);
+  const vise = useRef<number | null>(null);
+  useEffect(() => {
+    const ecart = Math.abs(affiche.current - actif);
+    if (ecart === 0) return;
+    affiche.current = actif;
+    vise.current = actif;
+    rail.current?.scrollTo({ x: actif * w, animated: !reduit && ecart === 1 }); // plus loin, les pages traversées sont vides
+  }, [actif, w, reduit]);
 
   return (
     <View style={styles.zone} onLayout={(e) => setH(e.nativeEvent.layout.height)}>
       {h > 0 && (
         <Animated.ScrollView
+          ref={rail}
           horizontal
           pagingEnabled
+          contentOffset={{ x: depart, y: 0 }}
           bounces={scenes.length > 1}
           showsHorizontalScrollIndicator={false}
           scrollEventThrottle={16}
+          onScrollBeginDrag={() => {
+            vise.current = null; // le doigt reprend la main
+          }}
+          // eslint-disable-next-line react-hooks/refs -- le « listener » ne tourne qu'au défilement, jamais pendant le rendu
           onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: defilX } } }], {
             useNativeDriver: true,
             listener: (e: { nativeEvent: { contentOffset: { x: number } } }) => {
               const i = Math.round(e.nativeEvent.contentOffset.x / w);
-              if (i !== actif && scenes[i]) {
+              if (vise.current !== null) {
+                if (i === vise.current) vise.current = null;
+              } else if (i !== actif && scenes[i]) {
+                affiche.current = i;
                 Haptics.selectionAsync();
                 onActif(i);
               }
@@ -116,7 +138,7 @@ export function SceneRelief({ sexe, scenes, actif, onActif, panneau }: Props) {
               {/* Seulement le jour affiché et ses voisins : sept jours d'images pèseraient trop dans la mémoire de l'iPhone */}
               {Math.abs(i - actif) <= 1 && (
                 <>
-                  <Plans sexe={sexe} scene={s} i={i} w={w} defilX={defilX} inclinaison={inclinaison} reduit={reduit} />
+                  <Plans sexe={s.sexe ?? sexe} scene={s} i={i} w={w} defilX={defilX} inclinaison={inclinaison} reduit={reduit} />
                   {panneau(i)}
                 </>
               )}

@@ -5,7 +5,7 @@
 // (« Unable to resolve module expo-router/native-tabs », vu le 27/11). Celle-ci passe partout et
 // utilise la même matière : le vrai verre liquide d'Apple sur iOS 26.
 import * as Haptics from 'expo-haptics';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { cubicBezier } from 'react-native-reanimated';
 import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
@@ -37,6 +37,18 @@ export function useRemontee(onglet: string, remonter: () => void) {
   });
 }
 
+// Pendant qu'on porte une séance d'un jour à l'autre, la barre s'efface : elle cacherait les derniers jours.
+let cachee = false;
+const abonnes = new Set<() => void>();
+export function cacherLaBarre(oui: boolean) {
+  cachee = oui;
+  abonnes.forEach((prevenir) => prevenir());
+}
+const sAbonner = (prevenir: () => void) => {
+  abonnes.add(prevenir);
+  return () => void abonnes.delete(prevenir);
+};
+
 // Le strict nécessaire des propriétés qu'Expo Router donne à une barre d'onglets.
 // navigateToTab (versions récentes) ou navigation.navigate (versions plus anciennes, dont Snack).
 type Props = {
@@ -50,6 +62,7 @@ export function BarreOnglets({ state, navigateToTab, navigation, onglets }: Prop
   const marges = useSafeAreaInsets();
   const reduit = useMouvementReduit();
   const [largeur, setLargeur] = useState(0);
+  const effacee = useSyncExternalStore(sAbonner, () => cachee, () => false);
   const ouvert = state.routes[state.index]?.name;
   const visibles = onglets.flatMap((o) => {
     const route = state.routes.find((r) => r.name === o.nom);
@@ -68,7 +81,13 @@ export function BarreOnglets({ state, navigateToTab, navigation, onglets }: Prop
   };
 
   return (
-    <View pointerEvents="box-none" style={[styles.conteneur, { bottom: basDeLaBarre(marges) }]}>
+    <Animated.View
+      pointerEvents={effacee ? 'none' : 'box-none'}
+      style={[
+        styles.conteneur,
+        { bottom: basDeLaBarre(marges), transform: [{ translateY: effacee ? HAUTEUR + 40 : 0 }], transitionProperty: 'transform', transitionDuration: reduit ? 0 : 350, transitionTimingFunction: cubicBezier(0.32, 0.72, 0, 1) },
+      ]}
+    >
       <View style={styles.pousse} onLayout={(e) => setLargeur(e.nativeEvent.layout.width)}>
         <Verre theme={THEME} rayon={HAUTEUR / 2} intensite={80} style={styles.barre}>
           <Animated.View
@@ -100,7 +119,7 @@ export function BarreOnglets({ state, navigateToTab, navigation, onglets }: Prop
           </Verre>
         </Touchable>
       )}
-    </View>
+    </Animated.View>
   );
 }
 

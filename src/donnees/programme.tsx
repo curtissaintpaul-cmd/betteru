@@ -23,6 +23,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 
 import { lundiDe, programmeDeBase, varianteDe, type ChoixDeBase, type CoursReserve, type ProgrammeDeBase } from '../regles/base';
+import { kettlebellEnEntier } from '../regles/bibliotheque';
 import { objectifDuCasier, type ObjectifCourse } from '../regles/course';
 import { appliquerEnsemble } from '../regles/ensemble';
 import type { Niveau } from '../regles/modele';
@@ -75,7 +76,7 @@ async function seancesDe(programmeId: string): Promise<SeancePrevue[]> {
     .eq('programme', programmeId)
     .order('jour');
   if (error) throw new Error(error.message);
-  return (data ?? []) as SeancePrevue[];
+  return kettlebellEnEntier((data ?? []) as SeancePrevue[]);
 }
 
 // Le programme de base choisi, s'il est plus récent que le programme préparé (`apres`).

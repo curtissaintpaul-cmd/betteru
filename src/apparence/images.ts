@@ -52,9 +52,39 @@ export const SPORT: Record<Profil, Sport> = { Curtis: 'route', Malaurie: 'hybrid
 
 // La statue grise de la fin de séance, et sa largeur pour 1 de haut (betteru-avatars/statues_fin.py).
 export const STATUES_FIN = {
-  homme: { source: require('../../assets/images/fin/homme.webp'), ratio: 457 / 1664 },
-  femme: { source: require('../../assets/images/fin/femme.webp'), ratio: 432 / 1664 },
+  homme: { source: require('../../assets/images/fin/homme.webp'), menthe: require('../../assets/images/fin/homme-menthe.webp'), ratio: 457 / 1664 },
+  femme: { source: require('../../assets/images/fin/femme.webp'), menthe: require('../../assets/images/fin/femme-menthe.webp'), ratio: 432 / 1664 },
 };
+
+// Le corps de la page Exercices, et chaque muscle allumé seul, dans le même cadre (betteru-avatars/statues_muscles.py).
+// Le dos et les fessiers ne se voient pas de face : un exercice qui les travaille les montre.
+export const CORPS = {
+  homme: {
+    source: require('../../assets/images/exercices/corps/homme.webp'),
+    ratio: 409 / 1548,
+    muscles: {
+      epaules: require('../../assets/images/exercices/corps/homme-epaules.webp'),
+      pectoraux: require('../../assets/images/exercices/corps/homme-pectoraux.webp'),
+      bras: require('../../assets/images/exercices/corps/homme-bras.webp'),
+      abdos: require('../../assets/images/exercices/corps/homme-abdos.webp'),
+      cuisses: require('../../assets/images/exercices/corps/homme-cuisses.webp'),
+      mollets: require('../../assets/images/exercices/corps/homme-mollets.webp'),
+    },
+  },
+  femme: {
+    source: require('../../assets/images/exercices/corps/femme.webp'),
+    ratio: 385 / 1548,
+    muscles: {
+      epaules: require('../../assets/images/exercices/corps/femme-epaules.webp'),
+      pectoraux: require('../../assets/images/exercices/corps/femme-pectoraux.webp'),
+      bras: require('../../assets/images/exercices/corps/femme-bras.webp'),
+      abdos: require('../../assets/images/exercices/corps/femme-abdos.webp'),
+      cuisses: require('../../assets/images/exercices/corps/femme-cuisses.webp'),
+      mollets: require('../../assets/images/exercices/corps/femme-mollets.webp'),
+    },
+  },
+};
+export const EXERCICE_DE_DOS = { dos: 147, fessiers: 123 };
 
 // Les portraits de profil (choix de Curtis, 18/12) : le mannequin des scènes d'Aujourd'hui en buste,
 // générés par ChatGPT (betteru-avatars/portraits.py). Aucun visage réel : le casier ne garde que le nom.
@@ -74,6 +104,22 @@ export const estPortrait = (valeur: unknown): valeur is Portrait => typeof valeu
 
 const DECOR_PORTRAIT: Record<Sport, string> = { route: 'piste', trail: 'trail', muscu: 'salle', hybride: 'hyrox' };
 export const portraitParDefaut = (sport: Sport | undefined, sexe: 'homme' | 'femme') => `${DECOR_PORTRAIT[sport ?? 'route']}-${sexe}` as Portrait;
+
+// La tenue de chacun en grand (Duo, Profil) : celle du portrait choisi, sinon celle de la maquette validée le 22/12.
+export const tenueDe = (prenom: Profil, portrait?: Portrait | null): Portrait => portrait ?? (prenom === 'Curtis' ? 'salle-homme' : 'hyrox-femme');
+
+// Les mêmes mannequins en pied, détourés (betteru-avatars/duo_silhouettes.py). En points, sur un écran de 393 de large :
+// hauteur de l'image, haut de l'image sous le haut du mot DUO, et place du corps dans l'image (0 à gauche, 1 à droite).
+export const SILHOUETTES: Record<Portrait, { source: ImageSourcePropType; ratio: number; hauteur: number; haut: number; axe: number }> = {
+  'piste-homme': { source: require('../../assets/images/duo/piste-homme.webp'), ratio: 468 / 1310, hauteur: 500, haut: 48, axe: 0.5 },
+  'piste-femme': { source: require('../../assets/images/duo/piste-femme.webp'), ratio: 462 / 1441, hauteur: 500, haut: 62, axe: 0.5 },
+  'trail-homme': { source: require('../../assets/images/duo/trail-homme.webp'), ratio: 504 / 1452, hauteur: 500, haut: 48, axe: 0.5 },
+  'trail-femme': { source: require('../../assets/images/duo/trail-femme.webp'), ratio: 438 / 1380, hauteur: 500, haut: 62, axe: 0.5 },
+  'salle-homme': { source: require('../../assets/images/duo/salle-homme.webp'), ratio: 541 / 1500, hauteur: 500, haut: 48, axe: 0.5 },
+  'salle-femme': { source: require('../../assets/images/duo/salle-femme.webp'), ratio: 481 / 1500, hauteur: 500, haut: 62, axe: 0.5 },
+  'hyrox-homme': { source: require('../../assets/images/duo/hyrox-homme.webp'), ratio: 999 / 1450, hauteur: 420, haut: 78, axe: 0.6 },
+  'hyrox-femme': { source: require('../../assets/images/duo/hyrox-femme.webp'), ratio: 676 / 1413, hauteur: 478, haut: 20, axe: 0.5 },
+};
 
 // Curtis ou Malaurie : le portrait choisi, sinon leur avatar dessiné (choix de Curtis, 18/12).
 export const imageDuo = (prenom: Profil, portrait?: Portrait | null): ImageSourcePropType => (portrait ? PORTRAITS[portrait] : AVATARS[prenom]);

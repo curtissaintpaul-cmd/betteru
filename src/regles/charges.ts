@@ -126,7 +126,8 @@ export function chargeValide(c: Charge): boolean {
 function kg(n: number | null): string {
   return n === null ? 'poids du corps' : `${String(n).replace('.', ',')} kg`;
 }
-export const poidsEnClair = (n: number | null) => (n === null ? 'Poids du corps' : kg(n));
+// « Sans poids » : vrai pour des pompes comme pour un curl pas encore chargé.
+export const poidsEnClair = (n: number | null) => (n === null ? 'Sans poids' : kg(n));
 
 // Ce qui a été fait en plus du poids : « plus, 12 reps », « moins, 40 s », « 12 reps ».
 export function ecartEnClair(x: Serie): string {

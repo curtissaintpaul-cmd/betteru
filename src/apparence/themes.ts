@@ -33,6 +33,7 @@ export const THEME: Theme = {
 };
 
 export const MENTHE = '#9CFFC4'; // la couleur de la marque : ce qui est réussi
+export const VERT = '#2FCB7C'; // la menthe, plus soutenue : un petit point doit se voir sur le gris
 
 export type Forme = 'en-forme' | 'fatigue' | 'pas-bien';
 // La couleur calculée (src/regles/forme.ts) → son apparence.

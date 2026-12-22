@@ -45,6 +45,34 @@ export function zoneDuMuscle(muscle: string): Zone | undefined {
   return ZONE_DU_MUSCLE[muscle];
 }
 
+// Les zones d'un exercice, pour la page Exercices : les muscles de ses illustrations, sinon ceux écrits dans sa fiche.
+const DANS_LA_FICHE: readonly [RegExp, Zone][] = [
+  [/fessier|côté de la hanche/, 'fessiers'],
+  [/cuisse|quadriceps|ischio|adducteur|jambes/, 'cuisses'],
+  [/mollet|tibia|cheville/, 'mollets'],
+  [/\bdos\b|dorsa|trapèze|omoplate|colonne|arrière des épaules/, 'dos'],
+  [/^(?!arrière).*épaules/, 'epaules'],
+  [/pector/, 'pectoraux'],
+  [/bras|biceps|triceps/, 'bras'],
+  [/abdo|oblique|ventre|tronc|gainage|fléchisseurs? de hanche/, 'abdos'],
+];
+export function zonesExercice(illustres: readonly string[] | undefined, ecrits: readonly string[]): Zone[] {
+  const zones = illustres
+    ? illustres.map(zoneDuMuscle)
+    : ecrits.flatMap((m) => DANS_LA_FICHE.filter(([mot]) => mot.test(m.replace(/ *\(.*\)/, '').toLowerCase())).map(([, z]) => z));
+  return [...new Set(zones)].filter((z): z is Zone => z !== undefined);
+}
+
+// Les exercices d'une zone : ceux qui ont une image d'abord, et parmi eux ceux qui la visent le plus.
+type AvecMuscles = { numero: number; fiche: { muscles: { liste: readonly string[] } } };
+export function exercicesDeLaZone<E extends AvecMuscles>(exercices: readonly E[], zone: Zone, muscles: Record<number, readonly string[]>): E[] {
+  return exercices
+    .map((e) => ({ e, zones: zonesExercice(muscles[e.numero], e.fiche.muscles.liste), image: muscles[e.numero] ? 0 : 1 }))
+    .filter((x) => x.zones.includes(zone))
+    .sort((a, b) => a.image - b.image || a.zones.length - b.zones.length)
+    .map((x) => x.e);
+}
+
 // Les deux zones les plus sollicitées par la séance (nombre d'exercices qui les touchent),
 // à égalité l'ordre de la séance. Un exercice sans illustration ne compte pas.
 export function zonesDeSeance(numeros: readonly (number | null | undefined)[], muscles: Record<number, readonly string[]>, combien = 2): Zone[] {

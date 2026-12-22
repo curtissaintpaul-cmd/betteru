@@ -138,6 +138,19 @@ export function quandEnClair(iso: string, maintenant: Date): string {
   return `${JOURS[date.getDay()]} ${date.getDate()} ${MOIS[date.getMonth()]}`;
 }
 
+// Sous le prénom, dans le Duo : « Open gym, il y a 3 h ». Rien de fait ne se dit pas comme un reproche.
+export function dernierFait(fil: readonly Activite[], proprietaire: string, maintenant: Date): string {
+  const derniere = fil.find((a) => a.proprietaire === proprietaire);
+  return derniere ? `${derniere.type ?? 'Séance'}, ${quandEnClair(derniere.noteeLe, maintenant)}` : 'Rien pour l’instant';
+}
+
+// Les bulles au-dessus des têtes : le dernier mot reçu, et le mien seulement s'il lui répond.
+export function dernieresBulles(messages: readonly Encouragement[], moi: string): { recu: Encouragement | null; envoye: Encouragement | null } {
+  const recu = messages.find((m) => m.de !== moi) ?? null;
+  const envoye = messages.find((m) => m.de === moi) ?? null;
+  return { recu, envoye: envoye && (!recu || envoye.envoyeLe > recu.envoyeLe) ? envoye : null };
+}
+
 // ───── Le bloc « Malaurie a fait son open gym » en haut d'Aujourd'hui (choix de Curtis, 01/12) ─────
 // Il pousse à encourager : phrases en un geste, ou « Écrire un mot ». Il reste jusqu'au lendemain soir
 // (une séance du soir se voit encore le matin), et disparaît dès qu'on a encouragé après la séance,

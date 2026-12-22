@@ -57,6 +57,8 @@ export default function FinDeSeance() {
   }, [monte, reduit, bas]);
 
   const nombre = nombreFaits(brouillon);
+  // Arrêtée pour une douleur avant d'avoir rien fini : ni « BRAVO » ni « bouclée ».
+  const arretee = nombre === 0 && brouillon.douleurs.length > 0;
   const statue = STATUES_FIN[moi?.sexe ?? 'homme'];
   const haut = Math.max(marges.top, 14) + 2;
   // La statue tient entre le haut de l'écran et le texte ; le mot passe derrière ses épaules.
@@ -65,7 +67,7 @@ export default function FinDeSeance() {
   const complet = !envoi && (!souci || problemes.length > 0);
 
   const repondre = async (ressenti: Ressenti) => {
-    if (await valider(souci ? { faite: true, ressenti, bienPassee: false, problemes } : { faite: true, ressenti, bienPassee: true })) dire('Bien joué. Repose-toi.');
+    if (await valider(souci ? { faite: true, ressenti, bienPassee: false, problemes } : { faite: true, ressenti, bienPassee: true })) dire(arretee ? 'Bien fait de t’écouter' : 'Bien joué. Repose-toi.');
   };
 
   return (
@@ -76,7 +78,7 @@ export default function FinDeSeance() {
       />
       {hauteur > 160 && (
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: monte.interpolate({ inputRange: [0, 0.45, 1], outputRange: [0, 0, 1] }) }]} pointerEvents="none">
-          <Text allowFontScaling={false} numberOfLines={1} ellipsizeMode="clip" style={[styleTitre(tailleMot), styles.mot, { top: haut + hauteur * 0.16, letterSpacing: -0.04 * tailleMot }]} accessibilityElementsHidden>BRAVO</Text>
+          <Text allowFontScaling={false} numberOfLines={1} ellipsizeMode="clip" style={[styleTitre(tailleMot), styles.mot, { top: haut + hauteur * 0.16, letterSpacing: -0.04 * tailleMot, paddingRight: 0.04 * tailleMot }]} accessibilityElementsHidden>{arretee ? 'REPOS' : 'BRAVO'}</Text>
           <View style={[styles.socle, { top: haut + hauteur - 6 }]} />
           <Image source={statue.source} style={{ position: 'absolute', top: haut, height: hauteur, width: hauteur * statue.ratio, left: (w - hauteur * statue.ratio) / 2 }} />
         </Animated.View>
@@ -89,7 +91,7 @@ export default function FinDeSeance() {
       </View>
 
       <View style={[styles.bas, { paddingBottom: Math.max(marges.bottom, 14) }]} onLayout={(e) => setBas(Math.round(e.nativeEvent.layout.height))}>
-        <Text accessibilityRole="header" style={[styleTitre(40), styles.centre]}>Séance bouclée</Text>
+        <Text accessibilityRole="header" style={[styleTitre(40), styles.centre]}>{arretee ? 'On s’arrête là' : 'Séance bouclée'}</Text>
         <Text style={[styleTexte(16), styles.centre, { marginTop: 5 }]}>
           {[dureeMin && `${dureeMin} min`, nombre > 0 && `${nombre} exercice${nombre > 1 ? 's' : ''}`, autre && `${autre.prenom} le verra`].filter(Boolean).join(' · ') || seance?.titre}
         </Text>
@@ -130,7 +132,7 @@ export default function FinDeSeance() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, overflow: 'hidden', backgroundColor: THEME.fond },
-  mot: { position: 'absolute', left: -20, right: -20, textAlign: 'center', color: THEME.texte },
+  mot: { position: 'absolute', left: 0, right: 0, textAlign: 'center', color: THEME.texte },
   socle: { position: 'absolute', alignSelf: 'center', width: 120, height: 0, boxShadow: '0 0 18px 9px rgba(12,60,34,0.22)' },
   croix: { position: 'absolute', right: 16 },
   rond: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.6)' },

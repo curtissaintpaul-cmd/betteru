@@ -1,256 +1,274 @@
-// Onglet Duo (PRD, section 9 ; choix de Curtis, 30/11).
+// Onglet Duo (PRD, section 9 ; choix de Curtis, 30/11 ; refonte du 22/12, d'après la maquette validée).
 //
-// De haut en bas : la semaine des deux (fait ou rien, jamais « pas fait »), encourager l'autre
-// (phrases prêtes qui remplissent le champ, ou texte libre), les messages, le fil des séances faites,
-// et ce que l'autre voit de toi. Aucune donnée privée n'arrive jusqu'ici : la vitrine ne contient
+// En haut, vous deux en grand : le dernier mot de chacun dans une bulle, la semaine en points (fait ou rien, jamais
+// « pas fait »), et des phrases prêtes qui partent d'un geste. En descendant : les open gym faits ensemble, les mots,
+// les séances faites, et ce que l'autre voit de toi. Aucune donnée privée n'arrive jusqu'ici : la vitrine ne contient
 // que faite, type, durée, bien passée.
+import * as Haptics from 'expo-haptics';
 import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
-import { Image, type ImageSourcePropType, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import { useRef, useState } from 'react';
+import { Image, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { imageDuo, type Profil } from '../../apparence/images';
+import { imageDuo, tenueDe, type Profil } from '../../apparence/images';
+import { MUSCLES_EXERCICE } from '../../apparence/muscles';
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { THEME } from '../../apparence/themes';
+import { MENTHE, THEME, VERT } from '../../apparence/themes';
 import { useDuo } from '../../donnees/duo';
 import { useEtat } from '../../donnees/etat';
+import { useProgramme } from '../../donnees/programme';
+import { dernieresBulles, dernierFait, detailActivite, PHRASES_PRETES, quandEnClair, semaineDe, type Encouragement, type JourDuo } from '../../regles/duo';
 import { faitsEnsemble } from '../../regles/ensemble';
-import { detailActivite, PHRASES_PRETES, quandEnClair, semaineDe, type JourDuo } from '../../regles/duo';
-import { jourEnClair } from '../../regles/programme';
+import { jourEnClair, seancesDuJour, type SeancePrevue } from '../../regles/programme';
 import { jourLocal } from '../../regles/validation';
+import { afficheDeSeance } from '../../regles/zones';
+import { hautDeLaBarre, useRemontee } from '../../ui/BarreOnglets';
 import { Carte } from '../../ui/Carte';
+import { DuoEnGrand } from '../../ui/DuoEnGrand';
 import { Icone } from '../../ui/Icone';
-import { ARRIVEE_TARDIVE, arrivee, RESSORT } from '../../ui/mouvement';
+import type { NomIcone } from '../../ui/icones-tabler';
+import { SURGIT } from '../../ui/mouvement';
 import { Touchable } from '../../ui/Touchable';
+import { Verre } from '../../ui/Verre';
 
-const BORDURE = 'rgba(12,13,16,0.14)';
 const FIL_MAX = 20;
+const DEPASSE = 20; // la carte suivante se laisse voir sous le premier écran : on comprend qu'on peut descendre
+const PIED = 172; // les prénoms, les points et les phrases
+
+// « Épaules et dos », « Course », « Cours » : assez court pour tenir sous le prénom.
+function ceQuiAttend(s: SeancePrevue): string {
+  if (s.nature === 'course') return 'Course';
+  if (s.nature === 'cours') return 'Cours';
+  const zones = afficheDeSeance(s.blocs, MUSCLES_EXERCICE).zones.join(' et ');
+  return zones ? zones.charAt(0) + zones.slice(1).toLowerCase() : 'Séance';
+}
 
 export default function OngletDuo() {
   const marges = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const { pret, profil, moi, compte } = useEtat();
+  const { programme } = useProgramme();
   const duo = useDuo();
   const [actualisation, setActualisation] = useState(false);
+  const [envoi, setEnvoi] = useState(false);
+  const defilement = useRef<ScrollViewInstance>(null);
+  useRemontee('duo', () => defilement.current?.scrollTo({ y: 0, animated: true }));
   const maintenant = new Date();
   const aujourdhui = jourLocal(maintenant);
 
-  if (!profil || !compte) return pret ? <Redirect href="/" /> : null;
+  if (!profil || !compte || !duo.autre) return pret ? <Redirect href="/" /> : null;
   const autre = duo.autre;
-  const prenomAutre = autre?.prenom ?? '…';
-  const ecrire = (texte?: string) => router.push(texte ? { pathname: '/ecrire', params: { texte } } : '/ecrire');
+  const ecran = height - hautDeLaBarre(marges) - DEPASSE;
 
   const rafraichir = async () => {
     setActualisation(true);
     await duo.actualiser();
     setActualisation(false);
   };
+  const envoyer = async (texte: string) => {
+    if (envoi) return;
+    setEnvoi(true);
+    if (await duo.encourager(texte)) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setEnvoi(false);
+  };
 
-  const nomDe = (id: string): Profil | 'Toi' => (id === compte || !autre ? 'Toi' : autre.prenom);
-  const imageMoi = imageDuo(profil, moi?.portrait);
-  const imageAutre = autre ? imageDuo(autre.prenom, autre.portrait) : imageMoi;
-  const avatarDe = (id: string) => (id === compte ? imageMoi : imageAutre);
-
+  const nomDe = (id: string): Profil | 'Toi' => (id === compte ? 'Toi' : autre.prenom);
+  const imageDe = (id: string) => (id === compte ? imageDuo(profil, moi?.portrait) : imageDuo(autre.prenom, autre.portrait));
+  const { recu, envoye } = dernieresBulles(duo.messages, compte);
   const semaineMoi = semaineDe(duo.fil, compte, aujourdhui);
-  const semaineAutre = autre?.id ? semaineDe(duo.fil, autre.id, aujourdhui) : null;
+  const semaineAutre = semaineDe(duo.fil, autre.id, aujourdhui);
+  const faitAujourdhui = semaineMoi.jours.some((j) => j.aujourdhui && j.faite);
+  const prevue = faitAujourdhui ? undefined : seancesDuJour(programme, aujourdhui)[0];
   // Compteur « faits ensemble » (P13) : jamais de « raté », seulement ce qui a été fait à plusieurs.
   const ensemble = faitsEnsemble(duo.fil, compte);
 
-  const petit = (fort = false) => [styleTexte(13, fort), { color: THEME.texteDoux }];
-  const corps = (fort = false) => [styleTexte(16, fort), { color: THEME.texte }];
-
   return (
-    <View style={styles.page}>
-        <ScrollView
-          contentContainerStyle={{ paddingTop: marges.top + 12, paddingBottom: marges.bottom + 100, paddingHorizontal: 20, gap: 16 }}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={<RefreshControl refreshing={actualisation} onRefresh={rafraichir} tintColor={THEME.texteDoux} />}
-        >
-          <Animated.View entering={arrivee(0)} style={styles.entete}>
-            <Text style={[styleTitre(34), { color: THEME.texte, flex: 1 }]}>Duo</Text>
-            <View style={styles.avatars}>
-              <Image source={imageMoi} style={[styles.avatar, { borderColor: THEME.bordure }]} />
-              {autre && <Image source={imageAutre} style={[styles.avatar, styles.avatarDecale, { borderColor: THEME.bordure }]} />}
-            </View>
-          </Animated.View>
+    <ScrollView
+      ref={defilement}
+      contentContainerStyle={{ paddingBottom: marges.bottom + 110 }}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={actualisation} onRefresh={rafraichir} tintColor={THEME.texteDoux} progressViewOffset={marges.top} />}
+    >
+      <View style={{ height: ecran }}>
+        <DuoEnGrand toi={tenueDe(profil, moi?.portrait)} autre={tenueDe(autre.prenom, autre.portrait)} haut={marges.top + 89} bas={ecran - PIED} />
 
+        <View style={[styles.bulles, { top: marges.top + 22 }]} pointerEvents="box-none">
           {duo.statut === 'hors-ligne' && (
-            <View style={[styles.ligne, { paddingHorizontal: 4 }]}>
-              <Icone nom="cloud-off" couleur={THEME.texteDoux} taille={16} />
-              <Text style={[petit(), { flex: 1 }]}>Pas de réseau : voici ce que l’iPhone avait gardé.</Text>
-            </View>
+            <Verre theme={THEME} rayon={18} style={styles.horsLigne}>
+              <Icone nom="cloud-off" couleur={THEME.texte} taille={16} />
+              <Text style={[styleTexte(13, true), { color: THEME.texte }]}>Pas de réseau</Text>
+            </Verre>
           )}
+          {/* Côte à côte, chacun au-dessus de sa tête : l'une sous l'autre, la mienne cachait mon visage */}
+          <View style={styles.dialogue} pointerEvents="box-none">
+            {envoye && (
+              <Animated.View key={envoye.id} entering={SURGIT} style={[styles.bulle, styles.mienne, recu && styles.moitie]}>
+                <Text style={[styleTexte(16, true), { color: THEME.texte }]} numberOfLines={3}>{envoye.texte}</Text>
+                <Text style={[styleTexte(12), { color: THEME.texteDoux }]}>{envoye.enAttente ? 'part dès que le réseau revient' : quandEnClair(envoye.envoyeLe, maintenant)}</Text>
+              </Animated.View>
+            )}
+            {recu && (
+              <Animated.View key={recu.id} entering={SURGIT} style={[styles.recu, envoye && styles.moitie]}>
+                <Recu message={recu} prenom={autre.prenom} quand={quandEnClair(recu.envoyeLe, maintenant)} />
+              </Animated.View>
+            )}
+          </View>
+        </View>
 
-          {/* La semaine des deux : fait ou rien */}
-          <Animated.View entering={arrivee(1)}>
-            <Carte style={styles.carte}>
-              <Text style={[petit(true), styles.capitale]}>Cette semaine</Text>
-              <LigneSemaine lettres avatar={imageMoi} nom="Toi" jours={semaineMoi.jours} faites={semaineMoi.faites} />
-              {autre && semaineAutre && <LigneSemaine avatar={imageAutre} nom={autre.prenom} jours={semaineAutre.jours} faites={semaineAutre.faites} />}
-              <Text style={[petit(), { marginTop: 12 }]}>Seulement les séances faites et validées dans l’app.</Text>
-              <View style={[styles.ligne, styles.ensemble, { borderColor: BORDURE }]}>
-                <Icone nom="users" couleur={THEME.texte} taille={20} />
-                <Text style={[corps(true), { flex: 1 }]}>Faits ensemble</Text>
-                <Text style={[styleTitre(22), { color: THEME.texte }]}>{ensemble}</Text>
-              </View>
-              <Text style={[petit(), { marginTop: 4 }]}>
-                {ensemble === 0 ? 'Proposez-vous l’open gym ensemble depuis Aujourd’hui.' : 'Open gym faits à plusieurs, depuis le début.'}
-              </Text>
-            </Carte>
-          </Animated.View>
+        <View style={styles.pied}>
+          <View style={styles.colonnes}>
+            <Colonne nom="Toi" detail={prevue ? `${ceQuiAttend(prevue)} à faire` : dernierFait(duo.fil, compte, maintenant)} semaine={semaineMoi} />
+            <Colonne nom={autre.prenom} detail={dernierFait(duo.fil, autre.id, maintenant)} semaine={semaineAutre} />
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.rail} contentContainerStyle={styles.phrases}>
+            <Puce texte="Écrire" icone="message-circle" libelle={`Écrire un mot à ${autre.prenom}`} onPress={() => router.push('/ecrire')} />
+            {PHRASES_PRETES.map((p) => <Puce key={p} texte={p} libelle={`Envoyer « ${p} » à ${autre.prenom}`} onPress={() => void envoyer(p)} />)}
+          </ScrollView>
+        </View>
+      </View>
 
-          {/* Encourager */}
-          <Animated.View entering={arrivee(2)}>
-            <Carte style={styles.carte}>
-              <View style={styles.ligne}>
-                <Icone nom="heart" couleur={THEME.texte} taille={20} />
-                <Text style={[corps(true), { flex: 1 }]}>Encourager {prenomAutre}</Text>
-              </View>
-              {/* Le champ ouvre la page d'écriture (retour du 01/12 : ici, le clavier cachait le texte). */}
-              <View style={styles.phrases}>
-                {PHRASES_PRETES.map((phrase) => (
-                  <Touchable key={phrase} libelle={`Écrire « ${phrase} » à ${prenomAutre}`} onPress={() => ecrire(phrase)}>
-                    <View style={[styles.phrase, { borderColor: BORDURE }]}>
-                      <Text style={[styleTexte(14), { color: THEME.texte }]}>{phrase}</Text>
-                    </View>
-                  </Touchable>
-                ))}
-              </View>
-              <Touchable libelle={`Écrire un mot à ${prenomAutre}`} onPress={() => ecrire()}>
-                <View style={[styles.champ, { borderColor: BORDURE }]}>
-                  <Text style={[styleTexte(16), styles.saisie, { color: THEME.texteDoux }]}>Ou écris le tien</Text>
-                  <View style={[styles.envoyer, { backgroundColor: THEME.accent }]}>
-                    <Icone nom="pencil" couleur={THEME.surAccent} taille={18} />
+      <View style={styles.suite}>
+        <Carte style={styles.ensemble}>
+          <Text style={[styleTitre(64), { color: THEME.texte, lineHeight: 68 }]}>{ensemble}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={[styleTexte(17, true), { color: THEME.texte }]}>open gym fait{ensemble > 1 ? 's' : ''} ensemble</Text>
+            <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 2 }]}>
+              {ensemble === 0 ? 'Proposez-vous le prochain depuis Aujourd’hui.' : 'Depuis le début du programme.'}
+            </Text>
+          </View>
+        </Carte>
+
+        {duo.messages.length > 0 && (
+          <View>
+            <Text accessibilityRole="header" style={[styleTitre(26), styles.titre]}>Vos mots</Text>
+            {duo.messages.slice(0, 10).map((m) => {
+              const mien = m.de === compte;
+              return (
+                <View key={m.id} style={[styles.mot, { alignSelf: mien ? 'flex-start' : 'flex-end', alignItems: mien ? 'flex-start' : 'flex-end' }]} accessible accessibilityLabel={`${nomDe(m.de)} : ${m.texte}`}>
+                  <View style={[styles.motBulle, { backgroundColor: mien ? MENTHE : '#FFFFFF' }]}>
+                    <Text style={[styleTexte(16, true), { color: THEME.texte }]}>{m.texte}</Text>
                   </View>
+                  <Text style={[styleTexte(12), { color: THEME.texteDoux, marginHorizontal: 12 }]}>
+                    {nomDe(m.de)} · {m.enAttente ? 'part dès que le réseau revient' : quandEnClair(m.envoyeLe, maintenant)}
+                  </Text>
                 </View>
-              </Touchable>
-            </Carte>
-          </Animated.View>
+              );
+            })}
+          </View>
+        )}
 
-          {/* Messages */}
-          {duo.messages.length > 0 && (
-            <Animated.View entering={ARRIVEE_TARDIVE}>
-              <Carte style={styles.carte}>
-                <Text style={[petit(true), styles.capitale, { marginBottom: 4 }]}>Messages</Text>
-                {duo.messages.slice(0, 10).map((m) => {
-                  const recu = m.de !== compte;
-                  return (
-                    <View key={m.id} style={styles.message}>
-                      <Image source={avatarDe(m.de)} style={styles.petitAvatar} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={corps(recu)}>{m.texte}</Text>
-                        <Text style={petit()}>
-                          {recu ? `De ${prenomAutre}` : `Pour ${prenomAutre}`} · {m.enAttente ? 'envoi dès que le réseau revient' : quandEnClair(m.envoyeLe, maintenant)}
-                        </Text>
-                      </View>
-                    </View>
-                  );
-                })}
-              </Carte>
-            </Animated.View>
-          )}
-
-          {/* Le fil des séances faites */}
-          <Animated.View entering={arrivee(4)}>
-            <Carte style={styles.carte}>
-              <Text style={[petit(true), styles.capitale, { marginBottom: 4 }]}>Séances faites</Text>
-              {duo.fil.length === 0 ? (
-                <Text style={[corps(), { marginTop: 6 }]}>
-                  {duo.statut === 'chargement' ? 'Ouverture…' : 'Rien pour l’instant. Vos séances validées apparaîtront ici.'}
-                </Text>
-              ) : (
-                duo.fil.slice(0, FIL_MAX).map((a) => (
-                  <View key={a.id} style={styles.message}>
-                    <Image source={avatarDe(a.proprietaire)} style={styles.petitAvatar} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={corps(true)}>
-                        {nomDe(a.proprietaire)} · {jourEnClair(a.jour, aujourdhui)}
-                      </Text>
-                      <Text style={petit()}>{detailActivite(a)}</Text>
-                    </View>
-                  </View>
-                ))
-              )}
-            </Carte>
-          </Animated.View>
-
-          {/* Ce que l'autre voit */}
-          <Animated.View entering={arrivee(5)}>
-            <Carte style={styles.carte}>
-              <Text style={[petit(true), styles.capitale]}>Ce que {prenomAutre} voit de toi</Text>
-              <View style={[styles.ligne, { marginTop: 12, alignItems: 'flex-start' }]}>
-                <Icone nom="eye" couleur={THEME.texte} taille={18} />
-                <Text style={[corps(), { flex: 1 }]}>Tes séances faites : le jour, le type, la durée, et si elle s’est bien passée.</Text>
-              </View>
-              <View style={[styles.ligne, { marginTop: 10, alignItems: 'flex-start' }]}>
-                <Icone nom="lock" couleur={THEME.texte} taille={18} />
-                <Text style={[corps(), { flex: 1 }]}>
-                  Jamais : ta forme du jour, ta santé et tes gênes, tes charges, ton ressenti, ton programme, ni pourquoi une séance n’a pas été faite.
-                </Text>
-              </View>
-              <Text style={[petit(), { marginTop: 12 }]}>
-                La préparation du dimanche, sur le Mac de Curtis, lit les données des deux pour préparer vos programmes (accord du 28/11).
+        <View>
+          <Text accessibilityRole="header" style={[styleTitre(26), styles.titre]}>Vos séances</Text>
+          <Carte style={styles.liste}>
+            {duo.fil.length === 0 && (
+              <Text style={[styleTexte(16), { color: THEME.texte, paddingVertical: 12 }]}>
+                {duo.statut === 'chargement' ? 'Ouverture…' : 'Rien pour l’instant. Vos séances validées apparaîtront ici.'}
               </Text>
-            </Carte>
-          </Animated.View>
-        </ScrollView>
-    </View>
+            )}
+            {duo.fil.slice(0, FIL_MAX).map((a, i) => (
+              <View key={a.id} style={[styles.seance, i > 0 && styles.trait]}>
+                <Image source={imageDe(a.proprietaire)} style={styles.avatar} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styleTexte(16, true), { color: THEME.texte }]}>{nomDe(a.proprietaire)} · {jourEnClair(a.jour, aujourdhui)}</Text>
+                  <Text style={[styleTexte(14), { color: THEME.texteDoux }]}>{detailActivite(a)}</Text>
+                </View>
+              </View>
+            ))}
+          </Carte>
+        </View>
+
+        <View>
+          <Text accessibilityRole="header" style={[styleTitre(26), styles.titre]}>Ce que {autre.prenom} voit de toi</Text>
+          <Carte style={styles.liste}>
+            <Point icone="eye" titre="Tes séances faites" detail="Le jour, le type, la durée, et si elle s’est bien passée." />
+            <View style={styles.trait}>
+              <Point icone="lock" titre="Jamais le reste" detail="Ni ta forme du jour, ta santé et tes gênes, tes charges, ton ressenti ou ton programme, ni pourquoi une séance n’a pas été faite." />
+            </View>
+          </Carte>
+          <Text style={[styleTexte(13), { color: THEME.texteDoux, marginTop: 12, paddingHorizontal: 4 }]}>
+            La préparation du dimanche, sur le Mac de Curtis, lit les données des deux pour préparer vos programmes (accord du 28/11).
+          </Text>
+        </View>
+      </View>
+    </ScrollView>
   );
 }
 
-type PropsSemaine = { avatar: ImageSourcePropType; nom: string; jours: JourDuo[]; faites: number; lettres?: boolean };
-
-function LigneSemaine({ avatar, nom, jours, faites, lettres = false }: PropsSemaine) {
+// Le dernier mot de l'autre, au-dessus de sa tête : le toucher, c'est lui répondre.
+function Recu({ message, prenom, quand }: { message: Encouragement; prenom: string; quand: string }) {
   return (
-    <View style={{ marginTop: 14 }}>
-      <View style={styles.ligne}>
-        <Image source={avatar} style={styles.petitAvatar} />
-        <Text style={[styleTexte(16, true), { color: THEME.texte, flex: 1 }]}>{nom}</Text>
-        <Text style={[styleTexte(13), { color: THEME.texteDoux }]}>
-          {faites === 0 ? 'rien pour l’instant' : `${faites} ${faites > 1 ? 'séances faites' : 'séance faite'}`}
-        </Text>
-      </View>
-      <View style={styles.semaine}>
-        {jours.map((jour) => (
-          <View key={jour.date} style={styles.jour}>
-            {lettres && <Text style={[styleTexte(12, jour.aujourdhui), { color: jour.aujourdhui ? THEME.texte : THEME.texteDoux }]}>{jour.lettre}</Text>}
-            <View style={[styles.rond, { borderWidth: jour.aujourdhui ? 2 : 1, borderColor: jour.aujourdhui ? THEME.accent : BORDURE }]}>
-              {jour.faite && (
-                <Animated.View
-                  entering={ZoomIn.springify().duration(RESSORT.vif.duration).dampingRatio(RESSORT.vif.dampingRatio)}
-                  style={[styles.rondPlein, { backgroundColor: THEME.accent }]}
-                >
-                  <Icone nom="check" couleur={THEME.surAccent} taille={14} epaisseur={2.4} />
-                </Animated.View>
-              )}
-            </View>
-          </View>
+    <Touchable libelle={`${prenom}, ${quand} : ${message.texte}. Répondre`} onPress={() => router.push('/ecrire')}>
+      <Verre theme={THEME} rayon={26} style={styles.bulle}>
+        <Text style={[styleTexte(16, true), { color: THEME.texte }]} numberOfLines={3}>{message.texte}</Text>
+        <Text style={[styleTexte(12), { color: THEME.texteDoux }]}>{quand}</Text>
+      </Verre>
+    </Touchable>
+  );
+}
+
+// Un prénom, sa dernière séance, et sa semaine : un point par jour, plein quand une séance est faite.
+function Colonne({ nom, detail, semaine }: { nom: string; detail: string; semaine: { jours: JourDuo[]; faites: number } }) {
+  const n = semaine.faites;
+  return (
+    <View style={{ flex: 1 }} accessible accessibilityLabel={`${nom}. ${detail}. Cette semaine : ${n === 0 ? 'rien pour l’instant' : `${n} séance${n > 1 ? 's' : ''} faite${n > 1 ? 's' : ''}`}`}>
+      <Text style={[styleTitre(20), { color: THEME.texte }]} numberOfLines={1}>{nom}</Text>
+      <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 2 }]} numberOfLines={1}>{detail}</Text>
+      <View style={styles.points}>
+        {semaine.jours.map((j) => (
+          <View key={j.date} style={[styles.point, j.faite ? { backgroundColor: VERT } : j.aujourdhui && styles.pointJour]} />
         ))}
       </View>
     </View>
   );
 }
 
+function Puce({ texte, icone, libelle, onPress }: { texte: string; icone?: NomIcone; libelle: string; onPress: () => void }) {
+  return (
+    <Touchable libelle={libelle} onPress={onPress}>
+      <Verre theme={THEME} rayon={22} style={styles.puce}>
+        {icone && <Icone nom={icone} couleur={THEME.texte} taille={20} />}
+        <Text style={[styleTexte(15, true), { color: THEME.texte }]}>{texte}</Text>
+      </Verre>
+    </Touchable>
+  );
+}
+
+function Point({ icone, titre, detail }: { icone: NomIcone; titre: string; detail: string }) {
+  return (
+    <View style={styles.seance}>
+      <Icone nom={icone} couleur={THEME.texte} taille={22} />
+      <View style={{ flex: 1 }}>
+        <Text style={[styleTexte(16, true), { color: THEME.texte }]}>{titre}</Text>
+        <Text style={[styleTexte(14), { color: THEME.texteDoux }]}>{detail}</Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  ensemble: { marginTop: 16, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth },
-  page: { flex: 1 },
-  entete: { flexDirection: 'row', alignItems: 'center' },
-  avatars: { flexDirection: 'row' },
-  avatar: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5 },
-  avatarDecale: { marginLeft: -12 },
-  capitale: { textTransform: 'uppercase', letterSpacing: 0.8 },
-  carte: { padding: 20 },
-  ligne: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  semaine: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10, paddingLeft: 2 },
-  jour: { alignItems: 'center', gap: 6 },
-  rond: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  rondPlein: { position: 'absolute', top: -2, left: -2, right: -2, bottom: -2, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  phrases: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  phrase: { height: 36, borderRadius: 18, borderWidth: 1.5, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  champ: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 14, borderWidth: 1.5, borderRadius: 22, paddingLeft: 14, padding: 4 },
-  saisie: { flex: 1, minHeight: 36, maxHeight: 110, paddingVertical: 8 },
-  envoyer: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  message: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-  petitAvatar: { width: 30, height: 30, borderRadius: 15 },
+  bulles: { position: 'absolute', left: 16, right: 16, gap: 8 },
+  horsLigne: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, alignSelf: 'flex-start' },
+  dialogue: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  recu: { marginLeft: 'auto', maxWidth: 210 },
+  moitie: { maxWidth: '49%', flexShrink: 1 },
+  bulle: { paddingHorizontal: 18, paddingVertical: 11, gap: 1 },
+  mienne: { maxWidth: 210, borderRadius: 26, backgroundColor: MENTHE, boxShadow: '0px 10px 26px rgba(12, 13, 16, 0.12)' },
+  pied: { position: 'absolute', left: 0, right: 0, bottom: 0, height: PIED },
+  colonnes: { flexDirection: 'row', gap: 14, paddingHorizontal: 20 },
+  points: { flexDirection: 'row', gap: 5, marginTop: 10 },
+  point: { width: 12, height: 12, borderRadius: 6, backgroundColor: 'rgba(12,13,16,0.1)' },
+  pointJour: { backgroundColor: 'transparent', borderWidth: 2.5, borderColor: THEME.texte },
+  rail: { position: 'absolute', left: 0, right: 0, bottom: 22, flexGrow: 0, overflow: 'visible' },
+  phrases: { gap: 8, paddingHorizontal: 16 },
+  puce: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 18 },
+  suite: { paddingHorizontal: 16, gap: 26 },
+  ensemble: { flexDirection: 'row', alignItems: 'center', gap: 18, paddingHorizontal: 22, paddingVertical: 20 },
+  titre: { color: THEME.texte, marginBottom: 10, paddingHorizontal: 4 },
+  mot: { maxWidth: '82%', gap: 4, marginBottom: 10 },
+  motBulle: { borderRadius: 24, paddingHorizontal: 18, paddingVertical: 11 },
+  liste: { paddingHorizontal: 18, paddingVertical: 6 },
+  seance: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
+  trait: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(12,13,16,0.14)' },
+  avatar: { width: 40, height: 40, borderRadius: 20 },
 });

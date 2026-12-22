@@ -1,119 +1,125 @@
-// Le détail d'une sortie de course (PRD, marche 4 ; choix de Curtis, 01/12), ouvert depuis la ligne
-// course de l'onglet Semaine ou la carte « Course du jour » d'Aujourd'hui. Il montre ce que la
-// préparation a écrit, sans rien inventer : distance, allure de la sortie, blocs avec allure en
-// min/km, zone et pulsations, mot du coach, et en une ligne la prochaine course visée.
-// Privé : seul le coureur voit son plan. Rien ne se coche ici (pas de lien avec une montre).
+// Le détail d'une sortie de course (PRD, marche 4 ; refonte du 22/12), ouvert depuis Semaine ou Aujourd'hui. Il montre
+// ce que la préparation a écrit, sans rien inventer : la distance en grand derrière l'avatar, le mot du coach, et une
+// barre par bloc (longue comme le temps qu'il prend, haute si on force) ; la toucher donne son allure en min/km, sa zone
+// et ses pulsations. Privé : seul le coureur voit son plan. Rien ne se coche ici (pas de lien avec une montre).
+import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { decorDeCourse } from '../../apparence/affiches';
 import { styleTexte, styleTitre } from '../../apparence/polices';
 import { THEME } from '../../apparence/themes';
+import { useEtat } from '../../donnees/etat';
 import { useProgramme } from '../../donnees/programme';
-import { compteARebours, distanceEnClair, objectifsAVenir, rythmeEnClair } from '../../regles/course';
+import { barresDeSortie, compteARebours, motDeSortie, objectifsAVenir, rythmeEnClair, type BlocSortie } from '../../regles/course';
 import { jourEnClair } from '../../regles/programme';
 import { jourLocal } from '../../regles/validation';
-import { Carte } from '../../ui/Carte';
+import { Fermer } from '../../ui/Fermer';
 import { Icone } from '../../ui/Icone';
+import { SceneFixe } from '../../ui/SceneRelief';
 import { Touchable } from '../../ui/Touchable';
-
-const BORDURE = 'rgba(12,13,16,0.14)';
+import { Verre } from '../../ui/Verre';
 
 export default function EcranCourse() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const marges = useSafeAreaInsets();
+  const { height: h } = useWindowDimensions();
+  const { moi } = useEtat();
   const { programme, objectifs } = useProgramme();
   const aujourdhui = jourLocal(new Date());
   const seance = programme?.seances.find((s) => s.id === id && s.nature === 'course');
   const fermer = () => (router.canGoBack() ? router.back() : router.replace('/semaine'));
-  const prochaine = seance ? objectifsAVenir(objectifs, seance.jour)[0] : undefined;
-  const sortie = seance?.sortie ?? null;
-  const jour = seance ? jourEnClair(seance.jour, aujourdhui) : '';
 
+  if (!seance || !moi) {
+    return (
+      <View style={[styles.page, styles.introuvable]}>
+        <Text style={[styleTexte(16), { color: THEME.texte, flex: 1 }]}>Cette sortie n’est plus dans ton programme.</Text>
+        <Fermer onPress={fermer} />
+      </View>
+    );
+  }
+
+  const sortie = seance.sortie ?? null;
+  const jour = jourEnClair(seance.jour, aujourdhui);
+  const prochaine = objectifsAVenir(objectifs, seance.jour)[0];
   return (
     <View style={styles.page}>
-      <ScrollView contentContainerStyle={{ paddingTop: 20, paddingHorizontal: 20, paddingBottom: marges.bottom + 40 }} showsVerticalScrollIndicator={false}>
-        <View style={styles.entete}>
-          <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, flex: 1 }]}>
-            {seance ? `Course · ${jour.charAt(0).toUpperCase()}${jour.slice(1)}` : 'Course'}
-          </Text>
-          <Touchable libelle="Fermer" onPress={fermer}>
-            <View style={[styles.croix, { borderColor: BORDURE }]}>
-              <Icone nom="x" couleur={THEME.texte} taille={18} />
+      <SceneFixe sexe={moi.sexe} scene={{ cle: seance.id, decor: decorDeCourse(moi.sport), mot: motDeSortie(seance), libelle: `Ton avatar, en course : ${seance.titre}` }} remonte={0} />
+      <View style={styles.haut} pointerEvents="box-none">
+        <Verre theme={THEME} rayon={22} style={styles.pilule}>
+          <Text style={[styleTexte(15, true), { color: THEME.texte }]}>{jour.charAt(0).toUpperCase() + jour.slice(1)}</Text>
+        </Verre>
+        <Fermer onPress={fermer} />
+      </View>
+
+      <Verre theme={THEME} rayon={36} panneau style={[styles.panneau, { bottom: Math.max(marges.bottom, 14), maxHeight: h * 0.62 }]}>
+        <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.dedans}>
+          <Text accessibilityRole="header" style={[styleTitre(34), { color: THEME.texte }]} numberOfLines={3}>{seance.titre}</Text>
+          {seance.cle && <Text style={[styleTexte(15, true), styles.phrase]}>Séance clé : jambes fraîches la veille.</Text>}
+          {sortie?.rythme && <Text style={[styleTexte(15, true), styles.phrase]}>{rythmeEnClair(sortie.rythme)}</Text>}
+          {sortie?.mot && <Text style={[styleTexte(15), styles.phrase]}>« {sortie.mot} »</Text>}
+          {!sortie && <Text style={[styleTexte(15), styles.phrase]}>Le détail de cette sortie arrive avec la prochaine préparation du dimanche.</Text>}
+          {sortie && sortie.blocs.length > 0 && <Blocs blocs={sortie.blocs} />}
+          {prochaine && (
+            <View style={styles.objectif} accessible accessibilityLabel={`Objectif : ${prochaine.nom}, ${compteARebours(prochaine, aujourdhui).toLowerCase()}`}>
+              <Icone nom="flag" couleur={THEME.texte} taille={16} />
+              <Text style={[styleTexte(14), { color: THEME.texte, flex: 1 }]}>{prochaine.nom}, {compteARebours(prochaine, aujourdhui).toLowerCase()}</Text>
             </View>
-          </Touchable>
-        </View>
+          )}
+        </ScrollView>
+      </Verre>
+    </View>
+  );
+}
 
-        {!seance ? (
-          <Text style={[styleTexte(16), { color: THEME.texte, marginTop: 16 }]}>Cette sortie n’est plus dans ton programme.</Text>
-        ) : (
-          <>
-            <Text style={[styleTitre(32), { color: THEME.texte, marginTop: 8 }]}>{seance.titre}</Text>
-            {seance.cle && <Text style={[styleTexte(14, true), { color: THEME.texte, marginTop: 6 }]}>Séance clé : jambes fraîches la veille.</Text>}
-
-            {sortie && (sortie.distance_km || sortie.rythme) ? (
-              <Carte style={[styles.carte, { marginTop: 16 }]}>
-                {sortie.distance_km ? (
-                  <Text style={[styleTitre(40), { color: THEME.texte }]} accessibilityLabel={`${distanceEnClair(sortie.distance_km)} au total`}>
-                    {distanceEnClair(sortie.distance_km)}
-                  </Text>
-                ) : null}
-                {sortie.rythme && <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 2 }]}>{rythmeEnClair(sortie.rythme)}</Text>}
-              </Carte>
-            ) : null}
-
-            {sortie && sortie.blocs.length > 0 && (
-              <Carte style={[styles.carte, { marginTop: 16, paddingVertical: 8 }]}>
-                {sortie.blocs.map((b, i) => (
-                  <View key={`${i}-${b.titre}`} style={[styles.bloc, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: BORDURE }]}>
-                    <View style={[styles.numero, { borderColor: BORDURE }]}>
-                      <Text style={[styleTexte(13, true), { color: THEME.texte }]}>{i + 1}</Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styleTexte(16, true), { color: THEME.texte }]}>{[b.titre, b.duree].filter(Boolean).join(' · ')}</Text>
-                      {b.rythme && <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 2 }]}>{rythmeEnClair(b.rythme)}</Text>}
-                      {b.repos && <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 2 }]}>Pause : {b.repos}</Text>}
-                    </View>
-                  </View>
-                ))}
-              </Carte>
-            )}
-
-            {sortie?.mot && (
-              <Carte style={[styles.carte, { marginTop: 16 }]}>
-                <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, marginBottom: 6 }]}>Le mot du coach</Text>
-                <Text style={[styleTexte(16), { color: THEME.texte }]}>{sortie.mot}</Text>
-              </Carte>
-            )}
-
-            {!sortie && (
-              <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 16 }]}>
-                Le détail de cette sortie arrive avec la prochaine préparation du dimanche.
+function Blocs({ blocs }: { blocs: readonly BlocSortie[] }) {
+  const barres = barresDeSortie(blocs);
+  const [choisi, setChoisi] = useState(Math.max(0, barres.findIndex((b) => b.fort)));
+  const bloc = blocs[choisi];
+  const minimum = barres.reduce((n, b) => n + b.minutes, 0) * 0.14; // un bloc court reste facile à toucher
+  return (
+    <View style={{ marginTop: 16 }}>
+      <View style={{ minHeight: 70 }} accessible accessibilityLiveRegion="polite">
+        <Text style={[styleTexte(17, true), { color: THEME.texte }]}>{[bloc.titre, bloc.duree].filter(Boolean).join(' · ')}</Text>
+        {bloc.rythme && <Text style={[styleTexte(14), styles.detail]}>{rythmeEnClair(bloc.rythme)}</Text>}
+        {bloc.repos && <Text style={[styleTexte(14), styles.detail]}>Pause : {bloc.repos}</Text>}
+      </View>
+      {blocs.length > 1 && (
+        <View style={styles.barres}>
+          {barres.map((b, i) => (
+            <Touchable
+              key={i}
+              libelle={[blocs[i].titre, blocs[i].duree].filter(Boolean).join(', ')}
+              choisi={i === choisi}
+              onPress={() => {
+                if (i !== choisi) Haptics.selectionAsync();
+                setChoisi(i);
+              }}
+              style={[styles.barre, { flex: Math.max(b.minutes, minimum), height: b.fort ? 92 : 48 }, i === choisi && { backgroundColor: THEME.accent }]}
+            >
+              <Text style={[styleTexte(13, true), { color: i === choisi ? THEME.surAccent : THEME.texte }]} numberOfLines={2}>
+                {blocs[i].duree ?? /(?:\d+ × )?\d+(?:[.,]\d+)? (?:min|km|m)\b/.exec(blocs[i].titre)?.[0] ?? ''}
               </Text>
-            )}
-
-            {prochaine && (
-              <View style={styles.objectif} accessible accessibilityLabel={`Objectif : ${prochaine.nom}, ${compteARebours(prochaine, aujourdhui).toLowerCase()}`}>
-                <Icone nom="flag" couleur={THEME.texteDoux} taille={18} />
-                <Text style={[styleTexte(14), { color: THEME.texteDoux, flex: 1 }]}>
-                  Objectif : <Text style={styleTexte(14, true)}>{prochaine.nom}</Text> · {compteARebours(prochaine, aujourdhui).toLowerCase()}
-                </Text>
-              </View>
-            )}
-          </>
-        )}
-      </ScrollView>
+            </Touchable>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1 },
-  capitale: { textTransform: 'uppercase', letterSpacing: 0.8 },
-  entete: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  croix: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  carte: { padding: 20 },
-  bloc: { flexDirection: 'row', gap: 12, paddingVertical: 12 },
-  numero: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  objectif: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 20, paddingHorizontal: 4 },
+  page: { flex: 1, backgroundColor: THEME.fond, overflow: 'hidden' },
+  introuvable: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 24 },
+  haut: { position: 'absolute', top: 16, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
+  pilule: { height: 44, paddingHorizontal: 17, justifyContent: 'center' },
+  panneau: { position: 'absolute', left: 10, right: 10, overflow: 'hidden' },
+  dedans: { padding: 20 },
+  phrase: { color: THEME.texte, opacity: 0.78, marginTop: 6 },
+  detail: { color: THEME.texte, opacity: 0.78, marginTop: 2 },
+  barres: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, height: 92, marginTop: 12 },
+  barre: { borderRadius: 18, justifyContent: 'flex-end', padding: 9, backgroundColor: 'rgba(12,13,16,0.12)' },
+  objectif: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16 },
 });

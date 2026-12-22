@@ -10,7 +10,9 @@ export type Decor = 'piste' | 'trail' | 'salle' | 'hyrox' | 'repos';
 type SceneImage = { decor: ImageSourcePropType; devant: ImageSourcePropType; mot: number; motLong?: number };
 
 // Le décor d'une séance à la salle, selon le sport du profil.
-export const decorDeSalle = (sport: Sport | undefined): Decor => (sport === 'hybride' ? 'hyrox' : 'salle');
+export const decorDeSalle = (sport: Sport | undefined): 'hyrox' | 'salle' => (sport === 'hybride' ? 'hyrox' : 'salle');
+// Et celui d'une course.
+export const decorDeCourse = (sport: Sport | undefined): 'trail' | 'piste' => (sport === 'trail' ? 'trail' : 'piste');
 
 export const FORMAT_SCENE = { largeur: 393, hauteur: 786 };
 
@@ -35,4 +37,13 @@ export const SCENES: Record<Decor, Record<'homme' | 'femme', SceneImage>> = {
     homme: { decor: require('../../assets/images/scene/repos-homme-decor.webp'), devant: require('../../assets/images/scene/repos-homme-devant.webp'), mot: 122 },
     femme: { decor: require('../../assets/images/scene/repos-femme-decor.webp'), devant: require('../../assets/images/scene/repos-femme-devant.webp'), mot: 122 },
   },
+};
+
+// Les photos des cartes de la semaine : 236 × 218 points, fabriquées par betteru-avatars/scenes-refonte/semaine.py.
+export type DecorDeSeance = Exclude<Decor, 'repos'>;
+export const PHOTOS_SEMAINE: Record<DecorDeSeance, Record<'homme' | 'femme', ImageSourcePropType>> = {
+  piste: { homme: require('../../assets/images/semaine/piste-homme.webp'), femme: require('../../assets/images/semaine/piste-femme.webp') },
+  trail: { homme: require('../../assets/images/semaine/trail-homme.webp'), femme: require('../../assets/images/semaine/trail-femme.webp') },
+  salle: { homme: require('../../assets/images/semaine/salle-homme.webp'), femme: require('../../assets/images/semaine/salle-femme.webp') },
+  hyrox: { homme: require('../../assets/images/semaine/hyrox-homme.webp'), femme: require('../../assets/images/semaine/hyrox-femme.webp') },
 };

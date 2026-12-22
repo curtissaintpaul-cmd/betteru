@@ -131,7 +131,7 @@ export default function NoterPoids() {
             onChangeText={setPoids}
             keyboardType="decimal-pad"
             selectTextOnFocus
-            placeholder="Poids du corps"
+            placeholder="Sans poids"
             placeholderTextColor={THEME.texte}
             accessibilityLabel="Poids en kilos"
             allowFontScaling={false}

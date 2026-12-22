@@ -7,13 +7,12 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 
 import { styleTexte } from '../apparence/polices';
-import { THEME } from '../apparence/themes';
+import { THEME, VERT } from '../apparence/themes';
 import { poidsEnClair, POIDS_MAX } from '../regles/charges';
 
 const KILO = 14; // points par kilo
 const CRAN = KILO / 2;
 const ORANGE = '#FF6A2B';
-const VERT = '#2FCB7C';
 const VERT_TEXTE = '#14804A';
 const BORDS = ['#EEF0F3', 'rgba(238,240,243,0)', 'rgba(238,240,243,0)', '#EEF0F3'] as const; // THEME.fond, qui se fond
 
