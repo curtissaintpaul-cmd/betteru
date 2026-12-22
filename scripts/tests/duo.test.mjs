@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { conversation, detailActivite, filActivite, nonVus, seanceAEncourager, semaineDe, texteEnvoyable, titreSeanceFaite } from '../../src/regles/duo.ts';
+import { conversation, detailActivite, filActivite, nonVus, seanceAEncourager, semaineDe, texteEnvoyable } from '../../src/regles/duo.ts';
 
 const A = 'profil-a';
 const B = 'profil-b';
@@ -83,10 +83,4 @@ test('bloc « a fait son open gym » : aujourd’hui ou hier, pas encore encoura
   assert.equal(seanceAEncourager(fil, [], B, A, '2026-12-01', null), null, 'ses propres séances : jamais');
   const pasFaite = filActivite([ligne('s2', B, '2026-12-01', false)]);
   assert.equal(seanceAEncourager(pasFaite, [], A, B, '2026-12-01', null), null, 'pas faite : jamais');
-});
-
-test('titre du bloc', () => {
-  assert.equal(titreSeanceFaite('Malaurie', 'Open gym'), 'Malaurie a fait son open gym');
-  assert.equal(titreSeanceFaite('Curtis', null), 'Curtis a fait sa séance');
-  assert.equal(titreSeanceFaite('Curtis', 'Open gym à plusieurs'), 'Curtis a fait l’open gym à plusieurs');
 });

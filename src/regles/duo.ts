@@ -162,10 +162,3 @@ export function seanceAEncourager(
   const dejaEncouragee = messages.some((m) => m.de === moi && m.pour === autre && Date.parse(m.envoyeLe) > apres);
   return dejaEncouragee ? null : derniere;
 }
-
-// « Malaurie a fait son open gym » ; à plusieurs : « … l'open gym à plusieurs » ; type inconnu :
-// « Malaurie a fait sa séance ». (Le type « Open gym à plusieurs » est TYPE_A_PLUSIEURS, ensemble.ts.)
-export function titreSeanceFaite(prenom: string, type: string | null): string {
-  if (type === 'Open gym à plusieurs') return `${prenom} a fait l’open gym à plusieurs`;
-  return type === 'Open gym' ? `${prenom} a fait son open gym` : `${prenom} a fait sa séance`;
-}

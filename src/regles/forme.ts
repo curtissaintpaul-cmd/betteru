@@ -41,17 +41,17 @@ export type Version = 'complete' | 'allegee' | 'recuperation' | 'repos';
 
 export const ENERGIES: readonly { valeur: Energie; libelle: string }[] = [
   { valeur: 'faible', libelle: 'Faible' },
-  { valeur: 'moyenne', libelle: 'Moyenne' },
+  { valeur: 'moyenne', libelle: 'Normale' },
   { valeur: 'elevee', libelle: 'Élevée' },
 ];
 export const FATIGUES: readonly { valeur: Fatigue; libelle: string }[] = [
   { valeur: 'faible', libelle: 'Faible' },
-  { valeur: 'moyenne', libelle: 'Moyenne' },
+  { valeur: 'moyenne', libelle: 'Normale' },
   { valeur: 'forte', libelle: 'Forte' },
 ];
 export const RECUPERATIONS: readonly { valeur: Recuperation; libelle: string }[] = [
   { valeur: 'mauvaise', libelle: 'Mauvaise' },
-  { valeur: 'moyenne', libelle: 'Moyenne' },
+  { valeur: 'moyenne', libelle: 'Normale' },
   { valeur: 'bonne', libelle: 'Bonne' },
 ];
 export const ZONES: readonly { valeur: Zone; libelle: string }[] = [

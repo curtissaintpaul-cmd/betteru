@@ -5,7 +5,7 @@
 // (« Unable to resolve module expo-router/native-tabs », vu le 27/11). Celle-ci passe partout et
 // utilise la même matière : le vrai verre liquide d'Apple sur iOS 26.
 import * as Haptics from 'expo-haptics';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { cubicBezier } from 'react-native-reanimated';
 import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
@@ -27,6 +27,15 @@ const A_PART = 'exercices'; // l'onglet affiché en bouton rond
 const basDeLaBarre = (marges: EdgeInsets) => Math.max(12, marges.bottom - 8);
 // Le haut de la barre, depuis le bas de l'écran : ce qui flotte se pose au-dessus.
 export const hautDeLaBarre = (marges: EdgeInsets) => basDeLaBarre(marges) + HAUTEUR;
+
+// Retoucher l'onglet ouvert remonte en haut de la page, comme partout sur iPhone : la page dit ici comment.
+const remontees = new Map<string, () => void>();
+export function useRemontee(onglet: string, remonter: () => void) {
+  useEffect(() => {
+    remontees.set(onglet, remonter);
+    return () => void remontees.delete(onglet);
+  });
+}
 
 // Le strict nécessaire des propriétés qu'Expo Router donne à une barre d'onglets.
 // navigateToTab (versions récentes) ou navigation.navigate (versions plus anciennes, dont Snack).
@@ -52,7 +61,8 @@ export function BarreOnglets({ state, navigateToTab, navigation, onglets }: Prop
   const pas = Math.max(0, (largeur - 2 * BORD) / dansLaBarre.length);
 
   const ouvrir = (o: { cle: string; nom: string }) => {
-    if (o.nom !== ouvert) Haptics.selectionAsync();
+    if (o.nom === ouvert) return remontees.get(o.nom)?.();
+    Haptics.selectionAsync();
     if (navigateToTab) navigateToTab(o.cle);
     else navigation?.navigate(o.nom);
   };

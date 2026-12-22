@@ -2,12 +2,12 @@
 // (betteru-maquettes/refonte-22-12) :
 // - l'accueil tient en un écran : la scène du jour, qu'on glisse vers les six jours suivants, et un panneau de verre
 //   avec la séance, un seul grand bouton, la bille de la forme et l'autre ;
-// - en descendant, la suite monte par-dessus comme une feuille : open gym ensemble, les widgets (forme, semaine,
-//   l'autre à encourager), puis « Ta journée ».
+// - en descendant (ou en touchant le portrait de l'autre), « Ta journée » monte par-dessus comme une feuille : open gym
+//   ensemble, l'autre à encourager, la forme, les entraînements du jour. Chaque chose une seule fois.
 // Un encouragement reçu s'ouvre en haut, comme l'île dynamique. Les morceaux visuels sont dans ui/Accueil.tsx.
 import * as Haptics from 'expo-haptics';
 import { Redirect, router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Animated as AnimatedRN, Image, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,7 +25,7 @@ import { useEtat } from '../../donnees/etat';
 import { useForme, useSeanceDuJour } from '../../donnees/forme';
 import { useProgramme } from '../../donnees/programme';
 import { SEANCE_EXEMPLE, type Seance } from '../../donnees/seances';
-import { detailActivite, PHRASES_APRES_SEANCE, quandEnClair, semaineDe, titreSeanceFaite, type Activite } from '../../regles/duo';
+import { PHRASES_APRES_SEANCE, quandEnClair } from '../../regles/duo';
 import { heureEnClair } from '../../regles/base';
 import { resumeSortie } from '../../regles/course';
 import { carteEnsemble, listeDePrenoms } from '../../regles/ensemble';
@@ -35,7 +35,6 @@ import {
   ajouterJours,
   jourEnClair,
   joursAVenir,
-  lundiDe,
   raisonCommuneImpossible,
   seancesDuJour,
   type SeancePrevue,
@@ -43,9 +42,10 @@ import {
 import { jourLocal } from '../../regles/validation';
 import { afficheDeSeance } from '../../regles/zones';
 import { Carte } from '../../ui/Carte';
-import { Bloc, EcranFeuille, FilJournee, Mosaique, PageAccueil, TuileAutre, TuileForme, TuileSemaine, type Etape, type JourScene } from '../../ui/Accueil';
+import { CarteAutre, CarteForme, CarteSeance, EcranFeuille, PageAccueil, type ExerciceVu, type JourScene } from '../../ui/Accueil';
 import { confirmer } from '../../ui/confirmer';
 import { Icone } from '../../ui/Icone';
+import { dire } from '../../ui/MotBref';
 import { ARRIVEE_TARDIVE, DUREE } from '../../ui/mouvement';
 import { Touchable } from '../../ui/Touchable';
 
@@ -54,11 +54,11 @@ const ORANGE_MERCI = '#FF6A2B'; // l'orange des muscles allumés, le jour
 const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const heure = (iso: string) => {
   const d = new Date(iso);
-  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return heureEnClair(`${d.getHours()}:${d.getMinutes()}`);
 };
 
 // Un écran de la scène, et la séance notée aujourd'hui (faite, pas faite, ou pas encore).
-type Fiche = JourScene & { faite: boolean | null };
+type Fiche = JourScene & { faite: boolean | null; exercices?: ExerciceVu[] };
 
 export default function Aujourdhui() {
   const { pret, profil, moi, compte, validations } = useEtat();
@@ -118,13 +118,14 @@ export default function Aujourdhui() {
     const { mot, zones } = afficheDeSeance(s.blocs, MUSCLES_EXERCICE);
     // Le même compte que la page de la séance : sans les exercices retirés par prudence.
     const connu = (numero: number) => !bibliotheque.prudent || bibliotheque.trouver(numero) !== undefined;
-    const nombre = s.blocs.reduce((n, b) => n + exercicesVisibles(b, bibliotheque.prudent, connu).visibles.length, 0);
+    const exercices = s.blocs.flatMap((b) => exercicesVisibles(b, bibliotheque.prudent, connu).visibles.map((e) => ({ cle: e.id, numero: e.numero, nom: e.nom })));
     // Une fois la forme donnée, on dit la version retenue si ce n'est pas la complète.
     const version = duJour && faite === null && adaptation?.version && adaptation.version !== 'complete' && phraseVersion(adaptation.version);
     const commencer = duJour && faite === null;
     return {
       ...base,
-      detail: detail(version, s.duree_min && `${s.duree_min} min`, !version && nombre > 0 && `${nombre} exercices`),
+      exercices,
+      detail: detail(version, s.duree_min && `${s.duree_min} min`, !version && exercices.length > 0 && `${exercices.length} exercices`),
       action: {
         libelle: faite !== null ? 'Revoir' : !duJour ? 'Voir la séance' : brouillon.commenceLe ? 'Reprendre' : 'Commencer',
         commencer,
@@ -156,13 +157,7 @@ export default function Aujourdhui() {
     else fiches.push(ficheSeance(SEANCE_EXEMPLE));
   }
 
-  // Les séances faites cette semaine (le fil du Duo), les siennes, et celles prévues ; et ce que l'autre a fait aujourd'hui.
-  const semaine = semaineDe(duo.fil, compte ?? '', aujourdhui);
-  const autreAujourdhui = duo.fil.filter((a) => a.proprietaire === duo.autre?.id && a.jour === aujourdhui);
-  const lundi = lundiDe(aujourdhui);
-  const prevues = programme.programme
-    ? programme.programme.seances.filter((s) => (s.nature === 'open-gym' || s.nature === 'course') && s.jour >= lundi && s.jour <= ajouterJours(lundi, 6)).length
-    : null;
+  const autreFaite = duo.fil.some((a) => a.proprietaire === duo.autre?.id && a.jour === aujourdhui);
 
   const actualiser = async () => {
     setActualisation(true);
@@ -173,25 +168,6 @@ export default function Aujourdhui() {
 
   // Personne n'est connecté sur cet iPhone : retour à l'accueil pour choisir son profil.
   if (!moi) return pret ? <Redirect href="/" /> : null;
-
-  // Ta journée, de haut en bas : la forme, ses entraînements du jour, ce qu'a fait l'autre.
-  const etapes: Etape[] = [
-    forme && formeVue
-      ? { heure: heure(forme.noteeLe), titre: `Ta forme : ${formeVue.titre.toLowerCase()}`, detail: formeVue.seance, faite: true, onPress: ouvrirForme }
-      : { heure: 'À faire', titre: 'Ta forme du jour', detail: 'Pas encore donnée', faite: false, onPress: ouvrirForme },
-    ...fiches
-      .filter((f) => f.aujourdhui)
-      .map((f) => ({
-        heure: f.faite === null ? 'Aujourd’hui' : f.faite ? 'Fait' : 'Pas fait',
-        titre: f.titre,
-        detail: f.detail ?? '',
-        faite: f.faite === true,
-        onPress: f.action?.onPress,
-      })),
-    ...(duo.autre
-      ? autreAujourdhui.map((a) => ({ heure: heure(a.noteeLe), titre: titreSeanceFaite(duo.autre!.prenom, a.type), detail: detailActivite(a), faite: true }))
-      : []),
-  ];
 
   return (
     <>
@@ -207,24 +183,17 @@ export default function Aujourdhui() {
             imageProfil={imageDeMoi(profil, moi)}
             onProfil={() => router.push('/profil')}
             forme={{ couleur: formeVue?.couleur ?? null, titre: formeVue?.titre ?? 'Ta forme', onPress: ouvrirForme }}
-            autre={duo.autre && { image: imageDuo(duo.autre.prenom, duo.autre.portrait), prenom: duo.autre.prenom, faite: autreAujourdhui.length > 0 }}
+            autre={duo.autre && { image: imageDuo(duo.autre.prenom, duo.autre.portrait), prenom: duo.autre.prenom, faite: autreFaite }}
           />
         }
       >
         {/* « On y va ensemble » : proposer, répondre, ou qui vient (choix de Curtis, 01/12) */}
-        <View style={styles.ensemble}>
-          <CarteEnsemble />
-        </View>
-        <Bloc titre="En un coup d’œil">
-          <Mosaique>
-            <TuileForme forme={formeVue && { couleur: formeVue.couleur, titre: formeVue.titre, phrase: formeVue.seance }} onPress={ouvrirForme} />
-            <TuileSemaine faites={semaine.faites} prevues={prevues || null} jours={semaine.jours} onPress={() => router.navigate('/semaine')} />
-            <TuileDeLAutre />
-          </Mosaique>
-        </Bloc>
-        <Bloc titre="Ta journée">
-          <FilJournee etapes={etapes} />
-        </Bloc>
+        <CarteEnsemble />
+        <DeLAutre />
+        <CarteForme forme={formeVue && { couleur: formeVue.couleur, titre: formeVue.titre, phrase: formeVue.seance }} onPress={ouvrirForme} />
+        {fiches.filter((f) => f.aujourdhui).map((f) => (
+          <CarteSeance key={f.scene.cle} titre={f.titre} detail={f.detail} faite={f.faite === true} exercices={f.exercices ?? []} onPress={f.action?.onPress} />
+        ))}
       </EcranFeuille>
 
       {/* Un encouragement reçu s'ouvre en haut, comme l'île dynamique */}
@@ -233,37 +202,35 @@ export default function Aujourdhui() {
   );
 }
 
-const MERCI_AFFICHE = 1800; // ms : « Envoyé » reste visible, puis la tuile revient à sa dernière séance
-
-// L'autre : sa dernière séance faite ; à encourager en un geste tant qu'on ne l'a pas fait.
-function TuileDeLAutre() {
+// L'autre : sa dernière séance faite, à encourager en un geste tant qu'on ne l'a pas fait. Jamais « pas faite » (PRD, Duo).
+function DeLAutre() {
   const { autre, fil, aEncourager, encourager } = useDuo();
-  // Une fois le mot parti, la séance n'est plus « à encourager » : on la garde le temps du « Envoyé ».
-  const [envoye, setEnvoye] = useState<{ seance: Activite; texte: string } | null>(null);
-  useEffect(() => {
-    if (!envoye) return;
-    const minuteur = setTimeout(() => setEnvoye(null), MERCI_AFFICHE);
-    return () => clearTimeout(minuteur);
-  }, [envoye]);
+  const [envoi, setEnvoi] = useState(false);
   if (!autre) return null;
 
-  const seance = envoye?.seance ?? aEncourager;
-  const derniere = seance ?? fil.find((a) => a.proprietaire === autre.id);
+  const derniere = aEncourager ?? fil.find((a) => a.proprietaire === autre.id);
+  const duJour = derniere?.jour === jourLocal(new Date());
   const envoyer = async (texte: string) => {
-    if (envoye || !seance) return;
+    if (envoi) return;
+    setEnvoi(true);
     if (await encourager(texte)) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setEnvoye({ seance, texte });
+      dire(`« ${texte} », envoyé`);
     }
+    setEnvoi(false);
   };
 
   return (
-    <TuileAutre
+    <CarteAutre
       prenom={autre.prenom}
       image={imageDuo(autre.prenom, autre.portrait)}
-      ligne={derniere ? `${derniere.type ?? 'Séance'} faite · ${quandEnClair(derniere.noteeLe, new Date())}` : 'Pas encore de séance'}
-      phrases={seance ? [...PHRASES_APRES_SEANCE].sort((a, b) => a.length - b.length).slice(0, 2) : []} // les plus courtes : la tuile est étroite
-      envoye={envoye?.texte ?? null}
+      titre={duJour || aEncourager ? `${autre.prenom} a fini` : autre.prenom}
+      detail={
+        derniere
+          ? [derniere.type ?? 'Séance', derniere.dureeMin && `${derniere.dureeMin} min`, duJour ? `à ${heure(derniere.noteeLe)}` : quandEnClair(derniere.noteeLe, new Date())].filter(Boolean).join(' · ')
+          : 'Pas encore de séance'
+      }
+      phrases={aEncourager ? [...PHRASES_APRES_SEANCE].sort((a, b) => a.length - b.length).slice(0, 2) : []} // les plus courtes : elles tiennent sur une ligne
       onPhrase={(p) => void envoyer(p)}
       onPress={() => router.navigate('/duo')}
     />
@@ -465,7 +432,6 @@ function CarteEnsemble() {
 }
 
 const styles = StyleSheet.create({
-  ensemble: { paddingHorizontal: 20, paddingTop: 16 },
   capitale: { textTransform: 'uppercase', letterSpacing: 0.8 },
   carte: { padding: 16, marginBottom: 10 },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: 8 },
