@@ -44,21 +44,29 @@ const LARGEUR = 700;
 const HAUTEUR = 2600;
 const DEPART = -900; // le dégradé commence au-dessus de la carte pour la couvrir pendant tout le défilement
 
+// Le dégradé est dessiné 10 fois plus petit, puis agrandi (22/12). En taille réelle, l'iPhone gardait une
+// image de 2100 × 7800 pixels par carte, jusqu'à 65 Mo chacune, presque toute cachée par le pochoir ;
+// agrandi, 0,7 Mo. Un dégradé n'a pas de détail à perdre : à l'œil, c'est le même.
+const REDUCTION = 10;
+
 const Degrade = memo(function Degrade({ variante }: { variante: Variante }) {
   const { teintes, repetitions } = MOTIFS[variante];
   const total = teintes.length * repetitions;
   return (
-    <Svg width={LARGEUR} height={HAUTEUR}>
-      <Defs>
-        <LinearGradient id={`bord-${variante}`} x1="0" y1="0" x2="0.45" y2="1">
-          {Array.from({ length: total + 1 }, (_, index) => {
-            const [couleur, opacite] = teintes[index % teintes.length];
-            return <Stop key={index} offset={index / total} stopColor={couleur} stopOpacity={opacite} />;
-          })}
-        </LinearGradient>
-      </Defs>
-      <Rect width={LARGEUR} height={HAUTEUR} fill={`url(#bord-${variante})`} />
-    </Svg>
+    // L'agrandissement est posé sur une vue autour, pas sur le dessin : Svg applique « transform » à sa façon.
+    <View style={styles.agrandi}>
+      <Svg width={LARGEUR / REDUCTION} height={HAUTEUR / REDUCTION} viewBox={`0 0 ${LARGEUR} ${HAUTEUR}`}>
+        <Defs>
+          <LinearGradient id={`bord-${variante}`} x1="0" y1="0" x2="0.45" y2="1">
+            {Array.from({ length: total + 1 }, (_, index) => {
+              const [couleur, opacite] = teintes[index % teintes.length];
+              return <Stop key={index} offset={index / total} stopColor={couleur} stopOpacity={opacite} />;
+            })}
+          </LinearGradient>
+        </Defs>
+        <Rect width={LARGEUR} height={HAUTEUR} fill={`url(#bord-${variante})`} />
+      </Svg>
+    </View>
   );
 });
 
@@ -100,3 +108,12 @@ export function ContourIrise({ variante, forme, epaisseur = 1.5, bordBas = true,
     </Masque>
   );
 }
+
+const styles = StyleSheet.create({
+  agrandi: {
+    width: LARGEUR / REDUCTION,
+    height: HAUTEUR / REDUCTION,
+    transform: [{ scale: REDUCTION }],
+    transformOrigin: 'top left',
+  },
+});
