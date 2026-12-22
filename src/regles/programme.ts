@@ -510,10 +510,6 @@ export function jourEnClair(jour: string, aujourdhui: string | null): string {
   return `${NOMS_JOURS[d.getUTCDay()]} ${n === 1 ? '1er' : n} ${NOMS_MOIS[d.getUTCMonth()]}`;
 }
 
-export function nombreExercices(seance: Pick<SeancePrevue, 'blocs'>): number {
-  return seance.blocs.reduce((n, b) => n + b.exercices.length, 0);
-}
-
 // ───────────── Déplacer un open gym (PRD, section 8 ; choix de Curtis, 29/11) ─────────────
 //
 // Un open gym peut changer de jour dans SA semaine, vers un jour qui respecte les mêmes règles que

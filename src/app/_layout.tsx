@@ -2,9 +2,10 @@
 //
 //   index              Accueil : choix du profil
 //   (onglets)/         la barre d'onglets : Aujourd'hui, Semaine, Duo
-//   seance/[id]        la séance : ouverte en zoom depuis sa carte, puis « en cours »
-//   seance/valider     la feuille de fin de séance (faite, ressenti, bien passée)
-//   seance/noter       la note d'un exercice (poids, toutes les reps), en cochant pendant la séance
+//   seance/[id]        la page de la séance : tout ce qui est prévu, et « Commencer »
+//   seance/encours     pendant l'effort : un exercice à la fois, en grand ; la flèche referme
+//   seance/noter       le poids d'un tour, en feuille par-dessus l'exercice
+//   seance/valider     la fin de la séance, plein écran : c'était comment ?
 //   exercice/[numero]  une fiche exercice, en feuille, depuis la séance ou la liste
 //   deplacer           déplacer un open gym, en feuille, depuis l'onglet Semaine
 //   cours              noter ou enlever un cours réservé (proche), en feuille, depuis Semaine
@@ -45,15 +46,9 @@ export default function Racine() {
         <Stack.Screen name="index" options={{ animation: 'fade' }} />
         <Stack.Screen name="(onglets)" options={{ animation: 'fade' }} />
         <Stack.Screen name="seance/[id]" />
-        <Stack.Screen
-          name="seance/valider"
-          options={{
-            presentation: 'formSheet',
-            sheetAllowedDetents: 'fitToContents',
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 32,
-          }}
-        />
+        {/* Le geste de fermeture du système confisquerait les glissements « passer » et « revenir » : la flèche ferme */}
+        <Stack.Screen name="seance/encours" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+        <Stack.Screen name="seance/valider" options={{ animation: 'fade' }} />
         <Stack.Screen
           name="seance/noter"
           options={{

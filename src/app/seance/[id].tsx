@@ -1,479 +1,411 @@
-// La séance (PRD, section 7). Elle s'ouvre en zoom depuis sa carte, puis se transforme sur place :
-// « Avant » (expliquée : difficulté, muscles ciblés, à quoi sert chaque exercice, charge de la
-// dernière fois) → « Pendant » (liste allégée, une case à cocher par exercice).
-// Tant que rien n'est coché ni noté, on peut revenir à « Avant » (« Revoir les explications »), et
-// refermer la séance la remet d'elle-même à « Avant » (Curtis, 28/11 : séance ouverte pour voir,
-// les explications n'étaient plus accessibles).
-// On la referme en glissant vers le bas ou avec la croix : elle repart dans sa carte.
+// La page d'une séance (PRD, section 7 « Avant », refonte du 22/12) : l'affiche, le temps, et un bloc par carte avec ses
+// exercices en vignettes. Toucher une vignette ouvre la fiche ; pendant la séance, elle ramène à cet exercice. Toucher le
+// titre d'un bloc déplie le détail (quantités, à quoi ça sert, dernière fois). « Commencer » ouvre « pendant l'effort ».
 //
-// Pendant la séance, toucher un exercice du travail principal ouvre sa note, tour par tour (poids,
-// toutes les reps ou non) : on le touche après chaque tour, il se coche tout seul au dernier. Les
-// autres exercices se cochent simplement. Cases et notes sont gardées sur l'iPhone au fur et à
-// mesure (brouillon) : refermer la séance ou quitter Expo Go ne perd rien, on reprend en la
-// rouvrant le même jour.
-//
-// Seconde barrière de prudence : un exercice dont la fiche n'est pas permise au profil n'est pas
-// montré (la préparation et la base l'ont déjà écarté ; ceci au cas où).
+// Refermer la séance sans rien y avoir fait la remet à « Commencer » (Curtis, 28/11 : séance ouverte pour voir).
 import * as Haptics from 'expo-haptics';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { StatusBar } from 'expo-status-bar';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { decorDeSalle } from '../../apparence/affiches';
+import { MUSCLES_EXERCICE } from '../../apparence/muscles';
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { FORME_DE_COULEUR, FORMES, GRIS_FORME, THEME } from '../../apparence/themes';
+import { FORME_DE_COULEUR, FORMES, MENTHE, THEME } from '../../apparence/themes';
 import { useBibliotheque } from '../../donnees/bibliotheque';
-import { cleBrouillon, lireBrouillonEnMemoire, useBrouillon } from '../../donnees/brouillon';
+import { lireBrouillonEnMemoire, rienFait } from '../../donnees/brouillon';
 import { useEtat } from '../../donnees/etat';
-import { useSeanceDuJour } from '../../donnees/forme';
-import { avecAvertissement } from '../../regles/bibliotheque';
-import { aNoter, derniereCharge, estBlocDeTravail, maxSeries, resumeCharge, seriesPrevues } from '../../regles/charges';
+import { nombreFaits, useSeanceEnCours, useValider, type BlocVu, type ExerciceVu } from '../../donnees/seanceEnCours';
+import { estBlocDeTravail, resumeCharge } from '../../regles/charges';
+import { cleEtape, depart, formatEnClair, repriseDe, titreDuBloc } from '../../regles/deroule';
 import { difficulteEnClair, musclesCibles } from '../../regles/explication';
 import { phraseVersion } from '../../regles/forme';
-import { avecVariante, exercicesVisibles, jourEnClair, variantePermise, type Bloc, type ExercicePrevu, type NiveauVariante } from '../../regles/programme';
-import { jourLocal } from '../../regles/validation';
+import { jourEnClair } from '../../regles/programme';
+import type { RaisonNonFaite } from '../../regles/validation';
+import { afficheDeSeance } from '../../regles/zones';
 import { Carte } from '../../ui/Carte';
 import { Icone } from '../../ui/Icone';
-import { aUneIcone, IconeExercice } from '../../ui/Illustration';
-import { APPARITION, arrivee, COURBE, DUREE, GLISSEMENT } from '../../ui/mouvement';
-import { confirmer } from '../../ui/confirmer';
+import { Vignette } from '../../ui/Illustration';
+import { dire } from '../../ui/MotBref';
 import { Repos } from '../../ui/Repos';
+import { SceneFixe } from '../../ui/SceneRelief';
 import { Touchable } from '../../ui/Touchable';
-import { Variantes } from '../../ui/Variantes';
 import { Verre } from '../../ui/Verre';
 
-const FONDU_ENTREE = FadeIn.duration(DUREE.normale).easing(COURBE);
-const FONDU_SORTIE = FadeOut.duration(DUREE.rapide);
-const AVERTISSEMENT = '#E8833A';
-const THEMES: Record<string, string> = { abdos: 'abdos', dos: 'dos', isometrie: 'isométrie', mobilite: 'mobilité' };
+const ALERTE = '#A8480C';
+const HAUT = 330; // la scène, pour un écran de 393 de large
+// De combien la scène remonte pour que le visage reste au-dessus du titre (mêmes unités).
+const REMONTE = { salle: { homme: 78, femme: 78 }, hyrox: { homme: 60, femme: 130 } };
+const RAISONS: { valeur: RaisonNonFaite; libelle: string }[] = [
+  { valeur: 'maladie', libelle: 'Malade' },
+  { valeur: 'autre', libelle: 'Autre raison' },
+];
 
 export default function EcranSeance() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { seance, complete, adaptation, aujourdhui: duJour } = useSeanceDuJour(id);
+  const { width: w } = useWindowDimensions();
   const marges = useSafeAreaInsets();
-  const { compte, validations } = useEtat();
-  const aujourdhui = jourLocal(new Date());
-  const cleSeance = compte && seance ? cleBrouillon(compte, seance.id, aujourdhui) : null;
-  const [brouillon, modifier] = useBrouillon(cleSeance);
-  const enCours = brouillon.commenceLe !== null;
-  const cochees = new Set(brouillon.cochees);
-  // Rien de fait : aucune case cochée, aucun tour noté.
-  const rienFait = brouillon.cochees.length === 0 && Object.keys(brouillon.charges).length === 0;
-  const pasCommencee = () => modifier((b) => ({ ...b, commenceLe: null }));
+  const devant = useIsFocused();
+  const { moi } = useEtat();
+  const bibliotheque = useBibliotheque();
+  const { seance, complete, adaptation, duJour, aujourdhui, cle, brouillon, modifier, blocs, total, retires, deroule, prudentSansBibliotheque, notee } = useSeanceEnCours(id);
+  const { valider, envoi, erreur } = useValider(seance, cle, brouillon);
+  const [heureSombre, setHeureSombre] = useState(false); // la page claire est arrivée sous l'heure et la batterie
+  const [pasFaite, setPasFaite] = useState(false);
+  const page = useRef<ScrollViewInstance>(null);
 
-  // Refermer une séance ouverte sans rien y faire la remet à « Avant » (lu dans le brouillon au
-  // moment de refermer, pas dans l'écran, qui peut avoir un temps de retard).
   useEffect(
     () => () => {
-      if (!cleSeance) return;
-      const b = lireBrouillonEnMemoire(cleSeance);
-      if (b.commenceLe !== null && b.cochees.length === 0 && Object.keys(b.charges).length === 0) {
-        modifier((avant) => ({ ...avant, commenceLe: null }));
-      }
+      if (!cle) return;
+      const b = lireBrouillonEnMemoire(cle);
+      if (b.commenceLe !== null && rienFait(b)) modifier((avant) => ({ ...avant, commenceLe: null, position: null }));
     },
-    [cleSeance, modifier],
+    [cle, modifier],
   );
-  const bibliotheque = useBibliotheque();
-  // Un seul repos décompté à la fois (#88), et un seul choix de variante ouvert (#91).
-  const [repos, setRepos] = useState<{ cle: string; fin: number } | null>(null);
-  const [ouverte, setOuverte] = useState<string | null>(null);
 
   if (!seance) {
     return (
-      <View style={[styles.page, styles.centre]}>
+      <View style={[styles.page, styles.introuvable]}>
         <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Cette séance n’est plus au programme.</Text>
-        <Touchable libelle="Revenir" onPress={() => router.back()} style={[styles.bouton, { backgroundColor: THEME.accent, alignSelf: 'stretch', margin: 20 }]}>
-          <Text style={[styleTexte(17, true), { color: THEME.surAccent }]}>Revenir</Text>
+        <Touchable libelle="Revenir" onPress={() => router.back()} style={styles.principal}>
+          <Text style={[styleTexte(18, true), { color: THEME.surAccent }]}>Revenir</Text>
         </Touchable>
       </View>
     );
   }
 
-  // Un profil prudent ne voit que les exercices de SA bibliothèque. Tant qu'elle n'est pas sur
-  // l'iPhone, on ne montre rien plutôt que de montrer trop.
-  const prudentSansBibliotheque = bibliotheque.prudent && bibliotheque.statut !== 'prete';
-  const permise = (numero: number) => !bibliotheque.prudent || bibliotheque.trouver(numero) !== undefined;
-  const vigilanceDe = (numero: number) => bibliotheque.trouver(numero)?.vigilance;
-  const blocs = seance.blocs.map((bloc) => ({ bloc, ...exercicesVisibles(bloc, bibliotheque.prudent, permise) }));
-  const retires = blocs.reduce((n, b) => n + b.retires, 0);
-  const total = blocs.reduce((n, b) => n + b.visibles.length, 0);
+  const rien = rienFait(brouillon);
+  const enCours = brouillon.commenceLe !== null && !rien;
+  const faite = notee?.faite === true;
+  const reste = depart(deroule, brouillon.cochees, brouillon.faites) !== null;
+  const sexe = moi?.sexe ?? 'homme';
+  const decor = decorDeSalle(moi?.sport);
+  const { mot } = afficheDeSeance(seance.blocs, MUSCLES_EXERCICE);
+  const visible = !prudentSansBibliotheque;
 
-  const noter = (exercice: ExercicePrevu) =>
-    router.push({ pathname: '/seance/noter', params: { id: seance.id, exercice: exercice.id } });
-
-  // Exercice à noter : sa note s'ouvre sur le tour suivant (elle le coche au dernier tour, ou avec
-  // « Fait, sans noter »). Les autres (échauffement, mobilité…) se cochent simplement.
-  const basculer = (exercice: ExercicePrevu, avecNote: boolean) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const deja = cochees.has(exercice.id);
-    if (avecNote) {
-      noter(exercice);
-      return;
-    }
-    modifier((b) => ({ ...b, cochees: deja ? b.cochees.filter((c) => c !== exercice.id) : [...b.cochees, exercice.id] }));
-  };
-
-  const ouvrirFiche = (numero: number) => router.push(`/exercice/${numero}`);
-
-  const lancerRepos = (cle: string) => (fin: number | null) => setRepos(fin === null ? null : { cle, fin });
-  const repos_ = (cle: string, texte: string, quand: string, retrait: number) => (
-    <Repos texte={texte} quand={quand} actif={enCours} retrait={retrait} fin={repos?.cle === cle ? repos.fin : null} onLancer={lancerRepos(cle)} />
-  );
-
-  const choisirVariante = (exercice: ExercicePrevu, niveau: NiveauVariante | undefined) => {
-    setOuverte(null);
-    modifier((b) => {
-      const variantes = { ...b.variantes };
-      if (niveau) variantes[exercice.id] = niveau;
-      else delete variantes[exercice.id];
-      return { ...b, variantes };
-    });
-  };
-
-  // Une vraie douleur passe avant le pacte : on arrête l'exercice, sans discuter.
-  const arreterPourDouleur = async (exercice: ExercicePrevu) => {
-    const oui = await confirmer(
-      'Tu as mal ?',
-      'Arrête cet exercice maintenant, le pacte ne compte plus. Si la douleur reste, demande un avis médical.',
-      'Arrêter l’exercice',
-    );
-    if (!oui) return;
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    modifier((b) => ({
-      ...b,
-      douleurs: [...b.douleurs, exercice.id],
-      cochees: b.cochees.includes(exercice.id) ? b.cochees : [...b.cochees, exercice.id],
-    }));
-  };
-  // La variante dure seulement sur la séance complète : pas quand la forme du jour l'a allégée.
-  const dureProposee = !adaptation || adaptation.version === 'complete';
-
-  // Bureau ou salle (Curtis, 18/12) : tous les exercices changent d'un coup, tant que rien n'est fait.
-  // Les variantes choisies (repérées par exercice) ne suivent pas : on repart de la séance prévue.
-  const bureau = brouillon.bureau;
-  const choisirLieu = (versBureau: boolean) => {
-    if (versBureau === bureau || !rienFait) return;
+  // Bureau ou salle (Curtis, 18/12) : tous les exercices changent d'un coup, tant que rien n'est fait. Les variantes
+  // choisies (repérées par exercice) ne suivent pas : on repart de la séance prévue.
+  const choisirLieu = (bureau: boolean) => {
+    if (bureau === brouillon.bureau || !rien) return;
     Haptics.selectionAsync();
-    setOuverte(null);
-    setRepos(null);
-    modifier((b) => ({ ...b, bureau: versBureau, variantes: {} }));
+    modifier((b) => ({ ...b, bureau, variantes: {}, position: null }));
   };
-
-  const commencer = () => {
+  const ouvrir = (position?: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    modifier((b) => ({ ...b, commenceLe: b.commenceLe ?? new Date().toISOString() }));
+    modifier((b) => ({ ...b, commenceLe: b.commenceLe ?? new Date().toISOString(), position: position ?? b.position }));
+    router.push({ pathname: '/seance/encours', params: { id: seance.id } });
+  };
+  const terminer = () => router.push({ pathname: '/seance/valider', params: { id: seance.id } });
+  const toucher = (vu: ExerciceVu) => {
+    const reprise = brouillon.commenceLe !== null && !faite ? repriseDe(deroule, vu.exercice.id, brouillon.faites) : null;
+    if (reprise) ouvrir(cleEtape(reprise));
+    else if (vu.fiche) router.push(`/exercice/${vu.fiche.numero}`);
   };
 
-  const terminer = () => router.push({ pathname: '/seance/valider', params: { id: seance.id } });
-
-  const quand = seance.exemple ? 'Séance du jour · exemple' : jourEnClair(seance.jour, aujourdhui);
-  const details = [
-    seance.duree_min ? `${seance.duree_min} min` : undefined,
-    difficulteEnClair(seance.difficulte),
-    `${total} exercice${total > 1 ? 's' : ''}`,
-    seance.exemple ? 'séance T01 reçue, en attendant ton programme' : undefined,
-  ].filter(Boolean);
+  const quand = seance.exemple ? 'Séance d’exemple' : duJour ? null : jourEnClair(seance.jour, aujourdhui);
+  const difficulte = difficulteEnClair(seance.difficulte);
+  const minutes = blocs.map(({ bloc }) => bloc.duree_min ?? 0);
   // Muscles ciblés : d'après les fiches du travail principal (rien si les fiches ne disent rien).
-  const muscles = prudentSansBibliotheque
-    ? []
-    : musclesCibles(
-        blocs.map(({ bloc, visibles }) => ({ ...bloc, exercices: visibles })),
+  const muscles = visible
+    ? musclesCibles(
+        blocs.map(({ bloc, exercices }) => ({ ...bloc, exercices: exercices.map((e) => e.exercice) })),
         (numero) => bibliotheque.trouver(numero)?.fiche.muscles.liste,
         estBlocDeTravail,
-      );
+      )
+    : [];
 
   return (
     <View style={styles.page}>
-
+      {devant && <StatusBar style={heureSombre ? 'dark' : 'light'} animated />}
       <ScrollView
-        contentContainerStyle={{ paddingTop: marges.top + 8, paddingBottom: marges.bottom + 120, paddingHorizontal: 20 }}
+        ref={page}
+        onContentSizeChange={() => pasFaite && page.current?.scrollToEnd()} // les raisons s'ouvrent en bas : on y descend
+        contentContainerStyle={{ paddingBottom: marges.bottom + 110 }}
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={32}
+        onScroll={(e) => setHeureSombre(e.nativeEvent.contentOffset.y > 120)}
       >
-        <View style={styles.barreHaut}>
-          {complete?.bureau ? (
-            <Verre theme={THEME} rayon={22} style={[styles.lieux, !rienFait && { opacity: 0.6 }]}>
-              {([['Salle', false], ['Bureau', true]] as const).map(([nom, versBureau]) => {
-                const choisi = bureau === versBureau;
-                return (
-                  <Touchable
-                    key={nom}
-                    libelle={rienFait || choisi ? `Version ${nom.toLowerCase()}` : `Version ${nom.toLowerCase()} : plus possible, la séance a commencé`}
-                    choisi={choisi}
-                    desactive={!rienFait && !choisi}
-                    onPress={() => choisirLieu(versBureau)}
-                    style={[styles.lieu, choisi && { backgroundColor: THEME.accent }]}
-                  >
-                    <Text style={[styleTexte(15, true), { color: choisi ? THEME.surAccent : THEME.texte }]}>{nom}</Text>
-                  </Touchable>
-                );
-              })}
-            </Verre>
-          ) : null}
-          <Touchable libelle="Fermer la séance" onPress={() => router.back()}>
-            <Verre theme={THEME} rayon={22} style={styles.rond}>
-              <Icone nom="x" couleur={THEME.texte} taille={20} />
-            </Verre>
-          </Touchable>
+        <View style={{ minHeight: HAUT * (w / 393), justifyContent: 'flex-end' }}>
+          <View style={[styles.scene, { height: HAUT * (w / 393) }]}>
+            <SceneFixe sexe={sexe} scene={{ cle: seance.id, decor, mot, libelle: `Ton avatar. ${seance.titre}` }} remonte={REMONTE[decor as 'salle' | 'hyrox'][sexe]} />
+            <LinearGradient colors={['rgba(238,240,243,0)', THEME.fond]} style={styles.fondu} />
+          </View>
+          <View style={styles.titre}>
+            <Text accessibilityRole="header" style={[styleTitre(40), { color: THEME.texte }]}>{seance.titre}</Text>
+            {seance.objectif ? <Text style={[styleTexte(16), { color: THEME.texte, marginTop: 6 }]}>{seance.objectif}</Text> : null}
+          </View>
         </View>
 
-        {/* L'étiquette change quand la séance commence */}
-        <View style={[styles.etiquette, styles.ligneEtiquette]}>
-          {enCours ? (
-            <Animated.Text key="en-cours" entering={FONDU_ENTREE} exiting={FONDU_SORTIE} style={[styleTexte(13, true), styles.capitale, { color: THEME.texte }]}>
-              En cours · {cochees.size} sur {total}
-            </Animated.Text>
-          ) : (
-            <Animated.Text key="avant" entering={FONDU_ENTREE} exiting={FONDU_SORTIE} style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux }]}>
-              {quand}
-            </Animated.Text>
-          )}
-          {enCours && rienFait && (
-            <Animated.View entering={FONDU_ENTREE} exiting={FONDU_SORTIE}>
-              <Touchable libelle="Revoir les explications de la séance" onPress={pasCommencee}>
-                <Text style={[styleTexte(13, true), { color: THEME.texteDoux }]}>Revoir les explications</Text>
-              </Touchable>
-            </Animated.View>
-          )}
-        </View>
-        <Text style={[styleTitre(40), { color: THEME.texte, marginTop: 6 }]}>{seance.titre}</Text>
-        {seance.objectif ? <Text style={[styleTexte(17), { color: THEME.texte, marginTop: 8 }]}>{seance.objectif}</Text> : null}
-        <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 6 }]}>{details.join(' · ')}</Text>
-        {/* Forme du jour : ce qui a changé dans la séance, et pourquoi (aujourd'hui seulement) */}
-        {duJour && (
-          adaptation?.couleur ? (
-            <Carte style={styles.adaptation}>
-              <View style={styles.ligneAdaptation}>
-                <View style={[styles.pastille, { backgroundColor: FORMES[FORME_DE_COULEUR[adaptation.couleur]].couleur }]} />
-                <Text style={[styleTexte(15, true), { color: THEME.texte, flex: 1 }]}>{phraseVersion(adaptation.version)}</Text>
-                {!enCours && (
-                  <Touchable libelle="Modifier ma forme du jour" onPress={() => router.push('/forme')}>
-                    <Text style={[styleTexte(13, true), { color: THEME.texteDoux }]}>Modifier</Text>
-                  </Touchable>
-                )}
-              </View>
-              {adaptation.changements.map((c) => (
-                <Text key={c} style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 4 }]}>{c}</Text>
-              ))}
-              {!enCours && adaptation.retires.length > 0 && (
-                <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 4 }]}>
-                  Retiré : {adaptation.retires.map((r) => r.nom).join(', ')}.
-                </Text>
-              )}
-            </Carte>
-          ) : (
-            !enCours && (
-              <Touchable libelle="Renseigner ma forme du jour" onPress={() => router.push('/forme')} style={[styles.ligneAdaptation, { marginTop: 10 }]}>
-                <View style={[styles.pastille, { backgroundColor: GRIS_FORME }]} />
-                <Text style={[styleTexte(14), { color: THEME.texteDoux, flex: 1 }]}>
-                  Forme non renseignée : séance complète. <Text style={styleTexte(14, true)}>Renseigner</Text>
-                </Text>
-              </Touchable>
-            )
-          )
-        )}
-        {/* Sans animation de sortie : sur le web, elle laissait les blocs figés plus bas (banc, 28/11) */}
-        {!enCours && muscles.length > 0 && (
-          <Text style={[styleTexte(15), { color: THEME.texte, marginTop: 6 }]}>
-            <Text style={styleTexte(15, true)}>Muscles : </Text>
-            {muscles.join(', ')}
+        <View style={styles.contenu}>
+          {duJour && !faite && <FormeDuJour adaptation={adaptation} modifiable={!enCours} />}
+
+          <Text style={[styleTexte(16), { color: THEME.texteDoux }]}>
+            {seance.duree_min ? <Text style={[styleTexte(17, true), { color: THEME.texte }]}>{seance.duree_min} min{'   '}</Text> : null}
+            {[quand, `${total} exercice${total > 1 ? 's' : ''}${blocs.length > 1 ? `, en ${blocs.length} blocs` : ''}`].filter(Boolean).join(' · ')}
           </Text>
-        )}
-
-        {prudentSansBibliotheque ? (
-          <Carte style={[styles.bloc, { padding: 20 }]}>
-            <Text style={[styleTexte(16), { color: THEME.texte }]}>
-              Les exercices s’affichent quand la bibliothèque est sur cet iPhone. Elle arrive à la première ouverture avec du réseau.
+          {/* La part de chaque bloc dans la séance, seulement si toutes les durées sont connues */}
+          {minutes.length > 1 && minutes.every((m) => m > 0) && (
+            <View style={styles.temps} accessible accessibilityLabel={blocs.map(({ bloc }, i) => `${titreDuBloc(bloc)} ${minutes[i]} minutes`).join(', ')}>
+              {blocs.map(({ bloc }, i) => <View key={i} style={{ flex: minutes[i], height: 6, borderRadius: 3, backgroundColor: estBlocDeTravail(bloc) ? THEME.texte : 'rgba(12,13,16,0.28)' }} />)}
+            </View>
+          )}
+          {(muscles.length > 0 || difficulte) && !enCours && (
+            <Text style={[styleTexte(15), { color: THEME.texteDoux, marginBottom: 14 }]}>
+              {[difficulte && `${difficulte.charAt(0).toUpperCase()}${difficulte.slice(1)}`, muscles.length > 0 && `Muscles : ${muscles.join(', ')}`].filter(Boolean).join('. ')}
             </Text>
-          </Carte>
-        ) : (
-          // Une seule arrivée pour tous les blocs : sur le web, une animation d'entrée par bloc
-          // sort chaque bloc du flux et ils se chevauchent quand les cases apparaissent (banc, 28/11).
-          // Sur le web, même une seule laisse les blocs figés (position absolue) : quand la ligne
-          // « Muscles » disparaît à l'ouverture, un trou restait au-dessus. Arrivée sur iPhone seulement.
-          <Animated.View entering={Platform.OS === 'web' ? undefined : arrivee(1)}>
-          {blocs.map(({ bloc, visibles }, numeroBloc) =>
-            visibles.length === 0 ? null : (
-              <View key={numeroBloc}>
-                <Carte style={styles.bloc}>
-                  <TitreBloc bloc={bloc} />
-                  {visibles.map((prevuTel, index) => {
-                    // La variante choisie prend la place de l'exercice prévu (même identifiant), si elle
-                    // est toujours permise au profil.
-                    const choix = brouillon.variantes[prevuTel.id];
-                    const niveau = choix && variantePermise(prevuTel, choix, bibliotheque.prudent, vigilanceDe) ? choix : undefined;
-                    const facile = variantePermise(prevuTel, 'facile', bibliotheque.prudent, vigilanceDe);
-                    const dure = dureProposee ? variantePermise(prevuTel, 'dure', bibliotheque.prudent, vigilanceDe) : undefined;
-                    const exercice = avecVariante(prevuTel, niveau);
-                    const cochee = cochees.has(exercice.id);
-                    const douleur = brouillon.douleurs.includes(exercice.id);
-                    const fiche = exercice.numero !== null ? bibliotheque.trouver(exercice.numero) : undefined;
-                    const avertir = fiche ? avecAvertissement(fiche, bibliotheque.prudent) : false;
-                    const avecNote = aNoter(exercice, bloc, fiche?.famille);
-                    const note = brouillon.charges[exercice.id];
-                    const prevu = seriesPrevues(exercice, bloc);
-                    const enPartie = !cochee && note !== undefined; // des tours notés, pas encore tous
-                    const derniere = avecNote ? derniereCharge(validations, exercice.numero) : undefined;
-                    const sert = !enCours ? fiche?.fiche.objectif.texte : undefined; // à quoi il sert, avant seulement
-                    const sous = [exercice.volume, avertir ? 'si ça tire, on arrête' : undefined].filter(Boolean);
-                    // On choisit sa variante tant que l'exercice n'est ni commencé ni coché ; la dure, signée, reste.
-                    const changeable = niveau !== 'dure' && !cochee && note === undefined && (facile !== undefined || dure !== undefined);
-                    const suivant = index < visibles.length - 1;
-                    // Ce qui va sous l'exercice s'aligne sur son nom : après la case (pendant) et l'icône.
-                    const retrait = (enCours ? 42 : 0) + (aUneIcone(fiche?.numero) ? 58 : 0);
-                    const sousLigne = [styles.sousLigne, { paddingLeft: retrait }];
-                    return (
-                      <View key={exercice.id} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: THEME.bordure }}>
-                      <View style={styles.exercice}>
-                        {/* Avant la séance, toucher un exercice ouvre sa fiche ; pendant, il se coche */}
-                        <Pressable
-                          disabled={!enCours && !fiche}
-                          accessibilityRole={enCours ? 'checkbox' : fiche ? 'button' : undefined}
-                          accessibilityState={enCours ? { checked: cochee } : undefined}
-                          accessibilityLabel={enCours ? exercice.nom : `${exercice.nom}, ouvrir la fiche`}
-                          onPress={() => (enCours ? basculer(exercice, avecNote) : fiche && ouvrirFiche(fiche.numero))}
-                          style={styles.exerciceToucher}
-                        >
-                          {enCours && (
-                            <Animated.View entering={APPARITION.delay(index * 40)} style={[styles.case, { borderColor: THEME.texte }, cochee && { backgroundColor: THEME.accent, borderColor: THEME.accent }]}>
-                              {cochee ? (
-                                <Animated.View entering={APPARITION}>
-                                  <Icone nom="check" couleur={THEME.surAccent} taille={16} epaisseur={2.6} />
-                                </Animated.View>
-                              ) : enPartie ? (
-                                <Text style={[styleTexte(12, true), { color: THEME.texte }]}>{note.series.length}</Text>
-                              ) : null}
-                            </Animated.View>
-                          )}
-                          <IconeExercice numero={fiche?.numero} />
-                          <Animated.View layout={GLISSEMENT} style={{ flex: 1, opacity: cochee && !note ? 0.45 : 1 }}>
-                            <Text style={[styleTexte(18, true), { color: THEME.texte }]}>{exercice.nom}</Text>
-                            {sous.length > 0 && <Text style={[styleTexte(14), { color: THEME.texteDoux }]}>{sous.join(' · ')}</Text>}
-                            {sert ? <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 4 }]}>{sert}</Text> : null}
-                            {exercice.note ? <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 2 }]}>{exercice.note}</Text> : null}
-                            {derniere && !note ? (
-                              <Text style={[styleTexte(14, !enCours), { color: enCours ? THEME.texteDoux : THEME.texte, marginTop: 4 }]}>
-                                Dernière fois : {resumeCharge(derniere, prevu)}
-                              </Text>
-                            ) : null}
-                            {note ? (
-                              <Text style={[styleTexte(14, true), { color: THEME.texte, marginTop: 4 }]}>
-                                {enPartie && prevu ? `${note.series.length} sur ${maxSeries(prevu)} · ${resumeCharge(note, prevu, false)}` : resumeCharge(note, prevu)}
-                              </Text>
-                            ) : enCours && avecNote && !cochee ? (
-                              <Text style={[styleTexte(13), { color: THEME.texteDoux, marginTop: 4 }]}>
-                                À noter après chaque {prevu?.unite === 'série' ? 'série' : 'tour'}
-                              </Text>
-                            ) : null}
-                          </Animated.View>
-                        </Pressable>
-                        {fiche && (
-                          <Touchable libelle={`Fiche de ${exercice.nom}`} onPress={() => ouvrirFiche(fiche.numero)} style={styles.info}>
-                            <Icone nom={avertir ? 'alert-triangle' : 'info-circle'} couleur={avertir ? AVERTISSEMENT : THEME.texteDoux} taille={22} />
-                          </Touchable>
-                        )}
-                      </View>
-                      {douleur ? (
-                        <Text style={[styleTexte(13, true), ...sousLigne, { color: AVERTISSEMENT }]}>
-                          Arrêté : douleur. Si elle reste, demande un avis médical.
-                        </Text>
-                      ) : niveau === 'dure' ? (
-                        <View style={[...sousLigne, styles.ligneAdaptation]}>
-                          <Icone nom="flame" couleur={THEME.texte} taille={16} />
-                          <Text style={[styleTexte(13, true), { color: THEME.texte, flex: 1 }]}>Variante dure · pacte signé</Text>
-                          {enCours && !cochee && (
-                            <Touchable libelle={`J'ai mal : arrêter ${exercice.nom}`} onPress={() => void arreterPourDouleur(exercice)} style={styles.lienCourt}>
-                              <Text style={[styleTexte(13, true), { color: AVERTISSEMENT }]}>J’ai mal</Text>
-                            </Touchable>
-                          )}
-                        </View>
-                      ) : changeable ? (
-                        <Touchable
-                          libelle={ouverte === exercice.id ? 'Fermer les variantes' : `Variantes de ${prevuTel.nom}`}
-                          onPress={() => setOuverte(ouverte === exercice.id ? null : exercice.id)}
-                          style={[...sousLigne, styles.ligneAdaptation, styles.lienCourt]}
-                        >
-                          <Icone nom="arrows-exchange" couleur={THEME.texteDoux} taille={16} />
-                          <Text style={[styleTexte(13, true), { color: THEME.texteDoux }]}>
-                            {niveau === 'facile' ? 'Variante plus facile · changer' : ouverte === exercice.id ? 'Garder la prévue' : `Variante ${[facile && 'plus facile', dure && 'plus dure'].filter(Boolean).join(' ou ')}`}
-                          </Text>
-                        </Touchable>
-                      ) : null}
-                      {ouverte === exercice.id && changeable && (
-                        <Variantes retrait={retrait} exercice={prevuTel} facile={facile} dure={dure} choix={niveau} onChoisir={(n) => choisirVariante(prevuTel, n)} />
-                      )}
-                      {exercice.repos && !cochee ? repos_(`${exercice.id}|series`, exercice.repos, 'entre les séries', retrait) : null}
-                      {suivant && bloc.repos_entre ? repos_(`${exercice.id}|apres`, bloc.repos_entre, 'avant l’exercice suivant', retrait) : null}
-                      </View>
-                    );
-                  })}
-                </Carte>
-              </View>
-            ),
           )}
-          </Animated.View>
-        )}
 
-        {retires > 0 && !prudentSansBibliotheque && (
-          <Text style={[styleTexte(13), { color: THEME.texteDoux, marginTop: 14 }]}>
-            {retires} exercice{retires > 1 ? 's' : ''} retiré{retires > 1 ? 's' : ''} par prudence.
-          </Text>
-        )}
+          {visible ? (
+            blocs.map((b, i) => <CarteBloc key={i} vu={b} cochees={brouillon.cochees} douleurs={brouillon.douleurs} charges={brouillon.charges} enCours={enCours} onExercice={toucher} />)
+          ) : (
+            <Carte style={{ padding: 20 }}>
+              <Text style={[styleTexte(16), { color: THEME.texte }]}>
+                Les exercices s’affichent quand la bibliothèque est sur cet iPhone. Elle arrive à la première ouverture avec du réseau.
+              </Text>
+            </Carte>
+          )}
+          {retires > 0 && visible && (
+            <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 4 }]}>
+              {retires} exercice{retires > 1 ? 's' : ''} retiré{retires > 1 ? 's' : ''} par prudence.
+            </Text>
+          )}
+
+          {/* Noter la séance sans la dérouler */}
+          {!faite && !enCours && (
+            <View style={styles.apres}>
+              {pasFaite ? (
+                <>
+                  <Text style={[styleTexte(16, true), { color: THEME.texte }]}>Pourquoi ?</Text>
+                  <Text style={[styleTexte(14), { color: THEME.texteDoux }]}>Ça reste privé.</Text>
+                  <View style={[styles.ligne, { gap: 8, marginTop: 12 }]}>
+                    {RAISONS.map((r) => (
+                      <Touchable key={r.valeur} libelle={`Pas faite : ${r.libelle}`} desactive={envoi} onPress={() => void valider({ faite: false, raison: r.valeur }).then((ok) => ok && dire('C’est noté'))} style={styles.discret}>
+                        <Text style={[styleTexte(15, true), { color: THEME.texte }]}>{r.libelle}</Text>
+                      </Touchable>
+                    ))}
+                  </View>
+                  <Touchable libelle="Annuler" onPress={() => setPasFaite(false)} style={styles.lien}>
+                    <Text style={[styleTexte(15, true), { color: THEME.texteDoux }]}>Annuler</Text>
+                  </Touchable>
+                </>
+              ) : (
+                <View style={[styles.ligne, { gap: 8 }]}>
+                  <Touchable libelle="Déjà faite" onPress={terminer} style={styles.discret}>
+                    <Text style={[styleTexte(15, true), { color: THEME.texte }]}>Déjà faite</Text>
+                  </Touchable>
+                  {notee === undefined && (
+                    <Touchable libelle="Je ne la fais pas" onPress={() => setPasFaite(true)} style={styles.discret}>
+                      <Text style={[styleTexte(15, true), { color: THEME.texte }]}>Je ne la fais pas</Text>
+                    </Touchable>
+                  )}
+                </View>
+              )}
+              {erreur && <Text style={[styleTexte(14, true), { color: THEME.texte, marginTop: 8 }]}>Pas réussi à l’enregistrer sur l’iPhone. Réessaie.</Text>}
+            </View>
+          )}
+        </View>
       </ScrollView>
 
-      {/* Bouton principal, toujours au même endroit : son texte change selon le moment */}
-      <View style={[styles.pied, { paddingBottom: marges.bottom + 12 }]}>
-        <Touchable
-          libelle={enCours ? 'Terminer la séance' : 'Ouvrir ma séance'}
-          onPress={enCours ? terminer : commencer}
-          style={[styles.bouton, { backgroundColor: THEME.accent }]}
-        >
-          {enCours ? (
-            <Animated.Text key="terminer" entering={FONDU_ENTREE} exiting={FONDU_SORTIE} style={[styleTexte(17, true), { color: THEME.surAccent }]}>
-              Terminer la séance
-            </Animated.Text>
-          ) : (
-            <Animated.Text key="ouvrir" entering={FONDU_ENTREE} exiting={FONDU_SORTIE} style={[styleTexte(17, true), { color: THEME.surAccent }]}>
-              Ouvrir ma séance
-            </Animated.Text>
-          )}
+      <View style={[styles.haut, { top: Math.max(marges.top, 14) + 2 }]} pointerEvents="box-none">
+        {complete?.bureau && !faite ? (
+          <Verre theme={THEME} rayon={22} style={[styles.lieux, !rien && { opacity: 0.6 }]}>
+            {([['Salle', false], ['Bureau', true]] as const).map(([nom, bureau]) => {
+              const choisi = brouillon.bureau === bureau;
+              return (
+                <Touchable
+                  key={nom}
+                  libelle={rien || choisi ? `Version ${nom.toLowerCase()}` : `Version ${nom.toLowerCase()} : plus possible, la séance a commencé`}
+                  choisi={choisi}
+                  desactive={!rien && !choisi}
+                  onPress={() => choisirLieu(bureau)}
+                  style={[styles.lieu, choisi && { backgroundColor: THEME.accent }]}
+                >
+                  <Text style={[styleTexte(15, true), { color: choisi ? THEME.surAccent : THEME.texte }]}>{nom}</Text>
+                </Touchable>
+              );
+            })}
+          </Verre>
+        ) : <View />}
+        <Touchable libelle="Fermer la séance" onPress={() => router.back()}>
+          <Verre theme={THEME} rayon={22} style={styles.rond}>
+            <Icone nom="x" couleur={THEME.texte} epaisseur={2.2} />
+          </Verre>
         </Touchable>
+      </View>
+
+      {/* Le bouton principal, toujours au même endroit ; le contenu s'efface dessous */}
+      <View style={[styles.voile, { height: marges.bottom + 104 }]} pointerEvents="none">
+        <LinearGradient colors={['rgba(238,240,243,0)', THEME.fond]} locations={[0, 0.72]} style={StyleSheet.absoluteFill} />
+      </View>
+      <View style={[styles.pied, { bottom: Math.max(marges.bottom, 16) }]} pointerEvents="box-none">
+        {faite ? (
+          <View style={[styles.principal, { backgroundColor: MENTHE }]}>
+            <Icone nom="check" couleur={THEME.texte} taille={22} epaisseur={2.4} />
+            <Text style={[styleTexte(18, true), { color: THEME.texte }]}>Faite aujourd’hui</Text>
+          </View>
+        ) : !visible || total === 0 ? null : (
+          <>
+            {(reste || !enCours) && (
+              <Touchable libelle={enCours ? 'Reprendre la séance' : 'Commencer la séance'} onPress={() => ouvrir()} style={styles.principal}>
+                <Svg width={22} height={22} viewBox="0 0 24 24">
+                  <Path d="M7 4.5v15a1 1 0 0 0 1.5 .86l12 -7.5a1 1 0 0 0 0 -1.72l-12 -7.5a1 1 0 0 0 -1.5 .86z" fill={THEME.surAccent} />
+                </Svg>
+                <Text style={[styleTexte(18, true), { color: THEME.surAccent }]}>{enCours ? 'Reprendre' : 'Commencer'}</Text>
+              </Touchable>
+            )}
+            {enCours && (
+              <Touchable libelle={`Terminer la séance, exercices faits : ${nombreFaits(brouillon)} sur ${total}`} onPress={terminer} style={!reste && { flex: 1 }}>
+                <Verre theme={THEME} rayon={30} style={styles.second}>
+                  <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Terminer</Text>
+                </Verre>
+              </Touchable>
+            )}
+          </>
+        )}
       </View>
     </View>
   );
 }
 
-function TitreBloc({ bloc }: { bloc: Bloc }) {
-  const titre = bloc.finisher ? `Finisher${bloc.theme ? ` · ${THEMES[bloc.theme] ?? bloc.theme}` : ''}` : bloc.titre;
+// Forme du jour : ce qui a changé dans la séance, et pourquoi (aujourd'hui seulement).
+function FormeDuJour({ adaptation, modifiable }: { adaptation: ReturnType<typeof useSeanceEnCours>['adaptation']; modifiable: boolean }) {
+  if (!adaptation?.couleur) {
+    return modifiable ? (
+      <Touchable libelle="Donner ma forme du jour" onPress={() => router.push('/forme')} style={[styles.ligne, { minHeight: 44, marginBottom: 8 }]}>
+        <Text style={[styleTexte(15), { color: THEME.texteDoux, flex: 1 }]}>Séance complète, forme non donnée</Text>
+        <Text style={[styleTexte(15, true), { color: THEME.texte }]}>La donner</Text>
+      </Touchable>
+    ) : null;
+  }
+  const lignes = [...adaptation.changements, adaptation.retires.length > 0 && `Retiré : ${adaptation.retires.map((r) => r.nom).join(', ')}.`].filter(Boolean);
   return (
-    <View style={styles.titreBloc}>
-      <Text style={[styleTexte(13, true), styles.capitale, { color: bloc.finisher ? THEME.texte : THEME.texteDoux, flex: 1 }]}>{titre}</Text>
-      {bloc.format ? <Text style={[styleTexte(13, true), { color: THEME.texteDoux }]}>{bloc.format}</Text> : null}
+    <Carte style={styles.forme}>
+      <View style={styles.ligne}>
+        <View style={[styles.pastille, { backgroundColor: FORMES[FORME_DE_COULEUR[adaptation.couleur]].couleur }]} />
+        <Text style={[styleTexte(16, true), { color: THEME.texte, flex: 1 }]}>{phraseVersion(adaptation.version)}</Text>
+        {modifiable && (
+          <Touchable libelle="Modifier ma forme du jour" onPress={() => router.push('/forme')}>
+            <Text style={[styleTexte(15, true), { color: THEME.texteDoux }]}>Modifier</Text>
+          </Touchable>
+        )}
+      </View>
+      {lignes.map((l, i) => <Text key={i} style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 4 }]}>{l}</Text>)}
+    </Carte>
+  );
+}
+
+type PropsBloc = {
+  vu: BlocVu;
+  cochees: readonly string[];
+  douleurs: readonly string[];
+  charges: ReturnType<typeof useSeanceEnCours>['brouillon']['charges'];
+  enCours: boolean;
+  onExercice: (vu: ExerciceVu) => void;
+};
+
+function CarteBloc({ vu: { bloc, exercices }, cochees, douleurs, charges, enCours, onExercice }: PropsBloc) {
+  const [deplie, setDeplie] = useState(false);
+  const format = formatEnClair(bloc.format);
+  return (
+    <Carte style={styles.bloc}>
+      <Touchable libelle={`${titreDuBloc(bloc)}${bloc.duree_min ? `, ${bloc.duree_min} minutes` : ''}. ${deplie ? 'Replier' : 'Voir'} le détail`} onPress={() => setDeplie(!deplie)} style={styles.teteBloc}>
+        <View style={styles.ligne}>
+          <Text style={[styleTitre(21), { color: THEME.texte, flex: 1 }]}>{titreDuBloc(bloc)}</Text>
+          {bloc.duree_min ? <Text style={[styleTexte(16, true), { color: THEME.texte }]}>{bloc.duree_min} min</Text> : null}
+          <View style={{ transform: [{ rotate: deplie ? '180deg' : '0deg' }] }}><Icone nom="chevron-down" couleur={THEME.texteDoux} taille={20} epaisseur={2.2} /></View>
+        </View>
+        {format ? <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 2 }]}>{format}</Text> : null}
+      </Touchable>
+
+      {deplie ? (
+        <View style={styles.lignes}>
+          {exercices.map((e, i) => (
+            <View key={e.exercice.id} style={i > 0 && styles.trait}>
+              <Touchable libelle={`${e.exercice.nom}. ${enCours ? 'Aller à cet exercice' : 'Ouvrir la fiche'}`} desactive={!enCours && !e.fiche} onPress={() => onExercice(e)} style={styles.exercice}>
+                <Vignette numero={e.exercice.numero} nom="" largeur={56} hauteur={70} rayon={14} />
+                <Detail vu={e} note={charges[e.exercice.id]} faite={cochees.includes(e.exercice.id)} douleur={douleurs.includes(e.exercice.id)} />
+              </Touchable>
+            </View>
+          ))}
+          {bloc.repos_entre ? <Repos texte={bloc.repos_entre} quand="entre les exercices" /> : null}
+        </View>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vignettes}>
+          {exercices.map((e) => {
+            const faite = cochees.includes(e.exercice.id);
+            const douleur = douleurs.includes(e.exercice.id);
+            return (
+              <Touchable
+                key={e.exercice.id}
+                libelle={`${e.exercice.nom}${e.exercice.volume ? `, ${e.exercice.volume}` : ''}${douleur ? ', arrêté : douleur' : faite ? ', fait' : ''}`}
+                desactive={!enCours && !e.fiche}
+                onPress={() => onExercice(e)}
+              >
+                <View style={faite && { opacity: 0.45 }}><Vignette numero={e.exercice.numero} nom={e.exercice.nom} /></View>
+                {faite && (
+                  <View style={[styles.coche, douleur && { backgroundColor: '#FFFFFF' }]}>
+                    <Icone nom={douleur ? 'alert-triangle' : 'check'} couleur={douleur ? ALERTE : THEME.texte} taille={14} epaisseur={2.8} />
+                  </View>
+                )}
+              </Touchable>
+            );
+          })}
+        </ScrollView>
+      )}
+    </Carte>
+  );
+}
+
+function Detail({ vu, note, faite, douleur }: { vu: ExerciceVu; note: Parameters<typeof resumeCharge>[0] | undefined; faite: boolean; douleur: boolean }) {
+  const { exercice, fiche, avertir, prevu, derniere, niveau } = vu;
+  const doux = [styleTexte(14), { color: THEME.texteDoux, marginTop: 2 }];
+  const fort = [styleTexte(14, true), { color: THEME.texte, marginTop: 3 }];
+  return (
+    <View style={{ flex: 1 }}>
+      <Text style={[styleTexte(17, true), { color: THEME.texte }]}>{exercice.nom}</Text>
+      {exercice.volume || faite ? <Text style={fort}>{[faite && !douleur && 'Fait', exercice.volume].filter(Boolean).join(' · ')}</Text> : null}
+      {douleur && <Text style={[...fort, { color: ALERTE }]}>Arrêté : douleur. Si elle reste, demande un avis médical.</Text>}
+      {niveau ? <Text style={doux}>{niveau === 'dure' ? 'Variante dure, pacte signé' : 'Variante plus facile'}</Text> : null}
+      {avertir && !douleur ? <Text style={[...fort, { color: ALERTE }]}>Si ça tire, on arrête.</Text> : null}
+      {fiche?.fiche.objectif.texte ? <Text style={doux}>{fiche.fiche.objectif.texte}</Text> : null}
+      {exercice.note ? <Text style={doux}>{exercice.note}</Text> : null}
+      {note ? <Text style={fort}>{resumeCharge(note, prevu)}</Text> : derniere ? <Text style={fort}>Dernière fois : {resumeCharge(derniere, prevu)}</Text> : null}
+      {exercice.repos ? <Repos texte={exercice.repos} quand="entre les séries" /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1 },
-  centre: { justifyContent: 'center', alignItems: 'center' },
-  barreHaut: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 12, marginBottom: 12 },
-  lieux: { flexDirection: 'row', height: 44, padding: 4, marginRight: 'auto' },
+  page: { flex: 1, backgroundColor: THEME.fond },
+  introuvable: { justifyContent: 'center', alignItems: 'center', gap: 20, paddingHorizontal: 16 },
+  scene: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
+  fondu: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 170 },
+  titre: { paddingHorizontal: 20, paddingTop: 270, paddingBottom: 16 },
+  contenu: { paddingHorizontal: 16 },
+  ligne: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  forme: { padding: 16, marginBottom: 16, borderRadius: 24 },
+  pastille: { width: 12, height: 12, borderRadius: 6 },
+  temps: { flexDirection: 'row', gap: 4, marginTop: 12, marginBottom: 14 },
+  bloc: { marginBottom: 12, paddingVertical: 18 },
+  teteBloc: { paddingHorizontal: 18 },
+  vignettes: { gap: 8, paddingHorizontal: 18, paddingTop: 14 },
+  coche: { position: 'absolute', right: 6, bottom: 6, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: MENTHE },
+  lignes: { paddingHorizontal: 18, paddingTop: 8 },
+  trait: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(12,13,16,0.14)' },
+  exercice: { flexDirection: 'row', gap: 14, paddingVertical: 12 },
+  apres: { marginTop: 14 },
+  discret: { flex: 1, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(12,13,16,0.065)' },
+  lien: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  haut: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
+  lieux: { flexDirection: 'row', height: 44, padding: 4 },
   lieu: { minWidth: 84, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
   rond: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  etiquette: { height: 20, justifyContent: 'center' },
-  adaptation: { marginTop: 14, paddingHorizontal: 16, paddingVertical: 14 },
-  ligneAdaptation: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  pastille: { width: 12, height: 12, borderRadius: 6 },
-  ligneEtiquette: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  capitale: { textTransform: 'uppercase', letterSpacing: 0.8 },
-  bloc: { marginTop: 18, paddingHorizontal: 20, paddingTop: 16 },
-  titreBloc: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 10 },
-  exercice: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 68 },
-  exerciceToucher: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
-  info: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  sousLigne: { paddingBottom: 8 },
-  lienCourt: { minHeight: 36 },
-  case: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  pied: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20 },
-  bouton: { height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  voile: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  pied: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', gap: 10 },
+  principal: { flex: 1, height: 60, borderRadius: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: THEME.accent },
+  second: { height: 60, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center' },
 });

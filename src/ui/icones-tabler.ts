@@ -568,6 +568,14 @@ export const ICONES = {
         "d": "M5 21v-7"
       }
     ]
+  ],
+  "chevron-down": [
+    [
+      "path",
+      {
+        "d": "M6 9l6 6l6 -6"
+      }
+    ]
   ]
 } as const satisfies Record<string, readonly ElementIcone[]>;
 

@@ -1,7 +1,7 @@
 // Choisir sa variante, plus facile ou plus dure, pour le même temps (#91, Curtis 11/12).
-// S'ouvre sous l'exercice. La plus dure engage : un pacte, dans une fenêtre, à signer en glissant jusqu'au bout,
+// S'ouvre par-dessus l'exercice en cours. La plus dure engage : un pacte, dans une fenêtre, à signer en glissant jusqu'au bout,
 // comme à l'onboarding (« j'accepte et j'assume »), puis on n'en revient plus. Une vraie douleur
-// passe avant le pacte : c'est écrit dans le pacte lui-même, et « J'ai mal » reste sous l'exercice.
+// passe avant le pacte : c'est écrit dans le pacte lui-même, et « J'ai mal » reste à l'écran.
 // Le pacte reste privé : rien n'en part dans le casier, seule la variante faite y est notée.
 import * as Haptics from "expo-haptics";
 import { useEffect, useMemo, useState } from "react";
@@ -28,7 +28,6 @@ import { Icone } from "./Icone";
 import { Touchable } from "./Touchable";
 import { Verre } from "./Verre";
 
-const BORDURE = "rgba(12,13,16,0.14)";
 const POUCE = 48; // diamètre du pouce
 const MARGE = 4; // entre le pouce et le bord du rail
 const SEUIL = 0.92; // part de la course à atteindre pour signer
@@ -39,7 +38,6 @@ type Props = {
   dure: Variante | undefined;
   choix: NiveauVariante | undefined;
   onChoisir: (niveau: NiveauVariante | undefined) => void;
-  retrait: number; // aligné sur le nom de l'exercice
 };
 
 export function Variantes({
@@ -48,7 +46,6 @@ export function Variantes({
   dure,
   choix,
   onChoisir,
-  retrait,
 }: Props) {
   const [pacte, setPacte] = useState(false);
   const options: {
@@ -78,7 +75,7 @@ export function Variantes({
   ];
 
   return (
-    <View style={[styles.zone, { paddingLeft: retrait }]}>
+    <View style={styles.zone}>
       {options.map((o) => {
         const choisie = pacte ? o.niveau === "dure" : o.niveau === choix; // le pacte en attente prend la main
         return (
@@ -93,28 +90,25 @@ export function Variantes({
                 onChoisir(o.niveau);
               }
             }}
-            style={[
-              styles.option,
-              { borderColor: choisie ? THEME.accent : BORDURE },
-            ]}
+            choisi={choisie}
+            style={styles.option}
           >
-            <Text
-              style={[
-                styleTexte(12, true),
-                styles.capitale,
-                { color: THEME.texteDoux },
-              ]}
-            >
-              {o.titre}
-            </Text>
-            <Text style={[styleTexte(15, true), { color: THEME.texte }]}>
-              {o.v.nom}
-            </Text>
-            {o.v.volume ? (
-              <Text style={[styleTexte(13), { color: THEME.texteDoux }]}>
-                {o.v.volume}
+            <View style={styles.texteOption}>
+              <Text style={[styleTexte(17, true), { color: THEME.texte }]}>
+                {o.v.nom}
               </Text>
-            ) : null}
+              <Text style={[styleTexte(14), { color: THEME.texteDoux }]}>
+                {[o.titre, o.v.volume].filter(Boolean).join(" · ")}
+              </Text>
+            </View>
+            {choisie && (
+              <Icone
+                nom="check"
+                couleur={THEME.texte}
+                taille={22}
+                epaisseur={2.4}
+              />
+            )}
           </Touchable>
         );
       })}
@@ -158,13 +152,7 @@ function Pacte({
           intensite={80}
           style={styles.fenetre}
         >
-          <Text
-            style={[
-              styleTexte(12, true),
-              styles.capitale,
-              { color: THEME.texteDoux },
-            ]}
-          >
+          <Text style={[styleTexte(15, true), { color: THEME.texteDoux }]}>
             Variante dure
           </Text>
           <Text style={[styleTitre(30), { color: THEME.texte, marginTop: 6 }]}>
@@ -361,14 +349,16 @@ function Glissiere({ onSigner }: { onSigner: () => void }) {
 
 const styles = StyleSheet.create({
   zone: { gap: 8, paddingBottom: 12 },
-  capitale: { textTransform: "uppercase", letterSpacing: 0.8 },
   option: {
-    borderWidth: 1.5,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    gap: 2,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 22,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    backgroundColor: "#FFFFFF",
   },
+  texteOption: { flex: 1, gap: 2 },
   // Voile léger : la séance reste visible derrière le verre, qui la réfracte.
   fondFenetre: {
     flex: 1,

@@ -50,6 +50,12 @@ export const SEXE: Record<Profil, 'femme' | 'homme'> = { Curtis: 'homme', Malaur
 // Leur sport choisit le décor d'Aujourd'hui (piste ou trail, salle ou Hyrox) ; choix de Curtis le 14/12.
 export const SPORT: Record<Profil, Sport> = { Curtis: 'route', Malaurie: 'hybride' };
 
+// La statue grise de la fin de séance, et sa largeur pour 1 de haut (betteru-avatars/statues_fin.py).
+export const STATUES_FIN = {
+  homme: { source: require('../../assets/images/fin/homme.webp'), ratio: 457 / 1664 },
+  femme: { source: require('../../assets/images/fin/femme.webp'), ratio: 432 / 1664 },
+};
+
 // Les portraits de profil (choix de Curtis, 18/12) : le mannequin des scènes d'Aujourd'hui en buste,
 // générés par ChatGPT (betteru-avatars/portraits.py). Aucun visage réel : le casier ne garde que le nom.
 export const PORTRAITS = {
@@ -62,6 +68,7 @@ export const PORTRAITS = {
   'hyrox-homme': require('../../assets/images/portrait/hyrox-homme.jpg'),
   'hyrox-femme': require('../../assets/images/portrait/hyrox-femme.jpg'),
 } satisfies Record<string, ImageSourcePropType>;
+
 export type Portrait = keyof typeof PORTRAITS;
 export const estPortrait = (valeur: unknown): valeur is Portrait => typeof valeur === 'string' && Object.hasOwn(PORTRAITS, valeur);
 

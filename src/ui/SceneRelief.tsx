@@ -128,6 +128,17 @@ export function SceneRelief({ sexe, scenes, actif, onActif, panneau }: Props) {
   );
 }
 
+// La même scène, immobile : le haut de la page d'une séance. Le haut de l'image est coupé de `remonte` points (écran de 393).
+export function SceneFixe({ sexe, scene, remonte }: { sexe: 'homme' | 'femme'; scene: Scene; remonte: number }) {
+  const { width: w } = useWindowDimensions();
+  const [zero] = useState(() => ({ defilX: new Animated.Value(0), inclinaison: { x: new Animated.Value(0), y: new Animated.Value(0) } }));
+  return (
+    <View style={[styles.fixe, { top: -remonte * (w / FORMAT_SCENE.largeur) }]}>
+      <Plans sexe={sexe} scene={scene} i={0} w={w} {...zero} reduit />
+    </View>
+  );
+}
+
 type PropsPlans = {
   sexe: 'homme' | 'femme';
   scene: Scene;
@@ -185,6 +196,7 @@ function Plans({ sexe, scene, i, w, defilX, inclinaison, reduit }: PropsPlans) {
 const styles = StyleSheet.create({
   zone: { flex: 1 },
   page: { overflow: 'hidden', backgroundColor: THEME.fond },
+  fixe: { position: 'absolute', left: 0, right: 0 },
   plans: { position: 'absolute', left: 0, right: 0 },
   ombreHaut: { position: 'absolute', top: 0, left: 0, right: 0 },
   fondu: { position: 'absolute', left: 0, right: 0 },

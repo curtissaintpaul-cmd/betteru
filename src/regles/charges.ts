@@ -66,6 +66,12 @@ export function seriesPrevues(exercice: Pick<ExercicePrevu, 'volume'>, bloc: Pic
   return null;
 }
 
+// Personne n'a écrit combien de tours : un AMRAP ou un EMOM, ou un bloc de travail sans format (programmes de base).
+// L'échauffement et le retour au calme sans format se font une fois.
+export function sansFin(bloc: Pick<Bloc, 'titre' | 'finisher' | 'format'>): boolean {
+  return bloc.format ? /\b(AMRAP|EMOM)\b/i.test(bloc.format) : estBlocDeTravail(bloc);
+}
+
 // Un exercice en temps (« 45 s », « 30 s par côté », « 3 × 30 s », « 1 min ») : on demande les
 // secondes tenues plutôt que les reps.
 export function enTemps(volume: string | null): boolean {
@@ -120,6 +126,7 @@ export function chargeValide(c: Charge): boolean {
 function kg(n: number | null): string {
   return n === null ? 'poids du corps' : `${String(n).replace('.', ',')} kg`;
 }
+export const poidsEnClair = (n: number | null) => (n === null ? 'Poids du corps' : kg(n));
 
 // Ce qui a été fait en plus du poids : « plus, 12 reps », « moins, 40 s », « 12 reps ».
 export function ecartEnClair(x: Serie): string {

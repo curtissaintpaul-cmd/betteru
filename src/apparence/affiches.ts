@@ -3,9 +3,14 @@
 // par betteru-avatars/scenes-refonte/fabriquer.mjs. Les portraits de profil sont dans images.ts.
 import type { ImageSourcePropType } from 'react-native';
 
+import type { Sport } from '../regles/onboarding';
+
 export type Decor = 'piste' | 'trail' | 'salle' | 'hyrox' | 'repos';
 // mot : le haut du grand mot, pour un écran de 393 de large. motLong : pareil dès 4 lettres, quand le mannequin en cacherait le milieu.
 type SceneImage = { decor: ImageSourcePropType; devant: ImageSourcePropType; mot: number; motLong?: number };
+
+// Le décor d'une séance à la salle, selon le sport du profil.
+export const decorDeSalle = (sport: Sport | undefined): Decor => (sport === 'hybride' ? 'hyrox' : 'salle');
 
 export const FORMAT_SCENE = { largeur: 393, hauteur: 786 };
 

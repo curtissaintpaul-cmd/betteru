@@ -1,11 +1,12 @@
-// La séance en cours, gardée sur l'iPhone : heure de début, cases cochées, charges notées tour par tour.
+// La séance en cours, gardée sur l'iPhone : heure de début, exercices faits, charges notées tour par tour, et où on en est.
 //
-// Partagée entre l'écran de séance et le panneau de note (deux écrans, un seul brouillon), et
+// Partagée entre la page de la séance, l'écran « pendant l'effort » et la note d'un poids (un seul brouillon), et
 // rangée dans la poche à chaque changement : si Expo Go se ferme en pleine séance, on reprend là
 // où on en était. Un brouillon par profil, par séance et par jour. Effacé à la validation.
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import { estCharge, type Charge } from '../regles/charges';
+import { cleEtape } from '../regles/deroule';
 import type { NiveauVariante } from '../regles/programme';
 import { effacerBrouillon, lireBrouillon, rangerBrouillon } from './poche';
 
@@ -17,9 +18,18 @@ export type Brouillon = {
   variantes: Readonly<Record<string, NiveauVariante>>;
   douleurs: readonly string[]; // exercices arrêtés pour une vraie douleur : elle passe avant le pacte
   bureau: boolean; // version bureau choisie (open gym qui en a une, Curtis 18/12) ; sinon la salle
+  // Le déroulé (regles/deroule.ts), en clés « exercice|tour » : les tours faits, ceux qui ont une note, et où on en est.
+  faites: readonly string[];
+  notees: readonly string[];
+  position: string | null;
 };
 
-export const BROUILLON_VIDE: Brouillon = { commenceLe: null, cochees: [], charges: {}, variantes: {}, douleurs: [], bureau: false };
+export const BROUILLON_VIDE: Brouillon = {
+  commenceLe: null, cochees: [], charges: {}, variantes: {}, douleurs: [], bureau: false, faites: [], notees: [], position: null,
+};
+
+// Ouverte pour voir : rien de fait ni de noté.
+export const rienFait = (b: Brouillon) => b.cochees.length === 0 && b.faites.length === 0 && Object.keys(b.charges).length === 0;
 
 const memoire = new Map<string, Brouillon>();
 const lus = new Set<string>();
@@ -38,23 +48,29 @@ function abonner(f: () => void) {
   return () => abonnes.delete(f);
 }
 
+const textes = (v: unknown): string[] => (Array.isArray(v) ? v.filter((c) => typeof c === 'string') : []);
+
 function lireTexte(texte: string): Brouillon | null {
   try {
     const b = JSON.parse(texte) as Partial<Brouillon>;
+    // Une note d'essai de l'ancienne forme (une seule par exercice, 28/11) est ignorée.
+    const charges: Record<string, Charge> =
+      b.charges && typeof b.charges === 'object' ? Object.fromEntries(Object.entries(b.charges).filter(([, c]) => estCharge(c))) : {};
+    // Une séance commencée avant la refonte (22/12) n'a pas de déroulé : ses tours notés sont les premiers, et ils sont faits.
+    const anciennes = Object.values(charges).flatMap((c) => c.series.map((_, i) => cleEtape({ exercice: c.exercice_id, tour: i + 1 })));
     return {
       commenceLe: typeof b.commenceLe === 'string' ? b.commenceLe : null,
-      cochees: Array.isArray(b.cochees) ? b.cochees.filter((c) => typeof c === 'string') : [],
-      // Une note d'essai de l'ancienne forme (une seule par exercice, 28/11) est ignorée.
-      charges:
-        b.charges && typeof b.charges === 'object'
-          ? Object.fromEntries(Object.entries(b.charges).filter(([, c]) => estCharge(c)))
-          : {},
+      cochees: textes(b.cochees),
+      charges,
       variantes:
         b.variantes && typeof b.variantes === 'object'
           ? Object.fromEntries(Object.entries(b.variantes).filter(([, v]) => v === 'facile' || v === 'dure'))
           : {},
-      douleurs: Array.isArray(b.douleurs) ? b.douleurs.filter((c) => typeof c === 'string') : [],
+      douleurs: textes(b.douleurs),
       bureau: b.bureau === true,
+      faites: b.faites ? textes(b.faites) : anciennes,
+      notees: b.notees ? textes(b.notees) : anciennes,
+      position: typeof b.position === 'string' ? b.position : null,
     };
   } catch {
     return null;

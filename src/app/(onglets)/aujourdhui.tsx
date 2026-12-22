@@ -12,6 +12,7 @@ import { Animated as AnimatedRN, Image, RefreshControl, StyleSheet, Text, View }
 import Animated, { FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { decorDeSalle } from '../../apparence/affiches';
 import { imageDeMoi, imageDuo } from '../../apparence/images';
 import { MUSCLES_EXERCICE } from '../../apparence/muscles';
 import { styleTexte, styleTitre } from '../../apparence/polices';
@@ -30,17 +31,17 @@ import { resumeSortie } from '../../regles/course';
 import { carteEnsemble, listeDePrenoms } from '../../regles/ensemble';
 import { couleurForme, phraseVersion } from '../../regles/forme';
 import {
+  exercicesVisibles,
   ajouterJours,
   jourEnClair,
   joursAVenir,
   lundiDe,
-  nombreExercices,
   raisonCommuneImpossible,
   seancesDuJour,
   type SeancePrevue,
 } from '../../regles/programme';
 import { jourLocal } from '../../regles/validation';
-import { exercicesPrincipaux, NOM_ZONE, zonesDeSeance } from '../../regles/zones';
+import { afficheDeSeance } from '../../regles/zones';
 import { Carte } from '../../ui/Carte';
 import { Bloc, EcranFeuille, FilJournee, Mosaique, PageAccueil, TuileAutre, TuileForme, TuileSemaine, type Etape, type JourScene } from '../../ui/Accueil';
 import { confirmer } from '../../ui/confirmer';
@@ -78,7 +79,7 @@ export default function Aujourdhui() {
   const [brouillon] = useBrouillon(compte && gymDuJour ? cleBrouillon(compte, gymDuJour.id, aujourdhui) : null);
   const formeVue = forme ? FORMES[FORME_DE_COULEUR[adaptation?.couleur ?? couleurForme(forme)]] : null;
 
-  const decorSalle = moi?.sport === 'hybride' ? 'hyrox' : 'salle';
+  const decorSalle = decorDeSalle(moi?.sport);
   const dateDe = (jour: string) => {
     if (jour === aujourdhui) return 'Aujourd’hui';
     return jour === ajouterJours(aujourdhui, 1) ? 'Demain' : majuscule(jourEnClair(jour, null).split(' ').slice(0, 2).join(' '));
@@ -114,21 +115,23 @@ export default function Aujourdhui() {
         scene: { cle: s.id, decor: moi?.sport === 'trail' ? 'trail' : 'piste', mot: faite ? 'FAIT' : mot, libelle: `Ton avatar, en course : ${s.titre}` },
       };
     }
-    // Le mot géant est la zone travaillée au nom le plus court (« DOS »).
-    const zones = zonesDeSeance(exercicesPrincipaux(s.blocs).map((e) => e.numero), MUSCLES_EXERCICE).map((z) => NOM_ZONE[z]);
-    const mot = [...zones].sort((a, b) => a.length - b.length)[0] ?? 'Gym';
+    const { mot, zones } = afficheDeSeance(s.blocs, MUSCLES_EXERCICE);
+    // Le même compte que la page de la séance : sans les exercices retirés par prudence.
+    const connu = (numero: number) => !bibliotheque.prudent || bibliotheque.trouver(numero) !== undefined;
+    const nombre = s.blocs.reduce((n, b) => n + exercicesVisibles(b, bibliotheque.prudent, connu).visibles.length, 0);
     // Une fois la forme donnée, on dit la version retenue si ce n'est pas la complète.
     const version = duJour && faite === null && adaptation?.version && adaptation.version !== 'complete' && phraseVersion(adaptation.version);
     const commencer = duJour && faite === null;
     return {
       ...base,
-      detail: detail(version, s.duree_min && `${s.duree_min} min`, !version && `${nombreExercices(s)} exercices`),
+      detail: detail(version, s.duree_min && `${s.duree_min} min`, !version && nombre > 0 && `${nombre} exercices`),
       action: {
         libelle: faite !== null ? 'Revoir' : !duJour ? 'Voir la séance' : brouillon.commenceLe ? 'Reprendre' : 'Commencer',
         commencer,
-        onPress: () => router.push(`/seance/${s.id}`),
+        // « Reprendre » ramène droit à l'exercice où on en était
+        onPress: () => router.push(commencer && brouillon.commenceLe ? { pathname: '/seance/encours', params: { id: s.id } } : `/seance/${s.id}`),
       },
-      scene: { cle: s.id, decor: decorSalle, mot: faite ? 'FAIT' : mot.toUpperCase(), libelle: `Ton avatar. Travaillé : ${zones.join(', ') || 'tout le corps'}` },
+      scene: { cle: s.id, decor: decorSalle, mot: faite ? 'FAIT' : mot, libelle: `Ton avatar. Travaillé : ${zones.join(', ') || 'tout le corps'}` },
     };
   };
 
