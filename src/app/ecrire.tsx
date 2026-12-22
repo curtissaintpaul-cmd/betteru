@@ -14,7 +14,7 @@ import { styleTexte, styleTitre } from '../apparence/polices';
 import { THEME } from '../apparence/themes';
 import { useDuo } from '../donnees/duo';
 import { LONGUEUR_MAX, PHRASES_PRETES, texteEnvoyable } from '../regles/duo';
-import { FondFlou } from '../ui/FondFlou';
+import { Carte } from '../ui/Carte';
 import { Icone } from '../ui/Icone';
 import { Touchable } from '../ui/Touchable';
 import { Verre } from '../ui/Verre';
@@ -45,9 +45,8 @@ export default function Ecrire() {
 
   return (
     <View style={styles.page}>
-      <FondFlou />
       <ScrollView
-        contentContainerStyle={{ paddingTop: marges.top + 8, paddingBottom: marges.bottom + 40, paddingHorizontal: 20 }}
+        contentContainerStyle={{ paddingTop: 18, paddingBottom: marges.bottom + 40, paddingHorizontal: 20 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -57,13 +56,13 @@ export default function Ecrire() {
             Pour {prenom}
           </Text>
           <Touchable libelle="Fermer sans envoyer" onPress={fermer}>
-            <Verre theme={THEME} rayon={22} liquide style={styles.rond}>
+            <Verre theme={THEME} rayon={22} style={styles.rond}>
               <Icone nom="x" couleur={THEME.texte} taille={20} />
             </Verre>
           </Touchable>
         </View>
 
-        <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+        <Carte style={styles.carte}>
           <TextInput
             value={texte}
             onChangeText={setTexte}
@@ -86,7 +85,7 @@ export default function Ecrire() {
               </View>
             </Touchable>
           </View>
-        </Verre>
+        </Carte>
 
         <Text style={[styleTexte(14, true), { color: THEME.texte, marginTop: 20 }]}>Ou une phrase prête</Text>
         <View style={styles.phrases}>

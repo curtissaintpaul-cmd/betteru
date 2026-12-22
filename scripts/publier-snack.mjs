@@ -13,7 +13,9 @@
 //   une à une avant publication par verifierSnack().
 
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join, normalize, relative } from 'node:path';
+import { transformSync } from '@babel/core';
 import { Snack } from 'snack-sdk';
 import ts from 'typescript';
 
@@ -78,7 +80,24 @@ function sansTypes(nom, contenu) {
     compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.Preserve },
   });
   if (diagnostics?.length) refus.push(`${nom} : ${ts.flattenDiagnosticMessageText(diagnostics[0].messageText, ' ')}`);
-  return outputText;
+  return animationsPretes(nom, outputText);
+}
+
+// Les animations calculées sur l'iPhone (« worklets ») ont besoin d'une préparation du code. Snack la fait avec un outil
+// trop vieux pour Reanimated 4.7 (vu le 22/12 : « iterator method is not callable »). On la fait donc ici, avec
+// l'outil installé ; celui de Snack passe ensuite sans rien trouver à changer.
+function animationsPretes(nom, contenu) {
+  if (!/react-native-reanimated|react-native-worklets|'worklet'/.test(contenu)) return contenu;
+  const { code } = transformSync(contenu, {
+    filename: join(RACINE, nom),
+    babelrc: false,
+    configFile: false,
+    parserOpts: { plugins: ['jsx'] },
+    plugins: [['react-native-worklets/plugin', { disableSourceMaps: true, relativeSourceLocation: true }]],
+  });
+  // L'outil note d'où vient chaque animation : jamais le chemin des dossiers de ce Mac dans un code public.
+  if (code.includes(homedir())) refus.push(`${nom} : le chemin d'un dossier de ce Mac partirait dans le code public.`);
+  return code;
 }
 
 // Snack ne fournit que l'entrée principale d'une bibliothèque, jamais un sous-chemin

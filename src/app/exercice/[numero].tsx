@@ -21,7 +21,7 @@ import {
   pourUnProfilPrudent,
   type Consigne,
 } from '../../regles/bibliotheque';
-import { FondFlou } from '../../ui/FondFlou';
+import { Carte } from '../../ui/Carte';
 import { Icone } from '../../ui/Icone';
 import { EtapesExercice } from '../../ui/Illustration';
 import { Touchable } from '../../ui/Touchable';
@@ -41,7 +41,7 @@ export default function FicheExercice() {
   const barre = (
     <View style={styles.barreHaut}>
       <Touchable libelle="Fermer la fiche" onPress={fermer}>
-        <Verre theme={THEME} rayon={22} liquide style={styles.rond}>
+        <Verre theme={THEME} rayon={22} style={styles.rond}>
           <Icone nom="x" couleur={THEME.texte} taille={20} />
         </Verre>
       </Touchable>
@@ -57,11 +57,10 @@ export default function FicheExercice() {
           : 'Cette fiche n’est pas proposée sur ton profil.';
     return (
       <View style={[styles.page, { paddingTop: marges.top + 8, paddingHorizontal: 20 }]}>
-        <FondFlou />
         {barre}
-        <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+        <Carte style={styles.carte}>
           <Text style={[styleTexte(16), { color: THEME.texte }]}>{message}</Text>
-        </Verre>
+        </Carte>
       </View>
     );
   }
@@ -76,7 +75,6 @@ export default function FicheExercice() {
 
   return (
     <View style={styles.page}>
-      <FondFlou />
       <ScrollView
         contentContainerStyle={{ paddingTop: marges.top + 8, paddingBottom: marges.bottom + 40, paddingHorizontal: 20 }}
         showsVerticalScrollIndicator={false}
@@ -96,7 +94,7 @@ export default function FicheExercice() {
 
         {avertir && (
           <View>
-            <Verre theme={THEME} rayon={22} relief style={[styles.carte, styles.alerte]}>
+            <Carte style={[styles.carte, styles.alerte]}>
               <Icone nom="alert-triangle" couleur={AVERTISSEMENT} taille={26} epaisseur={2} />
               <View style={{ flex: 1 }}>
                 <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Si ça tire, on arrête.</Text>
@@ -104,20 +102,20 @@ export default function FicheExercice() {
                   <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 2 }]}>{exercice.vigilance_pourquoi}</Text>
                 ) : null}
               </View>
-            </Verre>
+            </Carte>
           </View>
         )}
 
         <View>
-          <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+          <Carte style={styles.carte}>
             <Titre>À quoi ça sert</Titre>
             <Text style={[styleTexte(17), { color: THEME.texte }]}>{fiche.objectif.texte}</Text>
             <Source source={fiche.objectif.source} />
-          </Verre>
+          </Carte>
         </View>
 
         <View>
-          <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+          <Carte style={styles.carte}>
             <Titre>Comment faire</Titre>
             {fiche.etapes.map((etape, index) => (
               <View key={index} style={[styles.etape, index > 0 && styles.separe]}>
@@ -138,11 +136,11 @@ export default function FicheExercice() {
                 ))}
               </View>
             )}
-          </Verre>
+          </Carte>
         </View>
 
         <View>
-          <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+          <Carte style={styles.carte}>
             <Titre>Muscles</Titre>
             <Pastilles liste={fiche.muscles.liste} />
             <Source source={fiche.muscles.source} />
@@ -150,12 +148,12 @@ export default function FicheExercice() {
             <Titre>Matériel</Titre>
             <Pastilles liste={fiche.materiel.liste} />
             <Source source={fiche.materiel.source} />
-          </Verre>
+          </Carte>
         </View>
 
         {fiche.variantes.length > 0 && (
           <View>
-            <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+            <Carte style={styles.carte}>
               <Titre>Variantes et remplacements</Titre>
               {fiche.variantes.map((variante, index) => {
                 const cible = variante.numero !== null ? bibliotheque.trouver(variante.numero) : undefined;
@@ -178,12 +176,12 @@ export default function FicheExercice() {
                   <View key={index}>{contenu}</View>
                 );
               })}
-            </Verre>
+            </Carte>
           </View>
         )}
 
         <View>
-          <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+          <Carte style={styles.carte}>
             <Titre>D’où il vient</Titre>
             <Text style={[styleTexte(16), { color: THEME.texte }]}>
               {exercice.origines.length > 0
@@ -201,7 +199,7 @@ export default function FicheExercice() {
                 Pour {prenom} : {pourUnProfilPrudent(exercice)}
               </Text>
             ))}
-          </Verre>
+          </Carte>
         </View>
       </ScrollView>
     </View>
@@ -230,7 +228,7 @@ function Pastilles({ liste }: { liste: string[] }) {
   return (
     <View style={styles.pastilles}>
       {liste.map((element) => (
-        <View key={element} style={[styles.pastille, { borderColor: THEME.bordure, backgroundColor: THEME.voileCarte }]}>
+        <View key={element} style={[styles.pastille, { borderColor: THEME.fond, backgroundColor: THEME.fond }]}>
           <Text style={[styleTexte(14, true), { color: THEME.texte }]}>{element}</Text>
         </View>
       ))}

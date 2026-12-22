@@ -35,12 +35,11 @@ import {
   type ValidationVue,
 } from '../../regles/programme';
 import { jourLocal } from '../../regles/validation';
-import { FondFlou } from '../../ui/FondFlou';
+import { Carte } from '../../ui/Carte';
 import { CarteObjectif } from '../../ui/CarteObjectif';
 import { Icone } from '../../ui/Icone';
 import type { NomIcone } from '../../ui/icones-tabler';
 import { Touchable } from '../../ui/Touchable';
-import { Verre } from '../../ui/Verre';
 
 const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const JOURS_COURTS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
@@ -96,7 +95,6 @@ export default function OngletSemaine() {
 
   return (
     <View style={styles.page}>
-      <FondFlou />
       <View style={{ paddingTop: marges.top + 12, paddingHorizontal: 20 }}>
         <Text style={[styleTitre(34), { color: THEME.texte }]}>Semaine</Text>
         {semaines.length > 0 && (
@@ -118,7 +116,7 @@ export default function OngletSemaine() {
 
       {!programme ? (
         <View style={{ paddingHorizontal: 20, marginTop: 16 }}>
-          <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+          <Carte style={styles.carte}>
             <Text style={[styleTexte(16), { color: THEME.texte }]}>
               {statut === 'chargement'
                 ? 'Ouverture de la semaine…'
@@ -126,7 +124,7 @@ export default function OngletSemaine() {
                   ? 'Le programme n’est pas encore sur cet iPhone. Il arrive à la première ouverture avec du réseau.'
                   : 'Pas encore de programme. Il arrive avec la prochaine préparation du dimanche.'}
             </Text>
-          </Verre>
+          </Carte>
         </View>
       ) : (
         <ScrollView
@@ -165,13 +163,13 @@ export default function OngletSemaine() {
                 proche={moi.proche}
               />
               {semaine.du === semaines[indexCourant].du && (
-                <Verre theme={THEME} rayon={24} relief style={[styles.carte, { marginTop: 16 }]}>
+                <Carte style={[styles.carte, { marginTop: 16 }]}>
                   <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, marginBottom: 6 }]}>Ce qui change</Text>
                   <Text style={[styleTexte(16), { color: THEME.texte }]}>{programme.resume}</Text>
                   <Text style={[styleTexte(13), { color: THEME.texteDoux, marginTop: 8 }]}>
                     Préparé le {jourEnClair(programme.prepare_le.slice(0, 10), null)} · jusqu’au {jourEnClair(programme.au, null)}
                   </Text>
-                </Verre>
+                </Carte>
               )}
             </ScrollView>
           ))}
@@ -189,7 +187,7 @@ function Objectifs({ liste, aujourdhui }: { liste: readonly ObjectifCourse[]; au
     <View style={{ marginBottom: 16 }}>
       <CarteObjectif objectif={prochaine} aujourdhui={aujourdhui} />
       {suivantes.length > 0 && (
-        <Verre theme={THEME} rayon={24} relief style={[styles.carte, { marginTop: 12, paddingVertical: 6 }]}>
+        <Carte style={[styles.carte, { marginTop: 12, paddingVertical: 6 }]}>
           <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, marginTop: 8, marginBottom: 2 }]}>Ensuite</Text>
           {suivantes.map((o, i) => (
             <Touchable key={o.id} libelle={`Ouvrir l’objectif ${o.nom}`} onPress={() => router.push(`/objectif/${o.id}`)}>
@@ -206,7 +204,7 @@ function Objectifs({ liste, aujourdhui }: { liste: readonly ObjectifCourse[]; au
               </View>
             </Touchable>
           ))}
-        </Verre>
+        </Carte>
       )}
     </View>
   );
@@ -237,7 +235,7 @@ function PageSemaine({ semaine, lundi, aujourdhui, validations, prepareLe, group
       )}
 
       {/* Suivi simple : « Open gym : 1 sur 2 » */}
-      <Verre theme={THEME} rayon={24} relief style={[styles.carte, { marginTop: 14 }]}>
+      <Carte style={[styles.carte, { marginTop: 14 }]}>
         <View style={styles.ligne}>
           <View style={{ flex: 1 }}>
             <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux }]}>Open gym</Text>
@@ -256,9 +254,9 @@ function PageSemaine({ semaine, lundi, aujourdhui, validations, prepareLe, group
         <Text style={[styleTexte(13), { color: THEME.texteDoux, marginTop: 8 }]}>
           {passee ? 'Seulement ce que tu as validé dans l’app.' : enCours ? 'Seulement ce que tu as validé dans l’app. Un open gym fait sans l’app se valide encore après coup.' : 'Ta forme du jour adaptera chaque séance le jour venu.'}
         </Text>
-      </Verre>
+      </Carte>
 
-      <Verre theme={THEME} rayon={24} relief style={[styles.carte, { marginTop: 16, paddingVertical: 6 }]}>
+      <Carte style={[styles.carte, { marginTop: 16, paddingVertical: 6 }]}>
         {semaine.jours.map(({ jour, seances }, i) => {
           const { nom, numero } = jourCourt(jour);
           const estAujourdhui = jour === aujourdhui;
@@ -285,7 +283,7 @@ function PageSemaine({ semaine, lundi, aujourdhui, validations, prepareLe, group
             </View>
           );
         })}
-      </Verre>
+      </Carte>
 
       {proche && !passee && (
         <Touchable libelle="J’ai réservé un cours" onPress={() => router.push({ pathname: '/cours', params: { semaine: semaine.du } })}>

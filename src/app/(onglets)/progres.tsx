@@ -29,12 +29,11 @@ import {
   type SemaineRegularite,
 } from '../../regles/progres';
 import { jourLocal } from '../../regles/validation';
+import { Carte } from '../../ui/Carte';
 import { MiniCourbe } from '../../ui/CarteMouvement';
-import { FondFlou } from '../../ui/FondFlou';
 import { Icone } from '../../ui/Icone';
 import { arrivee } from '../../ui/mouvement';
 import { Touchable } from '../../ui/Touchable';
-import { Verre } from '../../ui/Verre';
 
 const BORDURE = 'rgba(12,13,16,0.14)';
 
@@ -65,7 +64,6 @@ export default function OngletProgres() {
 
   return (
     <View style={styles.page}>
-      <FondFlou />
       <ScrollView
         contentContainerStyle={{ paddingTop: marges.top + 12, paddingBottom: marges.bottom + 100, paddingHorizontal: 20, gap: 16 }}
         showsVerticalScrollIndicator={false}
@@ -84,7 +82,7 @@ export default function OngletProgres() {
 
         {/* Régularité : open gym faits sur prévus, semaine par semaine */}
         <Animated.View entering={arrivee(1)}>
-          <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+          <Carte style={styles.carte}>
             <Text style={[petit(true), styles.capitale]}>Régularité</Text>
             <Text style={[corps(true), { marginTop: 4 }]}>Open gym par semaine</Text>
             {semaines.length === 0 ? (
@@ -103,7 +101,7 @@ export default function OngletProgres() {
                 </Text>
               </>
             )}
-          </Verre>
+          </Carte>
         </Animated.View>
 
         {/* Charges : une carte par mouvement, le dernier fait d'abord */}
@@ -112,7 +110,7 @@ export default function OngletProgres() {
           <Text style={[corps(true), { flex: 1 }]}>Charges</Text>
         </Animated.View>
         <Animated.View entering={arrivee(3)}>
-          <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+          <Carte style={styles.carte}>
             {liste.length === 0 ? (
               <Text style={corps()}>Rien de noté pour l’instant. Note tes charges pendant la séance : elles apparaîtront ici.</Text>
             ) : (
@@ -143,7 +141,7 @@ export default function OngletProgres() {
                 )}
               </>
             )}
-          </Verre>
+          </Carte>
         </Animated.View>
 
         <View style={[styles.ligne, { paddingHorizontal: 4, alignItems: 'flex-start' }]}>

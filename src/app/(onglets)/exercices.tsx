@@ -10,11 +10,10 @@ import { styleTexte, styleTitre } from '../../apparence/polices';
 import { THEME } from '../../apparence/themes';
 import { useBibliotheque } from '../../donnees/bibliotheque';
 import { avecAvertissement, chercher, grouperParFamille, type Exercice } from '../../regles/bibliotheque';
-import { FondFlou } from '../../ui/FondFlou';
+import { Carte } from '../../ui/Carte';
 import { Icone } from '../../ui/Icone';
 import { IconeExercice } from '../../ui/Illustration';
 import { Touchable } from '../../ui/Touchable';
-import { Verre } from '../../ui/Verre';
 
 const AVERTISSEMENT = '#E8833A';
 
@@ -49,7 +48,7 @@ export default function ListeExercices() {
       <View
         style={[
           styles.ligne,
-          { backgroundColor: THEME.voileCarte },
+          { backgroundColor: THEME.surfaceOpaque },
           index === 0 && styles.premiere,
           index === section.data.length - 1 && styles.derniere,
           index > 0 && styles.separe,
@@ -65,7 +64,6 @@ export default function ListeExercices() {
 
   return (
     <View style={styles.page}>
-      <FondFlou />
       <SectionList
         sections={sections}
         keyExtractor={(e) => String(e.numero)}
@@ -81,7 +79,7 @@ export default function ListeExercices() {
               {exercices.length > 0 ? `${exercices.length} fiches` : ' '}
               {prudent && exercices.length > 0 ? ' · ⚠︎ = si ça tire, on arrête' : ''}
             </Text>
-            <Verre theme={THEME} rayon={16} style={styles.recherche}>
+            <Carte style={styles.recherche}>
               <Icone nom="search" couleur={THEME.texteDoux} taille={18} />
               <TextInput
                 value={saisie}
@@ -94,7 +92,7 @@ export default function ListeExercices() {
                 style={[styleTexte(16), styles.champ, { color: THEME.texte }]}
                 accessibilityLabel="Chercher un exercice"
               />
-            </Verre>
+            </Carte>
           </View>
         }
         renderSectionHeader={({ section }) => (
@@ -119,7 +117,8 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   capitale: { textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 24, marginBottom: 8, marginLeft: 4 },
   recherche: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, height: 48, marginTop: 18 },
-  champ: { flex: 1, height: 48, paddingVertical: 0, position: 'relative' }, // relative : voir ui/Icone.tsx
+  // relative : voir ui/Icone.tsx. letterSpacing : iOS réutilise le champ du code personnel, aux chiffres très espacés.
+  champ: { flex: 1, height: 48, paddingVertical: 0, position: 'relative', letterSpacing: 0 },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, minHeight: 54, paddingVertical: 8 },
   premiere: { borderTopLeftRadius: 18, borderTopRightRadius: 18 },
   derniere: { borderBottomLeftRadius: 18, borderBottomRightRadius: 18 },

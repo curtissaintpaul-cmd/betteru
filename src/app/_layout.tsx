@@ -16,8 +16,8 @@ import '../plateforme/nomAdresse';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
-import { useFond } from '../apparence/images';
 import { useChargerPolices } from '../apparence/polices';
+import { THEME } from '../apparence/themes';
 import { BibliothequeProvider } from '../donnees/bibliotheque';
 import { DuoProvider } from '../donnees/duo';
 import { EnsembleProvider } from '../donnees/ensemble';
@@ -25,10 +25,10 @@ import { EtatProvider } from '../donnees/etat';
 import { FormeProvider } from '../donnees/forme';
 import { RappelProvider } from '../donnees/rappel';
 import { ProgrammeProvider } from '../donnees/programme';
+import { MotBref } from '../ui/MotBref';
 
 export default function Racine() {
   const policesChargees = useChargerPolices();
-  const fond = useFond();
   if (!policesChargees) return null; // une fraction de seconde au lancement (2,5 s au plus)
 
   return (
@@ -40,8 +40,8 @@ export default function Racine() {
       <RappelProvider>
       <DuoProvider>
       <StatusBar style="dark" />
-      {/* Sous chaque écran : la couleur moyenne de la photo, jamais du blanc (pendant les fondus) */}
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: fond.teinte } }}>
+      {/* Le fond de tous les écrans : un gris clair uni (refonte du 22/12) */}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME.fond } }}>
         <Stack.Screen name="index" options={{ animation: 'fade' }} />
         <Stack.Screen name="(onglets)" options={{ animation: 'fade' }} />
         <Stack.Screen name="seance/[id]" />
@@ -101,6 +101,7 @@ export default function Racine() {
           }}
         />
       </Stack>
+      <MotBref />
       </DuoProvider>
       </RappelProvider>
       </FormeProvider>

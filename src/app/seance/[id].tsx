@@ -33,7 +33,7 @@ import { difficulteEnClair, musclesCibles } from '../../regles/explication';
 import { phraseVersion } from '../../regles/forme';
 import { avecVariante, exercicesVisibles, jourEnClair, variantePermise, type Bloc, type ExercicePrevu, type NiveauVariante } from '../../regles/programme';
 import { jourLocal } from '../../regles/validation';
-import { FondFlou } from '../../ui/FondFlou';
+import { Carte } from '../../ui/Carte';
 import { Icone } from '../../ui/Icone';
 import { aUneIcone, IconeExercice } from '../../ui/Illustration';
 import { APPARITION, arrivee, COURBE, DUREE, GLISSEMENT } from '../../ui/mouvement';
@@ -82,7 +82,6 @@ export default function EcranSeance() {
   if (!seance) {
     return (
       <View style={[styles.page, styles.centre]}>
-        <FondFlou />
         <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Cette séance n’est plus au programme.</Text>
         <Touchable libelle="Revenir" onPress={() => router.back()} style={[styles.bouton, { backgroundColor: THEME.accent, alignSelf: 'stretch', margin: 20 }]}>
           <Text style={[styleTexte(17, true), { color: THEME.surAccent }]}>Revenir</Text>
@@ -186,7 +185,6 @@ export default function EcranSeance() {
 
   return (
     <View style={styles.page}>
-      <FondFlou />
 
       <ScrollView
         contentContainerStyle={{ paddingTop: marges.top + 8, paddingBottom: marges.bottom + 120, paddingHorizontal: 20 }}
@@ -194,7 +192,7 @@ export default function EcranSeance() {
       >
         <View style={styles.barreHaut}>
           {complete?.bureau ? (
-            <Verre theme={THEME} rayon={22} liquide style={[styles.lieux, !rienFait && { opacity: 0.6 }]}>
+            <Verre theme={THEME} rayon={22} style={[styles.lieux, !rienFait && { opacity: 0.6 }]}>
               {([['Salle', false], ['Bureau', true]] as const).map(([nom, versBureau]) => {
                 const choisi = bureau === versBureau;
                 return (
@@ -213,7 +211,7 @@ export default function EcranSeance() {
             </Verre>
           ) : null}
           <Touchable libelle="Fermer la séance" onPress={() => router.back()}>
-            <Verre theme={THEME} rayon={22} liquide style={styles.rond}>
+            <Verre theme={THEME} rayon={22} style={styles.rond}>
               <Icone nom="x" couleur={THEME.texte} taille={20} />
             </Verre>
           </Touchable>
@@ -244,7 +242,7 @@ export default function EcranSeance() {
         {/* Forme du jour : ce qui a changé dans la séance, et pourquoi (aujourd'hui seulement) */}
         {duJour && (
           adaptation?.couleur ? (
-            <Verre theme={THEME} rayon={22} relief style={styles.adaptation}>
+            <Carte style={styles.adaptation}>
               <View style={styles.ligneAdaptation}>
                 <View style={[styles.pastille, { backgroundColor: FORMES[FORME_DE_COULEUR[adaptation.couleur]].couleur }]} />
                 <Text style={[styleTexte(15, true), { color: THEME.texte, flex: 1 }]}>{phraseVersion(adaptation.version)}</Text>
@@ -262,7 +260,7 @@ export default function EcranSeance() {
                   Retiré : {adaptation.retires.map((r) => r.nom).join(', ')}.
                 </Text>
               )}
-            </Verre>
+            </Carte>
           ) : (
             !enCours && (
               <Touchable libelle="Renseigner ma forme du jour" onPress={() => router.push('/forme')} style={[styles.ligneAdaptation, { marginTop: 10 }]}>
@@ -283,11 +281,11 @@ export default function EcranSeance() {
         )}
 
         {prudentSansBibliotheque ? (
-          <Verre theme={THEME} rayon={24} relief style={[styles.bloc, { padding: 20 }]}>
+          <Carte style={[styles.bloc, { padding: 20 }]}>
             <Text style={[styleTexte(16), { color: THEME.texte }]}>
               Les exercices s’affichent quand la bibliothèque est sur cet iPhone. Elle arrive à la première ouverture avec du réseau.
             </Text>
-          </Verre>
+          </Carte>
         ) : (
           // Une seule arrivée pour tous les blocs : sur le web, une animation d'entrée par bloc
           // sort chaque bloc du flux et ils se chevauchent quand les cases apparaissent (banc, 28/11).
@@ -297,7 +295,7 @@ export default function EcranSeance() {
           {blocs.map(({ bloc, visibles }, numeroBloc) =>
             visibles.length === 0 ? null : (
               <View key={numeroBloc}>
-                <Verre theme={THEME} rayon={26} relief style={styles.bloc}>
+                <Carte style={styles.bloc}>
                   <TitreBloc bloc={bloc} />
                   {visibles.map((prevuTel, index) => {
                     // La variante choisie prend la place de l'exercice prévu (même identifiant), si elle
@@ -409,7 +407,7 @@ export default function EcranSeance() {
                       </View>
                     );
                   })}
-                </Verre>
+                </Carte>
               </View>
             ),
           )}

@@ -382,10 +382,10 @@ function Haut({ pc, onRetour, haut }: { pc: Animated.Value; onRetour: () => void
   }, [pc]);
   return (
     <View style={[styles.haut, { paddingTop: haut }]}>
-      <Verre theme={THEME} rayon={22} liquide style={styles.retour}>
+      <Verre theme={THEME} rayon={22} style={styles.retour}>
         <Touchable libelle="Revenir à la question précédente" onPress={onRetour} style={styles.retourZone}><Ico d={I.gauche} taille={20} epaisseur={2.4} /></Touchable>
       </Verre>
-      <Verre theme={THEME} rayon={22} liquide style={{ flex: 1, height: 44 }}>
+      <Verre theme={THEME} rayon={22} style={{ flex: 1, height: 44 }}>
         <View style={styles.avance} accessible accessibilityRole="progressbar" accessibilityLabel="Ta version se construit" accessibilityValue={{ min: 0, max: 100, now: texte }}>
           <Text style={[styleTexte(13, true), { color: ENCRE }]}>Ta version se construit</Text>
           <Text style={[styleTexte(13, true), { color: ENCRE, fontVariant: ['tabular-nums'] }]}>{texte} %</Text>
@@ -418,7 +418,7 @@ function Degrade() {
 function Bulle({ texte }: { texte: string }) {
   return (
     <ReAnimated.View key={texte} entering={arrivee(0)} style={styles.bulleCadre} pointerEvents="none">
-      <Verre theme={THEME} rayon={20} liquide style={styles.bulle}>
+      <Verre theme={THEME} rayon={20} style={styles.bulle}>
         <View style={[styles.ok, { width: 22, height: 22 }]}><Ico d={I.coche} taille={13} epaisseur={3.2} /></View>
         <Text numberOfLines={1} style={[styleTexte(14, true), { color: ENCRE, lineHeight: 17, flexShrink: 1 }]} accessibilityLabel={`Ta réponse précédente : ${texte}`}>{texte}</Text>
       </Verre>

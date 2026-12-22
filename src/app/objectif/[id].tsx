@@ -10,7 +10,6 @@ import { THEME } from '../../apparence/themes';
 import { useProgramme } from '../../donnees/programme';
 import { jourLocal } from '../../regles/validation';
 import { CarteObjectif } from '../../ui/CarteObjectif';
-import { FondFlou } from '../../ui/FondFlou';
 import { Icone } from '../../ui/Icone';
 import { Touchable } from '../../ui/Touchable';
 
@@ -25,7 +24,6 @@ export default function EcranObjectif() {
 
   return (
     <View style={styles.page}>
-      <FondFlou />
       <ScrollView contentContainerStyle={{ paddingTop: 20, paddingHorizontal: 20, paddingBottom: marges.bottom + 40 }} showsVerticalScrollIndicator={false}>
         <View style={styles.entete}>
           <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, flex: 1 }]}>Objectif</Text>

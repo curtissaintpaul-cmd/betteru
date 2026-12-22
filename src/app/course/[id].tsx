@@ -13,10 +13,9 @@ import { useProgramme } from '../../donnees/programme';
 import { compteARebours, distanceEnClair, objectifsAVenir, rythmeEnClair } from '../../regles/course';
 import { jourEnClair } from '../../regles/programme';
 import { jourLocal } from '../../regles/validation';
-import { FondFlou } from '../../ui/FondFlou';
+import { Carte } from '../../ui/Carte';
 import { Icone } from '../../ui/Icone';
 import { Touchable } from '../../ui/Touchable';
-import { Verre } from '../../ui/Verre';
 
 const BORDURE = 'rgba(12,13,16,0.14)';
 
@@ -33,7 +32,6 @@ export default function EcranCourse() {
 
   return (
     <View style={styles.page}>
-      <FondFlou />
       <ScrollView contentContainerStyle={{ paddingTop: 20, paddingHorizontal: 20, paddingBottom: marges.bottom + 40 }} showsVerticalScrollIndicator={false}>
         <View style={styles.entete}>
           <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, flex: 1 }]}>
@@ -54,18 +52,18 @@ export default function EcranCourse() {
             {seance.cle && <Text style={[styleTexte(14, true), { color: THEME.texte, marginTop: 6 }]}>Séance clé : jambes fraîches la veille.</Text>}
 
             {sortie && (sortie.distance_km || sortie.rythme) ? (
-              <Verre theme={THEME} rayon={24} relief style={[styles.carte, { marginTop: 16 }]}>
+              <Carte style={[styles.carte, { marginTop: 16 }]}>
                 {sortie.distance_km ? (
                   <Text style={[styleTitre(40), { color: THEME.texte }]} accessibilityLabel={`${distanceEnClair(sortie.distance_km)} au total`}>
                     {distanceEnClair(sortie.distance_km)}
                   </Text>
                 ) : null}
                 {sortie.rythme && <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 2 }]}>{rythmeEnClair(sortie.rythme)}</Text>}
-              </Verre>
+              </Carte>
             ) : null}
 
             {sortie && sortie.blocs.length > 0 && (
-              <Verre theme={THEME} rayon={24} relief style={[styles.carte, { marginTop: 16, paddingVertical: 8 }]}>
+              <Carte style={[styles.carte, { marginTop: 16, paddingVertical: 8 }]}>
                 {sortie.blocs.map((b, i) => (
                   <View key={`${i}-${b.titre}`} style={[styles.bloc, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: BORDURE }]}>
                     <View style={[styles.numero, { borderColor: BORDURE }]}>
@@ -78,14 +76,14 @@ export default function EcranCourse() {
                     </View>
                   </View>
                 ))}
-              </Verre>
+              </Carte>
             )}
 
             {sortie?.mot && (
-              <Verre theme={THEME} rayon={24} relief style={[styles.carte, { marginTop: 16 }]}>
+              <Carte style={[styles.carte, { marginTop: 16 }]}>
                 <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, marginBottom: 6 }]}>Le mot du coach</Text>
                 <Text style={[styleTexte(16), { color: THEME.texte }]}>{sortie.mot}</Text>
-              </Verre>
+              </Carte>
             )}
 
             {!sortie && (

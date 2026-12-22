@@ -155,8 +155,6 @@ function Pacte({
         <Verre
           theme={THEME}
           rayon={34}
-          liquide
-          relief
           intensite={80}
           style={styles.fenetre}
         >

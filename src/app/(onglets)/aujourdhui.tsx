@@ -1,7 +1,7 @@
-// Onglet Aujourd'hui (PRD, section 10), d'après le prototype validé par Curtis le 08/12
-// (betteru-maquettes/proto-accueil) :
-// - l'accueil tient en un écran : bonjour, la scène en relief de l'entraînement (on glisse vers le suivant),
-//   la séance en grand, la barre forme · semaine · l'autre et le bouton qui l'ouvre ;
+// Onglet Aujourd'hui (PRD, section 10), d'après la maquette validée par Curtis le 22/12
+// (betteru-maquettes/refonte-22-12) :
+// - l'accueil tient en un écran : la scène du jour, qu'on glisse vers les six jours suivants, et un panneau de verre
+//   avec la séance, un seul grand bouton, la bille de la forme et l'autre ;
 // - en descendant, la suite monte par-dessus comme une feuille : open gym ensemble, les widgets (forme, semaine,
 //   l'autre à encourager), puis « Ta journée ».
 // Un encouragement reçu s'ouvre en haut, comme l'île dynamique. Les morceaux visuels sont dans ui/Accueil.tsx.
@@ -17,7 +17,7 @@ import { MUSCLES_EXERCICE } from '../../apparence/muscles';
 import { styleTexte, styleTitre } from '../../apparence/polices';
 import { FORME_DE_COULEUR, FORMES, THEME } from '../../apparence/themes';
 import { useBibliotheque } from '../../donnees/bibliotheque';
-import { cleBrouillon, lireBrouillonEnMemoire } from '../../donnees/brouillon';
+import { cleBrouillon, lireBrouillonEnMemoire, useBrouillon } from '../../donnees/brouillon';
 import { useDuo } from '../../donnees/duo';
 import { useEnsemble } from '../../donnees/ensemble';
 import { useEtat } from '../../donnees/etat';
@@ -26,29 +26,27 @@ import { useProgramme } from '../../donnees/programme';
 import { SEANCE_EXEMPLE, type Seance } from '../../donnees/seances';
 import { detailActivite, PHRASES_APRES_SEANCE, quandEnClair, semaineDe, titreSeanceFaite, type Activite } from '../../regles/duo';
 import { heureEnClair } from '../../regles/base';
-import { courseDuJour, resumeSortie } from '../../regles/course';
+import { resumeSortie } from '../../regles/course';
 import { carteEnsemble, listeDePrenoms } from '../../regles/ensemble';
 import { couleurForme, phraseVersion } from '../../regles/forme';
 import {
   ajouterJours,
   jourEnClair,
+  joursAVenir,
   lundiDe,
   nombreExercices,
-  prochainOpenGym,
   raisonCommuneImpossible,
   seancesDuJour,
   type SeancePrevue,
 } from '../../regles/programme';
 import { jourLocal } from '../../regles/validation';
 import { exercicesPrincipaux, NOM_ZONE, zonesDeSeance } from '../../regles/zones';
-import { Bloc, EcranFeuille, FilJournee, Mosaique, PageAccueil, TuileAutre, TuileForme, TuileSemaine, type Etape, type SeanceAffichee } from '../../ui/Accueil';
+import { Carte } from '../../ui/Carte';
+import { Bloc, EcranFeuille, FilJournee, Mosaique, PageAccueil, TuileAutre, TuileForme, TuileSemaine, type Etape, type JourScene } from '../../ui/Accueil';
 import { confirmer } from '../../ui/confirmer';
-import { DefilementContexte } from '../../ui/Defilement';
 import { Icone } from '../../ui/Icone';
 import { ARRIVEE_TARDIVE, DUREE } from '../../ui/mouvement';
-import type { Scene } from '../../ui/SceneRelief';
 import { Touchable } from '../../ui/Touchable';
-import { Verre } from '../../ui/Verre';
 
 const ORANGE_MERCI = '#FF6A2B'; // l'orange des muscles allumés, le jour
 
@@ -58,8 +56,8 @@ const heure = (iso: string) => {
   return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-// Ce que montre la scène pour un entraînement, et la séance en grand dessous.
-type Fiche = { scene: Scene; seance: SeanceAffichee; aujourdhui: boolean };
+// Un écran de la scène, et la séance notée aujourd'hui (faite, pas faite, ou pas encore).
+type Fiche = JourScene & { faite: boolean | null };
 
 export default function Aujourdhui() {
   const { pret, profil, moi, compte, validations } = useEtat();
@@ -72,122 +70,95 @@ export default function Aujourdhui() {
   const [actualisation, setActualisation] = useState(false);
   const [actif, setActif] = useState(0);
   const maintenant = new Date();
-  const date = maintenant.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-
   const aujourdhui = jourLocal(maintenant);
-  // La prochaine séance du programme (aujourd'hui ou plus tard). Sans programme reçu, la séance d'exemple T01 ;
-  // programme terminé, rien d'inventé.
-  const prochaine = prochainOpenGym(programme.programme, aujourdhui);
-  const prevue: Seance | undefined = programme.programme
-    ? prochaine && { ...prochaine, exemple: false }
-    : programme.statut === 'chargement'
-      ? undefined
-      : SEANCE_EXEMPLE;
-  // Aujourd'hui, la version qui tient compte de la forme du jour (allégée, récupération…).
-  const duJourAdaptee = useSeanceDuJour(prevue && !prevue.exemple ? prevue.id : undefined);
-  const seance: Seance | undefined = prevue && !prevue.exemple && duJourAdaptee.seance ? duJourAdaptee.seance : prevue;
-  const adaptation = duJourAdaptee.adaptation;
-  // La forme du jour : sa couleur et sa version, ou rien tant qu'elle n'est pas renseignée.
+  // La séance du jour, dans la version qui tient compte de la forme (allégée, récupération…). Sans programme reçu,
+  // la séance d'exemple T01 ; programme terminé, rien d'inventé.
+  const gymDuJour = seancesDuJour(programme.programme, aujourdhui).find((s) => s.nature === 'open-gym');
+  const { seance: adaptee, adaptation } = useSeanceDuJour(gymDuJour?.id);
+  const [brouillon] = useBrouillon(compte && gymDuJour ? cleBrouillon(compte, gymDuJour.id, aujourdhui) : null);
   const formeVue = forme ? FORMES[FORME_DE_COULEUR[adaptation?.couleur ?? couleurForme(forme)]] : null;
-  const phraseSeance = seance && !seance.exemple && seance.jour !== aujourdhui
-    ? 'Ta forme du jour l’adaptera le jour venu'
-    : phraseVersion(forme ? (adaptation?.version ?? null) : null);
-  const coursDuJour = seancesDuJour(programme.programme, aujourdhui).find((s) => s.nature === 'cours');
-  // Cours réservé par un proche : « CrossFit à 19 h » ; cours du duo : « cours coaché ».
-  const ceJour = coursDuJour && (coursDuJour.reserve ? `${coursDuJour.titre} à ${heureEnClair(coursDuJour.reserve.heure)}` : 'cours coaché');
-  const validee = (id: string) => validations.findLast((v) => v.seanceId === id && v.date === aujourdhui);
-  const quandDe = (s: Seance | SeancePrevue) => ('exemple' in s && s.exemple ? 'Exemple' : majuscule(jourEnClair(s.jour, aujourdhui).split(' ')[0]));
 
-  // Les entraînements de la scène : celui du jour, puis le suivant (deux au plus, dans l'ordre des jours).
-  // Un jour de course avec aussi une séance, ce sont ces deux-là.
-  const toutes = programme.programme?.seances ?? [];
-  const course = courseDuJour(toutes, aujourdhui);
-  const courseSuivante = toutes.filter((s) => s.nature === 'course' && s.jour > aujourdhui).sort((a, b) => a.jour.localeCompare(b.jour))[0];
-  const entrainements: (Seance | SeancePrevue)[] = [course, seance, courseSuivante]
-    .filter((s): s is Seance | SeancePrevue => !!s)
-    .sort((a, b) => a.jour.localeCompare(b.jour))
-    .slice(0, 2);
+  const decorSalle = moi?.sport === 'hybride' ? 'hyrox' : 'salle';
+  const dateDe = (jour: string) => {
+    if (jour === aujourdhui) return 'Aujourd’hui';
+    return jour === ajouterJours(aujourdhui, 1) ? 'Demain' : majuscule(jourEnClair(jour, null).split(' ').slice(0, 2).join(' '));
+  };
 
-  // Un jour sans entraînement a sa scène à lui, le banc, avant la prochaine séance et son vrai décor (Curtis, 14/12).
-  const premiere = entrainements[0];
-  const reposAujourdhui = !!premiere && premiere.jour !== aujourdhui && !('exemple' in premiere && premiere.exemple);
-  const fiches: Fiche[] = (reposAujourdhui ? entrainements.slice(0, 1) : entrainements).map((s) => {
-    const quand = quandDe(s);
-    const v = validee(s.id);
-    const duJour = s.jour === aujourdhui || ('exemple' in s && s.exemple);
-    const halo = duJour && formeVue ? formeVue.couleur : null;
-    if (s.nature === 'course') {
-      const km = s.sortie?.distance_km;
+  const ficheSeance = (prevue: SeancePrevue | Seance, suivante?: SeancePrevue): Fiche => {
+    const exemple = 'exemple' in prevue && prevue.exemple;
+    const duJour = exemple || prevue.jour === aujourdhui;
+    const s = duJour && prevue.id === adaptee?.id ? adaptee : prevue;
+    const faite = validations.findLast((v) => v.seanceId === s.id && v.date === aujourdhui)?.faite ?? null;
+    const base = { aujourdhui: duJour, date: exemple ? 'Exemple' : dateDe(s.jour), titre: s.titre, faite };
+    // Deux entraînements le même jour : le premier annonce le second.
+    const puis = suivante && `puis ${suivante.titre.charAt(0).toLowerCase()}${suivante.titre.slice(1)}`;
+    const detail = (...morceaux: (string | number | false | null | undefined)[]) => [faite === false && 'Pas faite', ...morceaux, puis].filter(Boolean).join(' · ') || null;
+
+    if (s.nature === 'cours') {
       return {
-        aujourdhui: duJour,
-        scene: {
-          cle: s.id,
-          course: true,
-          decor: moi?.sport === 'trail' ? 'trail' : 'piste',
-          mot: km ? `${String(Math.round(km * 10) / 10).replace('.', ',')} KM` : s.duree_min ? `${s.duree_min} MIN` : 'GO',
-          halo,
-          choix: `${quand} · Course`,
-          libelle: `Ton avatar, en course : ${s.titre}`,
-        },
-        seance: {
-          sur: [quand, 'Course', s.duree_min ? `${s.duree_min} min` : ''].filter(Boolean).join(' · '),
-          titre: s.titre,
-          detail: s.sortie ? resumeSortie(s) : null,
-          action: { libelle: `Ouvrir la sortie ${s.titre}`, onPress: () => router.push(`/course/${s.id}`), faite: v ? v.faite : null },
-        },
+        ...base,
+        titre: s.reserve ? s.titre : 'Cours coaché',
+        detail: detail(s.reserve ? `À ${heureEnClair(s.reserve.heure)}, à la box` : 'Le coach s’occupe de tout'),
+        action: null,
+        scene: { cle: s.id, decor: decorSalle, miroir: true, mot: 'COURS', libelle: `Ton avatar, en cours : ${s.titre}` },
       };
     }
-    // Ce que la séance travaille, allumé sur l'avatar ; le mot géant est la zone au nom le plus court (« DOS »).
-    const zones = zonesDeSeance(exercicesPrincipaux(s.blocs).map((e) => e.numero), MUSCLES_EXERCICE);
-    const mot = zones.map((z) => NOM_ZONE[z]).sort((a, b) => a.length - b.length)[0] ?? 'Gym';
+    if (s.nature === 'course') {
+      // Sans sortie détaillée, la distance est souvent dans le titre (« 5 km chronométré »).
+      const km = s.sortie?.distance_km ?? Number(/(\d+(?:[.,]\d+)?)\s*km\b/i.exec(s.titre)?.[1].replace(',', '.') ?? 0);
+      const mot = km ? `${String(Math.round(km * 10) / 10).replace('.', ',')}  KM` : s.duree_min ? `${s.duree_min}  MIN` : 'GO';
+      return {
+        ...base,
+        detail: detail(s.sortie ? resumeSortie(s) : 'Course', s.duree_min && `${s.duree_min} min`),
+        action: { libelle: faite === null ? 'Voir la course' : 'Revoir', onPress: () => router.push(`/course/${s.id}`) },
+        scene: { cle: s.id, decor: moi?.sport === 'trail' ? 'trail' : 'piste', mot: faite ? 'FAIT' : mot, libelle: `Ton avatar, en course : ${s.titre}` },
+      };
+    }
+    // Le mot géant est la zone travaillée au nom le plus court (« DOS »).
+    const zones = zonesDeSeance(exercicesPrincipaux(s.blocs).map((e) => e.numero), MUSCLES_EXERCICE).map((z) => NOM_ZONE[z]);
+    const mot = [...zones].sort((a, b) => a.length - b.length)[0] ?? 'Gym';
+    // Une fois la forme donnée, on dit la version retenue si ce n'est pas la complète.
+    const version = duJour && faite === null && adaptation?.version && adaptation.version !== 'complete' && phraseVersion(adaptation.version);
+    const commencer = duJour && faite === null;
     return {
-      aujourdhui: duJour,
-      scene: { cle: s.id, course: false, decor: moi?.sport === 'hybride' ? 'hyrox' : 'salle', mot: mot.toUpperCase(), halo, choix: `${quand} · Muscu`, libelle: `Ton avatar. Travaillé : ${zones.map((z) => NOM_ZONE[z]).join(', ') || 'tout le corps'}` },
-      seance: {
-        sur: [quand, s.duree_min ? `${s.duree_min} min` : '', `${nombreExercices(s)} exercices`].filter(Boolean).join(' · '),
-        titre: s.titre,
-        // Une fois la forme donnée, la version retenue (complète, allégée…)
-        detail: forme && s.jour === aujourdhui && !v ? phraseSeance : ceJour && s.jour !== aujourdhui ? `Aujourd’hui : ${ceJour}` : null,
-        action: { libelle: `Ouvrir la séance ${s.titre}`, onPress: () => router.push(`/seance/${s.id}`), faite: v ? v.faite : null },
+      ...base,
+      detail: detail(version, s.duree_min && `${s.duree_min} min`, !version && `${nombreExercices(s)} exercices`),
+      action: {
+        libelle: faite !== null ? 'Revoir' : !duJour ? 'Voir la séance' : brouillon.commenceLe ? 'Reprendre' : 'Commencer',
+        commencer,
+        onPress: () => router.push(`/seance/${s.id}`),
       },
+      scene: { cle: s.id, decor: decorSalle, mot: faite ? 'FAIT' : mot.toUpperCase(), libelle: `Ton avatar. Travaillé : ${zones.join(', ') || 'tout le corps'}` },
     };
-  });
-  if (reposAujourdhui && coursDuJour) {
-    // Un jour de cours n'est pas un jour de repos : la salle, et le cours.
-    fiches.unshift({
-      aujourdhui: true,
-      scene: { cle: coursDuJour.id, course: false, decor: moi?.sport === 'hybride' ? 'hyrox' : 'salle', mot: 'BOX', halo: formeVue?.couleur ?? null, choix: 'Aujourd’hui · Cours', libelle: `Ton avatar, en cours : ${ceJour}` },
-      seance: { sur: 'Aujourd’hui · Cours', titre: coursDuJour.reserve ? coursDuJour.titre : 'Cours coaché', detail: coursDuJour.reserve ? `À la box · ${heureEnClair(coursDuJour.reserve.heure)}` : null, action: null },
-    });
-  } else if (reposAujourdhui) {
-    fiches.unshift({
-      aujourdhui: false,
-      scene: { cle: 'repos', course: false, decor: 'repos', mot: '', halo: formeVue?.couleur ?? null, choix: 'Aujourd’hui · Repos', libelle: 'Ton avatar, au repos' },
-      seance: { sur: 'Aujourd’hui · Repos', titre: 'Jour de repos', detail: `Prochaine séance : ${quandDe(premiere).toLowerCase()}`, action: null },
-    });
-  }
-  // Plus rien de prévu (ou programme en route) : l'avatar seul, et on le dit.
-  if (!fiches.length) {
-    const chargement = programme.statut === 'chargement';
-    fiches.push({
-      aujourdhui: false,
-      scene: { cle: 'repos', course: false, decor: 'repos', mot: '', halo: formeVue?.couleur ?? null, choix: '', libelle: 'Ton avatar' },
-      seance: {
-        sur: 'Séance du jour',
-        titre: chargement ? 'Ouverture…' : 'Programme terminé',
-        detail: chargement ? null : 'La suite arrive avec la prochaine préparation.',
-        action: null,
-      },
-    });
-  }
-  const fiche = fiches[Math.min(actif, fiches.length - 1)];
+  };
 
-  // Les séances faites cette semaine (le fil du Duo), la sienne et celle de l'autre, et celles prévues.
+  const ficheRepos = (jour: string, titre: string, detail: string | null): Fiche => ({
+    aujourdhui: jour === aujourdhui,
+    date: dateDe(jour),
+    titre,
+    detail,
+    action: null,
+    faite: null,
+    scene: { cle: `repos-${jour}`, decor: 'repos', mot: 'REPOS', libelle: 'Ton avatar, au repos' },
+  });
+
+  // Aujourd'hui et les six jours suivants, un écran par entraînement ; un jour sans rien a son écran de repos.
+  const aVenir = programme.programme ? joursAVenir(programme.programme, aujourdhui) : [];
+  const fiches: Fiche[] = aVenir.flatMap(({ jour, seances }) =>
+    seances.length ? seances.map((s, i) => ficheSeance(s, seances[i + 1])) : [ficheRepos(jour, 'Repos', 'Rien à faire, c’est prévu')],
+  );
+  if (!fiches.length) {
+    if (programme.programme) fiches.push(ficheRepos(aujourdhui, 'Programme terminé', 'La suite arrive avec la prochaine préparation'));
+    else if (programme.statut === 'chargement') fiches.push(ficheRepos(aujourdhui, 'Ouverture…', null));
+    else fiches.push(ficheSeance(SEANCE_EXEMPLE));
+  }
+
+  // Les séances faites cette semaine (le fil du Duo), les siennes, et celles prévues ; et ce que l'autre a fait aujourd'hui.
   const semaine = semaineDe(duo.fil, compte ?? '', aujourdhui);
-  const faitesAutre = duo.autre ? semaineDe(duo.fil, duo.autre.id, aujourdhui).faites : null;
+  const autreAujourdhui = duo.fil.filter((a) => a.proprietaire === duo.autre?.id && a.jour === aujourdhui);
   const lundi = lundiDe(aujourdhui);
   const prevues = programme.programme
-    ? toutes.filter((s) => (s.nature === 'open-gym' || s.nature === 'course') && s.jour >= lundi && s.jour <= ajouterJours(lundi, 6)).length
+    ? programme.programme.seances.filter((s) => (s.nature === 'open-gym' || s.nature === 'course') && s.jour >= lundi && s.jour <= ajouterJours(lundi, 6)).length
     : null;
 
   const actualiser = async () => {
@@ -208,40 +179,32 @@ export default function Aujourdhui() {
     ...fiches
       .filter((f) => f.aujourdhui)
       .map((f) => ({
-        heure: f.seance.action?.faite !== null && f.seance.action ? 'Fait' : 'Aujourd’hui',
-        titre: f.seance.titre,
-        detail: f.seance.sur,
-        faite: f.seance.action?.faite === true,
-        onPress: f.seance.action?.onPress,
+        heure: f.faite === null ? 'Aujourd’hui' : f.faite ? 'Fait' : 'Pas fait',
+        titre: f.titre,
+        detail: f.detail ?? '',
+        faite: f.faite === true,
+        onPress: f.action?.onPress,
       })),
     ...(duo.autre
-      ? duo.fil
-          .filter((a) => a.proprietaire === duo.autre?.id && a.jour === aujourdhui)
-          .map((a) => ({ heure: heure(a.noteeLe), titre: titreSeanceFaite(duo.autre!.prenom, a.type), detail: detailActivite(a), faite: true }))
+      ? autreAujourdhui.map((a) => ({ heure: heure(a.noteeLe), titre: titreSeanceFaite(duo.autre!.prenom, a.type), detail: detailActivite(a), faite: true }))
       : []),
   ];
 
   return (
-    <DefilementContexte.Provider value={defilement}>
+    <>
       <EcranFeuille
         defilement={defilement}
         rafraichir={<RefreshControl refreshing={actualisation} onRefresh={actualiser} tintColor={THEME.texteDoux} />}
         accueil={
           <PageAccueil
-            prenom={moi.prenom}
             sexe={moi.sexe}
-            date={majuscule(date)}
-            imageProfil={imageDeMoi(profil, moi)}
-            onProfil={() => router.push('/profil')}
-            scenes={fiches.map((f) => f.scene)}
+            jours={fiches}
             actif={Math.min(actif, fiches.length - 1)}
             onActif={setActif}
-            seance={fiche.seance}
-            barre={{
-              forme: { couleur: formeVue?.couleur ?? null, titre: formeVue?.titre ?? 'Ta forme' },
-              semaine: prevues ? `Semaine ${semaine.faites}/${prevues}` : `Semaine ${semaine.faites}`,
-              autre: duo.autre && faitesAutre !== null ? { image: imageDuo(duo.autre.prenom, duo.autre.portrait), prenom: duo.autre.prenom, nombre: faitesAutre } : null,
-            }}
+            imageProfil={imageDeMoi(profil, moi)}
+            onProfil={() => router.push('/profil')}
+            forme={{ couleur: formeVue?.couleur ?? null, titre: formeVue?.titre ?? 'Ta forme', onPress: ouvrirForme }}
+            autre={duo.autre && { image: imageDuo(duo.autre.prenom, duo.autre.portrait), prenom: duo.autre.prenom, faite: autreAujourdhui.length > 0 }}
           />
         }
       >
@@ -263,7 +226,7 @@ export default function Aujourdhui() {
 
       {/* Un encouragement reçu s'ouvre en haut, comme l'île dynamique */}
       <BulleMot />
-    </DefilementContexte.Provider>
+    </>
   );
 }
 
@@ -466,7 +429,7 @@ function CarteEnsemble() {
 
   return (
     <Animated.View key={`ensemble-${carte.type}`} entering={ARRIVEE_TARDIVE} exiting={FadeOut.duration(DUREE.rapide)}>
-      <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+      <Carte style={styles.carte}>
         <View style={styles.ligne}>
           <Icone nom="users" couleur={THEME.texteDoux} taille={18} />
           <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, flex: 1 }]}>{surtitre}</Text>
@@ -493,7 +456,7 @@ function CarteEnsemble() {
             ))}
           </View>
         )}
-      </Verre>
+      </Carte>
     </Animated.View>
   );
 }

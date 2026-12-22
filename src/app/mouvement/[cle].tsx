@@ -9,7 +9,6 @@ import { THEME } from '../../apparence/themes';
 import { useEtat } from '../../donnees/etat';
 import { mouvements } from '../../regles/progres';
 import { CarteMouvement } from '../../ui/CarteMouvement';
-import { FondFlou } from '../../ui/FondFlou';
 import { Icone } from '../../ui/Icone';
 import { Touchable } from '../../ui/Touchable';
 
@@ -24,7 +23,6 @@ export default function EcranMouvement() {
 
   return (
     <View style={styles.page}>
-      <FondFlou />
       <ScrollView contentContainerStyle={{ paddingTop: 20, paddingHorizontal: 20, paddingBottom: marges.bottom + 40 }} showsVerticalScrollIndicator={false}>
         <View style={styles.entete}>
           <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, flex: 1 }]}>Charges</Text>

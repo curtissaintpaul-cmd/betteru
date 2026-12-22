@@ -77,7 +77,7 @@ export default function Accueil() {
             <BlurView intensity={40} tint="systemUltraThinMaterialLight" style={StyleSheet.absoluteFill} />
             <View style={[StyleSheet.absoluteFill, { backgroundColor: THEME.voile, opacity: 0.62 }]} />
           </View>
-          <ContourIrise variante="reflet" forme={FORME_VITRE} bordBas={false} suitLeDefilement={false} />
+          <ContourIrise forme={FORME_VITRE} bordBas={false} />
 
           {choisi ? (
             <PanneauCode key={choisi} profil={choisi} onEntre={entrer} onAnnuler={() => setChoisi(null)} />

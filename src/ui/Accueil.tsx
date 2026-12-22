@@ -1,27 +1,30 @@
-// Les morceaux d'Aujourd'hui, d'après le prototype validé par Curtis le 08/12 (betteru-maquettes/proto-accueil).
-// - L'accueil tient en un écran : bonjour, scène en relief, séance du jour et barre forme · semaine · l'autre.
+// Les morceaux d'Aujourd'hui, d'après la maquette validée par Curtis le 22/12 (betteru-maquettes/refonte-22-12).
+// - L'accueil tient en un écran : la scène du jour (on glisse vers les suivants) et un panneau de verre avec la séance,
+//   un seul grand bouton, la bille de la forme et l'autre.
 // - En descendant, il reste derrière, rétrécit, s'assombrit et se floute ; la suite monte par-dessus comme une
 //   feuille. Défilement aimanté : l'accueil ou la suite, jamais entre les deux.
 // Ils ne lisent aucune donnée : la page (app/(onglets)/aujourdhui.tsx) les remplit.
 import { BlurView } from 'expo-blur';
-import { createContext, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useIsFocused } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { createContext, useContext, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Animated, Image, StyleSheet, Text, View, type ImageSourcePropType, type RefreshControlProps, type ScrollViewInstance } from 'react-native';
-import ReAnimated, { ZoomIn } from 'react-native-reanimated';
+import ReAnimated, { cubicBezier } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { styleTexte, styleTitre } from '../apparence/polices';
-import { GRIS_FORME, THEME } from '../apparence/themes';
+import { MENTHE, THEME } from '../apparence/themes';
 import type { JourDuo } from '../regles/duo';
+import { hautDeLaBarre } from './BarreOnglets';
+import { Bille } from './Bille';
 import { useMouvementReduit } from './Defilement';
 import { Icone } from './Icone';
-import { COURBE, DUREE } from './mouvement';
 import { SceneRelief, type Scene } from './SceneRelief';
 import { Touchable } from './Touchable';
 import { Verre } from './Verre';
 
 const BAS = 100; // la barre d'onglets flotte en bas : rien d'important dessous (en plus de la marge de l'iPhone)
-const APRES_RETOUR = 450; // ms : la séance se referme en zoom, la coche arrive juste après
 
 // ───────────── L'écran : accueil derrière, suite par-dessus ─────────────
 
@@ -41,6 +44,8 @@ export function EcranFeuille({ defilement, rafraichir, accueil, children }: Prop
   const [hauteurFeuille, setHauteurFeuille] = useState(0);
   const defile = useRef<ScrollViewInstance>(null);
   const reduit = useMouvementReduit();
+  const devant = useIsFocused();
+  const [heureSombre, setHeureSombre] = useState(false); // la feuille claire est arrivée sous l'heure et la batterie
   // La feuille garde la hauteur de son contenu, comme une feuille iOS : courte, elle s'arrête plus bas et laisse voir le
   // haut de l'accueil (reculé, flouté) plutôt qu'un grand vide sous « Ta journée » (retour de Curtis, 08/12).
   const course = Math.min(hauteur, hauteurFeuille || hauteur);
@@ -52,6 +57,7 @@ export function EcranFeuille({ defilement, rafraichir, accueil, children }: Prop
 
   return (
     <View style={[styles.page, { backgroundColor: THEME.fond }]} onLayout={(e) => setHauteur(Math.round(e.nativeEvent.layout.height))}>
+      {devant && <StatusBar style={heureSombre ? 'dark' : 'light'} animated />}
       {hauteur > 0 && (
         <Animated.ScrollView
           ref={defile}
@@ -61,7 +67,10 @@ export function EcranFeuille({ defilement, rafraichir, accueil, children }: Prop
           showsVerticalScrollIndicator={false}
           scrollEventThrottle={16}
           refreshControl={rafraichir}
-          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: defilement } } }], { useNativeDriver: true })}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: defilement } } }], {
+            useNativeDriver: true,
+            listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => setHeureSombre(hauteur - e.nativeEvent.contentOffset.y < marges.top),
+          })}
         >
           <Animated.View style={[styles.accueil, { height: hauteur, transform: [{ translateY: fige }] }]}>
             <AllerALaSuite.Provider value={() => defile.current?.scrollTo({ y: course, animated: !reduit })}>{accueil}</AllerALaSuite.Provider>
@@ -85,114 +94,105 @@ export function EcranFeuille({ defilement, rafraichir, accueil, children }: Prop
 
 // ───────────── L'accueil ─────────────
 
-export type Barre = {
-  forme: { couleur: string | null; titre: string };
-  semaine: string;
-  autre: { image: ImageSourcePropType; prenom: string; nombre: number } | null;
+export type JourScene = {
+  scene: Scene;
+  date: string; // « Aujourd’hui », « Demain », « Jeudi 24 »
+  aujourdhui: boolean;
+  titre: string;
+  detail: string | null;
+  action: { libelle: string; onPress: () => void; commencer?: boolean } | null;
 };
-export type Action = { libelle: string; onPress: () => void; faite: boolean | null }; // faite : null = à faire
-export type SeanceAffichee = { sur: string; titre: string; detail: string | null; action: Action | null };
 
 type PropsAccueil = {
-  prenom: string;
   sexe: 'homme' | 'femme';
-  date: string;
-  imageProfil: ImageSourcePropType;
-  onProfil: () => void;
-  scenes: readonly Scene[];
+  jours: readonly JourScene[];
   actif: number;
   onActif: (i: number) => void;
-  seance: SeanceAffichee;
-  barre: Barre;
+  imageProfil: ImageSourcePropType;
+  onProfil: () => void;
+  forme: { couleur: string | null; titre: string; onPress: () => void };
+  autre: { image: ImageSourcePropType; prenom: string; faite: boolean } | null;
 };
 
-export function PageAccueil({ prenom, sexe, date, imageProfil, onProfil, scenes, actif, onActif, seance, barre }: PropsAccueil) {
+export function PageAccueil({ sexe, jours, actif, onActif, imageProfil, onProfil, forme, autre }: PropsAccueil) {
   const marges = useSafeAreaInsets();
-  const allerALaSuite = useContext(AllerALaSuite);
+  const reduit = useMouvementReduit();
   return (
-    <View style={[styles.page, { backgroundColor: THEME.fond, paddingBottom: marges.bottom + BAS }]}>
-      <SceneRelief sexe={sexe} scenes={scenes} actif={actif} onActif={onActif} />
-
-      {/* Posé sur la scène */}
-      <View style={[styles.entete, { top: marges.top + 8 }]} pointerEvents="box-none">
+    <View style={[styles.page, { backgroundColor: THEME.fond }]}>
+      <SceneRelief sexe={sexe} scenes={jours.map((j) => j.scene)} actif={actif} onActif={onActif} panneau={(i) => <Panneau jour={jours[i]} forme={forme} autre={autre} />} />
+      <View style={[styles.entete, { top: marges.top + 4 }]} pointerEvents="box-none">
         <View style={{ flex: 1 }} pointerEvents="none">
-          <Text style={[styleTexte(13, true), { color: THEME.texteDoux }]}>{date}</Text>
-          <Text style={[styleTitre(28), { color: THEME.texte, marginTop: 2 }]}>Bonjour {prenom}</Text>
+          <Text style={[styleTexte(17, true), { color: '#FFFFFF' }]}>{jours[actif].date}</Text>
+          {jours.length > 1 && (
+            <View style={styles.points} accessible accessibilityLabel={`Écran ${actif + 1} sur ${jours.length}. Glisse pour voir les jours suivants.`}>
+              {jours.map((j, i) => (
+                <ReAnimated.View
+                  key={j.scene.cle}
+                  style={[
+                    styles.pointJour,
+                    { width: i === actif ? 20 : 6, opacity: i === actif ? 1 : 0.45, transitionProperty: ['width', 'opacity'], transitionDuration: reduit ? 0 : 350, transitionTimingFunction: cubicBezier(0.32, 0.72, 0, 1) },
+                  ]}
+                />
+              ))}
+            </View>
+          )}
         </View>
         <Touchable libelle="Ouvrir mon profil" onPress={onProfil}>
-          <Image source={imageProfil} style={[styles.profil, { borderColor: 'rgba(255,255,255,0.9)' }]} />
+          <Image source={imageProfil} style={styles.profil} />
         </Touchable>
       </View>
-
-      <View style={styles.seance}>
-        <Text style={[styleTexte(13, true), { color: THEME.texteDoux }]} numberOfLines={1}>{seance.sur}</Text>
-        <Text style={[styleTitre(34), { color: THEME.texte, marginTop: 2 }]} numberOfLines={1} adjustsFontSizeToFit>{seance.titre}</Text>
-        {seance.detail && <Text style={[styleTexte(13, true), { color: THEME.texteDoux }]} numberOfLines={1}>{seance.detail}</Text>}
-        <View style={styles.barre}>
-          <Verre theme={THEME} rayon={26} relief style={styles.segments}>
-            <Touchable libelle={`Ta forme : ${barre.forme.titre}`} onPress={allerALaSuite} style={styles.segment}>
-              <View style={[styles.point, { backgroundColor: barre.forme.couleur ?? GRIS_FORME }]} />
-              <Text style={[styleTexte(14, true), { color: THEME.texte }]} numberOfLines={1}>{barre.forme.titre}</Text>
-            </Touchable>
-            <View style={[styles.separation, { backgroundColor: THEME.bordure }]} />
-            <Touchable libelle={barre.semaine} onPress={allerALaSuite} style={styles.segment}>
-              <Text style={[styleTexte(14, true), { color: THEME.texte }]} numberOfLines={1}>{barre.semaine}</Text>
-            </Touchable>
-            {barre.autre && (
-              <>
-                <View style={[styles.separation, { backgroundColor: THEME.bordure }]} />
-                <Touchable libelle={`${barre.autre.prenom} : ${barre.autre.nombre} cette semaine`} onPress={allerALaSuite} style={styles.segment}>
-                  <Image source={barre.autre.image} style={styles.rond26} />
-                  <Text style={[styleTexte(14, true), { color: THEME.texte }]}>{barre.autre.nombre}</Text>
-                </Touchable>
-              </>
-            )}
-          </Verre>
-          {seance.action &&
-            (seance.action.faite === null ? (
-              <Touchable libelle={seance.action.libelle} onPress={seance.action.onPress}>
-                <View style={[styles.go, { backgroundColor: THEME.accent }]}>
-                  <Svg width={22} height={22} viewBox="0 0 24 24">
-                    <Path d="M8 5v14l11-7z" fill={THEME.surAccent} />
-                  </Svg>
-                </View>
-              </Touchable>
-            ) : (
-              <ReAnimated.View key="faite" entering={ZoomIn.delay(APRES_RETOUR).duration(DUREE.normale).easing(COURBE)} style={[styles.go, { backgroundColor: THEME.accent }]}>
-                <Icone nom={seance.action.faite ? 'check' : 'x'} couleur={THEME.surAccent} taille={22} epaisseur={2.6} />
-              </ReAnimated.View>
-            ))}
-        </View>
-      </View>
-
-      <VersLaSuite bas={marges.bottom + 72} onPress={allerALaSuite} />
     </View>
   );
 }
 
-// La petite flèche qui invite à descendre, juste au-dessus des onglets.
-function VersLaSuite({ bas, onPress }: { bas: number; onPress: () => void }) {
-  const reduit = useMouvementReduit();
-  const [monte] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    if (reduit) return;
-    const boucle = Animated.loop(
-      Animated.sequence([
-        Animated.timing(monte, { toValue: 1, duration: 1200, useNativeDriver: true }),
-        Animated.timing(monte, { toValue: 0, duration: 1200, useNativeDriver: true }),
-      ]),
-    );
-    boucle.start();
-    return () => boucle.stop();
-  }, [reduit, monte]);
+// Le panneau de verre : la séance, un seul grand bouton, et aujourd'hui la forme et la suite de la journée.
+function Panneau({ jour, forme, autre }: { jour: JourScene } & Pick<PropsAccueil, 'forme' | 'autre'>) {
+  const marges = useSafeAreaInsets();
+  const allerALaSuite = useContext(AllerALaSuite);
+  const { action } = jour;
   return (
-    <View style={[styles.versSuite, { bottom: bas }]}>
-      <Touchable libelle="Voir la suite" onPress={onPress}>
-        <Animated.View style={[styles.versSuiteZone, { transform: [{ translateY: monte.interpolate({ inputRange: [0, 1], outputRange: [2, -3] }) }, { rotate: '-90deg' }] }]}>
-          <Icone nom="chevron-right" couleur={THEME.texteDoux} taille={22} epaisseur={2.4} />
-        </Animated.View>
-      </Touchable>
-    </View>
+    <Verre theme={THEME} rayon={36} panneau style={[styles.panneau, { bottom: hautDeLaBarre(marges) + 10 }]}>
+      <Text style={[styleTitre(37), styles.titreSeance]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{jour.titre}</Text>
+      {jour.detail && <Text style={[styleTexte(15, true), styles.detailSeance]} numberOfLines={2}>{jour.detail}</Text>}
+      {(action || jour.aujourdhui) && (
+        <View style={styles.boutons}>
+          {action && (
+            <Touchable libelle={`${action.libelle} : ${jour.titre}`} onPress={action.onPress} style={styles.grand}>
+              {action.commencer && (
+                <Svg width={20} height={20} viewBox="0 0 24 24">
+                  <Path d="M7 4.5v15a1 1 0 0 0 1.5 .86l12 -7.5a1 1 0 0 0 0 -1.72l-12 -7.5a1 1 0 0 0 -1.5 .86z" fill={THEME.surAccent} />
+                </Svg>
+              )}
+              <Text style={[styleTexte(17, true), { color: THEME.surAccent }]} numberOfLines={1}>{action.libelle}</Text>
+            </Touchable>
+          )}
+          {jour.aujourdhui && (
+            <>
+              <Touchable libelle={`Ta forme du jour : ${forme.titre}`} onPress={forme.onPress} style={[styles.rond, !action && styles.rondLarge]}>
+                <Bille couleur={forme.couleur} taille={30} />
+                {!action && <Text style={[styleTexte(16, true), { color: THEME.texte }]} numberOfLines={1}>{forme.titre}</Text>}
+              </Touchable>
+              <Touchable libelle={autre ? `Ta journée. ${autre.prenom} ${autre.faite ? 'a fait sa séance' : 'n’a pas encore fait de séance aujourd’hui'}` : 'Ta journée'} onPress={allerALaSuite} style={styles.rond}>
+                {autre ? (
+                  <View>
+                    <Image source={autre.image} style={styles.rond44} />
+                    {autre.faite && (
+                      <View style={styles.coche}>
+                        <Icone nom="check" couleur={THEME.texte} taille={14} epaisseur={3.2} />
+                      </View>
+                    )}
+                  </View>
+                ) : (
+                  <View style={{ transform: [{ rotate: '-90deg' }] }}>
+                    <Icone nom="chevron-right" couleur={THEME.texte} taille={24} epaisseur={2.2} />
+                  </View>
+                )}
+              </Touchable>
+            </>
+          )}
+        </View>
+      )}
+    </Verre>
   );
 }
 
@@ -349,18 +349,19 @@ const styles = StyleSheet.create({
     elevation: 12,
   },
   poignee: { width: 40, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 4 },
-  entete: { position: 'absolute', left: 22, right: 22, flexDirection: 'row', alignItems: 'flex-start' },
-  profil: { width: 44, height: 44, borderRadius: 22, borderWidth: 2 },
-  seance: { paddingHorizontal: 20, paddingTop: 16 },
-  barre: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
-  segments: { flex: 1, height: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6 },
-  segment: { flex: 1, height: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  separation: { width: StyleSheet.hairlineWidth, height: 22 },
-  point: { width: 11, height: 11, borderRadius: 6 },
-  rond26: { width: 26, height: 26, borderRadius: 13 },
-  go: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  versSuite: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  versSuiteZone: { width: 44, height: 24, alignItems: 'center', justifyContent: 'center' },
+  entete: { position: 'absolute', left: 20, right: 18, flexDirection: 'row', alignItems: 'flex-start' },
+  profil: { width: 46, height: 46, borderRadius: 23 },
+  points: { flexDirection: 'row', gap: 5, marginTop: 7 },
+  pointJour: { height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' },
+  panneau: { position: 'absolute', left: 10, right: 10, paddingTop: 18, paddingHorizontal: 14, paddingBottom: 14 },
+  titreSeance: { color: THEME.texte, paddingHorizontal: 8 },
+  detailSeance: { color: THEME.texte, opacity: 0.72, paddingHorizontal: 8, marginTop: 4 },
+  boutons: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  grand: { flex: 1, height: 58, borderRadius: 29, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, backgroundColor: THEME.accent },
+  rond: { width: 58, height: 58, borderRadius: 29, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: 'rgba(255,255,255,0.78)' },
+  rondLarge: { flex: 1, width: undefined },
+  rond44: { width: 44, height: 44, borderRadius: 22 },
+  coche: { position: 'absolute', right: -3, bottom: -3, width: 21, height: 21, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: MENTHE },
   bloc: { paddingHorizontal: 20, paddingTop: 26 },
   mosaique: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   large: { width: '100%' },

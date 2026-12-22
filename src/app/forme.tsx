@@ -1,35 +1,23 @@
-// Forme du jour (PRD, section 4) : cinq réponses, vingt secondes, en feuille par-dessus Aujourd'hui.
-// Le résultat s'affiche en direct en bas (couleur et version de la séance), calculé par des règles
-// fixes (src/regles/forme.ts). Privée : l'autre ne la voit jamais.
+// Forme du jour (PRD, section 4) : tout est déjà réglé sur « normal », on ne touche que ce qui change.
+// La boule prend la couleur du résultat en direct, calculée par des règles fixes (src/regles/forme.ts).
+// Privée : l'autre ne la voit jamais.
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 
 import { styleTexte, styleTitre } from '../apparence/polices';
 import { FORME_DE_COULEUR, FORMES, THEME } from '../apparence/themes';
 import { useForme } from '../donnees/forme';
-import {
-  couleurForme,
-  criteresMauvais,
-  ENERGIES,
-  FATIGUES,
-  phraseVersion,
-  RECUPERATIONS,
-  TEMPS,
-  versionDeCouleur,
-  ZONES,
-  type Energie,
-  type Fatigue,
-  type Recuperation,
-  type Temps,
-  type Zone,
-} from '../regles/forme';
+import { couleurForme, ENERGIES, FATIGUES, RECUPERATIONS, TEMPS, versionDeCouleur, ZONES, type Energie, type Fatigue, type Recuperation, type Temps, type Version, type Zone } from '../regles/forme';
+import { BouleForme } from '../ui/BouleForme';
 import { Choix, type Option } from '../ui/Choix';
-import { FondFlou } from '../ui/FondFlou';
 import { Icone } from '../ui/Icone';
+import { dire } from '../ui/MotBref';
 import { COURBE, DUREE, GLISSEMENT } from '../ui/mouvement';
 import { Touchable } from '../ui/Touchable';
 import { Verre } from '../ui/Verre';
@@ -38,152 +26,135 @@ const OUI_NON: Option<boolean>[] = [
   { valeur: false, libelle: 'Non' },
   { valeur: true, libelle: 'Oui' },
 ];
+const BOULE_MAX = 250;
+
+// Ce qui attend la personne, dit simplement. Le détail exact est sur l'écran de la séance.
+function suiteDe(version: Version, temps: Temps): string {
+  if (version === 'allegee') return 'Un peu moins que prévu aujourd’hui.';
+  if (version !== 'complete') return 'Mobilité douce, ou repos.';
+  return temps === 60 ? 'La séance complète t’attend.' : `La séance tient dans tes ${temps} minutes.`;
+}
 
 export default function FeuilleForme() {
   const marges = useSafeAreaInsets();
   const { forme, enregistrer } = useForme();
-  const [energie, setEnergie] = useState<Energie | undefined>(forme?.energie);
-  const [fatigue, setFatigue] = useState<Fatigue | undefined>(forme?.fatigue);
-  const [recuperation, setRecuperation] = useState<Recuperation | undefined>(forme?.recuperation);
-  const [gene, setGene] = useState<boolean | undefined>(forme?.gene);
+  const [energie, setEnergie] = useState<Energie>(forme?.energie ?? 'moyenne');
+  const [fatigue, setFatigue] = useState<Fatigue>(forme?.fatigue ?? 'moyenne');
+  const [recuperation, setRecuperation] = useState<Recuperation>(forme?.recuperation ?? 'moyenne');
+  const [gene, setGene] = useState(forme?.gene ?? false);
   const [zone, setZone] = useState<Zone | null>(forme?.zone ?? null);
-  const [temps, setTemps] = useState<Temps | undefined>(forme?.temps);
+  const [temps, setTemps] = useState<Temps>(forme?.temps ?? 60);
   const [envoi, setEnvoi] = useState(false);
+  const [place, setPlace] = useState(0); // hauteur libre pour la boule : elle rétrécit sur un petit iPhone
 
-  const complete = energie !== undefined && fatigue !== undefined && recuperation !== undefined && gene !== undefined && temps !== undefined;
-  const couleur = complete ? couleurForme({ energie, fatigue, recuperation, gene, zone: gene ? zone : null }) : null;
-  const apparence = couleur ? FORMES[FORME_DE_COULEUR[couleur]] : null;
+  const reponses = { energie, fatigue, recuperation, gene, zone: gene ? zone : null };
+  const couleur = couleurForme(reponses);
+  const apparence = FORMES[FORME_DE_COULEUR[couleur]];
+  const boule = Math.min(BOULE_MAX, place);
 
   const fermer = () => (router.canGoBack() ? router.back() : router.replace('/aujourdhui'));
 
   const valider = async () => {
-    if (!complete || envoi) return;
+    if (envoi) return;
     setEnvoi(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     try {
-      await enregistrer({ energie, fatigue, recuperation, gene, zone: gene ? zone : null, temps });
+      await enregistrer({ ...reponses, temps });
       fermer();
+      dire(`${apparence.titre}, c’est noté`);
     } finally {
       setEnvoi(false);
     }
   };
 
-  const pourquoi = (() => {
-    if (!complete || !couleur) return null;
-    if (gene && zone === null) return 'Une gêne sans zone précisée : on part sur la récupération.';
-    const n = criteresMauvais({ energie, fatigue, recuperation });
-    const raisons = [n === 0 ? null : `${n} critère${n > 1 ? 's' : ''} difficile${n > 1 ? 's' : ''}`, gene ? 'une gêne' : null].filter(Boolean);
-    return raisons.length > 0 ? `${raisons.join(' et ')}.`.replace(/^./, (c) => c.toUpperCase()) : 'Tout est au vert.';
-  })();
-
   return (
     <View style={styles.page}>
-      <FondFlou />
-      <ScrollView
-        contentContainerStyle={{ paddingTop: marges.top + 8, paddingBottom: marges.bottom + 40, paddingHorizontal: 20 }}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.barreHaut}>
+      {/* La lumière de la boule sur le haut de l'écran : l'ancienne couleur s'efface sous la nouvelle */}
+      <Animated.View key={couleur} entering={FadeIn.duration(500)} exiting={FadeOut.duration(500)} style={StyleSheet.absoluteFill} pointerEvents="none">
+        <LinearGradient colors={[`${apparence.couleur}55`, `${apparence.couleur}00`]} style={styles.lueur} />
+      </Animated.View>
+      <ScrollView contentContainerStyle={[styles.contenu, { paddingTop: 18, paddingBottom: marges.bottom + 16 }]} showsVerticalScrollIndicator={false} bounces={false}>
+        <View style={styles.haut}>
+          <Text style={[styleTexte(15, true), { color: THEME.texteDoux }]}>Gardé pour toi</Text>
           <Touchable libelle="Fermer la forme du jour" onPress={fermer}>
-            <Verre theme={THEME} rayon={22} liquide style={styles.rond}>
-              <Icone nom="x" couleur={THEME.texte} taille={20} />
+            <Verre theme={THEME} rayon={22} style={styles.rond}>
+              <Icone nom="x" couleur={THEME.texte} taille={20} epaisseur={2.2} />
             </Verre>
           </Touchable>
         </View>
 
-        <Text style={[styleTitre(34), { color: THEME.texte }]}>Forme du jour</Text>
-        <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 6 }]}>
-          Vingt secondes pour adapter la séance du jour. Elle reste privée : l’autre ne la voit jamais.
-        </Text>
+        <View style={styles.place} onLayout={(e) => setPlace(Math.floor(e.nativeEvent.layout.height - 24))}>
+          {boule > 0 && (
+            <>
+              <BouleForme couleur={apparence.couleur} taille={boule} />
+              <Svg width={boule * 0.9} height={24} style={{ marginTop: -6 }}>
+                <Defs>
+                  <RadialGradient id="reflet" cx="50%" cy="50%" r="50%">
+                    <Stop offset="0" stopColor={apparence.couleur} stopOpacity={0.55} />
+                    <Stop offset="1" stopColor={apparence.couleur} stopOpacity={0} />
+                  </RadialGradient>
+                </Defs>
+                <Ellipse cx={boule * 0.45} cy={12} rx={boule * 0.45} ry={12} fill="url(#reflet)" />
+              </Svg>
+            </>
+          )}
+        </View>
 
-        <Question titre="Énergie">
-          <Choix options={[...ENERGIES]} valeur={energie} onChoisir={setEnergie} />
-        </Question>
-        <Question titre="Fatigue">
-          <Choix options={[...FATIGUES]} valeur={fatigue} onChoisir={setFatigue} />
-        </Question>
-        <Question titre="Récupération" aide="Sommeil, courbatures, comment tu te sens depuis la dernière séance.">
-          <Choix options={[...RECUPERATIONS]} valeur={recuperation} onChoisir={setRecuperation} />
-        </Question>
-        <Question titre="Une douleur ou une gêne ?">
-          <Choix options={OUI_NON} valeur={gene} onChoisir={setGene} />
-        </Question>
-        {gene === true && (
-          <Animated.View layout={GLISSEMENT} entering={FadeIn.duration(DUREE.normale).easing(COURBE)} exiting={FadeOut.duration(DUREE.rapide)}>
-            <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 12 }]}>
-              Où ? Facultatif : les exercices qui sollicitent la zone sont retirés. Sans zone, version récupération.
-            </Text>
-            <View style={styles.zones}>
+        <View accessibilityLiveRegion="polite" accessible style={styles.resultat}>
+          <Text style={[styleTitre(40), { color: THEME.texte }]}>{apparence.titre}</Text>
+          <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 4, textAlign: 'center' }]}>
+            {gene && zone === null ? 'Dis où ça gêne : on retire ce qui tire dessus.' : suiteDe(versionDeCouleur(couleur), temps)}
+          </Text>
+        </View>
+
+        <Reglage nom="Énergie"><Choix question="Énergie" options={ENERGIES} valeur={energie} onChoisir={setEnergie} /></Reglage>
+        <Reglage nom="Fatigue"><Choix question="Fatigue" options={FATIGUES} valeur={fatigue} onChoisir={setFatigue} /></Reglage>
+        <Reglage nom="Récup"><Choix question="Récupération" options={RECUPERATIONS} valeur={recuperation} onChoisir={setRecuperation} /></Reglage>
+        <Reglage nom="Une gêne"><Choix question="Une douleur ou une gêne" options={OUI_NON} valeur={gene} onChoisir={setGene} /></Reglage>
+        {gene && (
+          <Animated.View layout={GLISSEMENT} entering={FadeIn.duration(DUREE.normale).easing(COURBE)}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.zones} contentContainerStyle={styles.zonesContenu}>
               {ZONES.map((z) => {
                 const choisie = zone === z.valeur;
                 return (
-                  <Touchable
-                    key={z.valeur}
-                    libelle={z.libelle}
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      setZone(choisie ? null : z.valeur);
-                    }}
-                    style={[styles.zone, { borderColor: choisie ? THEME.accent : 'rgba(12,13,16,0.14)', backgroundColor: choisie ? THEME.accent : 'transparent' }]}
-                  >
+                  <Touchable key={z.valeur} libelle={`Gêne : ${z.libelle}`} choisi={choisie} onPress={() => setZone(choisie ? null : z.valeur)} style={[styles.zone, choisie && { backgroundColor: THEME.accent }]}>
                     <Text style={[styleTexte(15, true), { color: choisie ? THEME.surAccent : THEME.texte }]}>{z.libelle}</Text>
                   </Touchable>
                 );
               })}
-            </View>
+            </ScrollView>
           </Animated.View>
         )}
-        <Animated.View layout={GLISSEMENT}>
-          <Question titre="Temps disponible">
-            <Choix options={[...TEMPS]} valeur={temps} onChoisir={setTemps} />
-          </Question>
+        <Reglage nom="Temps"><Choix question="Temps disponible" options={TEMPS} valeur={temps} onChoisir={setTemps} /></Reglage>
 
-          {/* Le résultat, calculé en direct */}
-          <Verre theme={THEME} rayon={24} relief style={[styles.resultat, { marginTop: 24 }]}>
-            <View style={styles.ligne}>
-              <View style={[styles.pastille, { backgroundColor: apparence?.couleur ?? 'rgba(12,13,16,0.14)' }]} />
-              <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, flex: 1 }]}>Résultat</Text>
-            </View>
-            <Text style={[styleTitre(26), { color: THEME.texte, marginTop: 8 }]}>{apparence?.titre ?? 'À compléter'}</Text>
-            <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 2 }]}>
-              {couleur ? `${phraseVersion(versionDeCouleur(couleur))}. ${pourquoi ?? ''}` : 'Réponds aux cinq questions pour voir la séance proposée.'}
-            </Text>
-          </Verre>
-
-          <Touchable
-            libelle="Valider ma forme du jour"
-            desactive={!complete || envoi}
-            onPress={valider}
-            style={[styles.bouton, { backgroundColor: THEME.accent, opacity: complete ? 1 : 0.35 }]}
-          >
-            <Text style={[styleTexte(17, true), { color: THEME.surAccent }]}>Valider</Text>
-          </Touchable>
-        </Animated.View>
+        <Touchable libelle="C’est ça : valider ma forme du jour" desactive={envoi} onPress={valider} style={styles.bouton}>
+          <Text style={[styleTexte(17, true), { color: THEME.surAccent }]}>C’est ça</Text>
+        </Touchable>
       </ScrollView>
     </View>
   );
 }
 
-function Question({ titre, aide, children }: { titre: string; aide?: string; children: React.ReactNode }) {
+function Reglage({ nom, children }: { nom: string; children: React.ReactNode }) {
   return (
-    <View style={{ marginTop: 22 }}>
-      <Text style={[styleTexte(15, true), { color: THEME.texte }]}>{titre}</Text>
-      {aide ? <Text style={[styleTexte(13), { color: THEME.texteDoux, marginTop: 2 }]}>{aide}</Text> : null}
-      <View style={{ marginTop: 10 }}>{children}</View>
+    <View style={styles.reglage}>
+      <Text style={[styleTexte(15, true), { color: THEME.texte, width: 84 }]} numberOfLines={1} adjustsFontSizeToFit>{nom}</Text>
+      <View style={{ flex: 1 }}>{children}</View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1 },
-  barreHaut: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 12 },
+  page: { flex: 1, backgroundColor: THEME.fond },
+  lueur: { height: '58%' },
+  contenu: { flexGrow: 1, paddingHorizontal: 16 },
+  haut: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   rond: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  capitale: { textTransform: 'uppercase', letterSpacing: 0.8 },
-  zones: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  zone: { height: 44, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  resultat: { padding: 20 },
-  ligne: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  pastille: { width: 12, height: 12, borderRadius: 6 },
-  bouton: { height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
+  place: { flex: 1, minHeight: 130, maxHeight: BOULE_MAX + 60, alignItems: 'center', justifyContent: 'center' },
+  resultat: { alignItems: 'center', marginBottom: 22 },
+  reglage: { flexDirection: 'row', alignItems: 'center', marginBottom: 9 },
+  zones: { marginHorizontal: -16, marginBottom: 9, flexGrow: 0 },
+  zonesContenu: { gap: 8, paddingHorizontal: 16 },
+  zone: { height: 44, paddingHorizontal: 17, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  bouton: { height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', marginTop: 12, backgroundColor: THEME.accent },
 });

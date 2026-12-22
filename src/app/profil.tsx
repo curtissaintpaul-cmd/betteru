@@ -87,7 +87,8 @@ export default function FeuilleProfil() {
   };
 
   return (
-    <View style={[styles.feuille, { paddingBottom: marges.bottom + 16 }]}>
+    // collapsable : sans lui, la feuille prend la rangée de portraits pour son contenu et la colle en haut
+    <View collapsable={false} style={[styles.feuille, { paddingBottom: marges.bottom + 16 }]}>
       <View style={styles.ligne}>
         {moi && <Image source={imageDeMoi(profil, { ...moi, portrait: portraitActuel })} style={[styles.avatar, { borderColor: THEME.bordure }]} />}
         <Text style={[styleTitre(30), { color: THEME.texte, flex: 1 }]}>{moi?.prenom || 'Profil'}</Text>

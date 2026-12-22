@@ -19,11 +19,10 @@ import { faitsEnsemble } from '../../regles/ensemble';
 import { detailActivite, PHRASES_PRETES, quandEnClair, semaineDe, type JourDuo } from '../../regles/duo';
 import { jourEnClair } from '../../regles/programme';
 import { jourLocal } from '../../regles/validation';
-import { FondFlou } from '../../ui/FondFlou';
+import { Carte } from '../../ui/Carte';
 import { Icone } from '../../ui/Icone';
 import { ARRIVEE_TARDIVE, arrivee, RESSORT } from '../../ui/mouvement';
 import { Touchable } from '../../ui/Touchable';
-import { Verre } from '../../ui/Verre';
 
 const BORDURE = 'rgba(12,13,16,0.14)';
 const FIL_MAX = 20;
@@ -62,7 +61,6 @@ export default function OngletDuo() {
 
   return (
     <View style={styles.page}>
-      <FondFlou />
         <ScrollView
           contentContainerStyle={{ paddingTop: marges.top + 12, paddingBottom: marges.bottom + 100, paddingHorizontal: 20, gap: 16 }}
           showsVerticalScrollIndicator={false}
@@ -86,7 +84,7 @@ export default function OngletDuo() {
 
           {/* La semaine des deux : fait ou rien */}
           <Animated.View entering={arrivee(1)}>
-            <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+            <Carte style={styles.carte}>
               <Text style={[petit(true), styles.capitale]}>Cette semaine</Text>
               <LigneSemaine lettres avatar={imageMoi} nom="Toi" jours={semaineMoi.jours} faites={semaineMoi.faites} />
               {autre && semaineAutre && <LigneSemaine avatar={imageAutre} nom={autre.prenom} jours={semaineAutre.jours} faites={semaineAutre.faites} />}
@@ -99,12 +97,12 @@ export default function OngletDuo() {
               <Text style={[petit(), { marginTop: 4 }]}>
                 {ensemble === 0 ? 'Proposez-vous l’open gym ensemble depuis Aujourd’hui.' : 'Open gym faits à plusieurs, depuis le début.'}
               </Text>
-            </Verre>
+            </Carte>
           </Animated.View>
 
           {/* Encourager */}
           <Animated.View entering={arrivee(2)}>
-            <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+            <Carte style={styles.carte}>
               <View style={styles.ligne}>
                 <Icone nom="heart" couleur={THEME.texte} taille={20} />
                 <Text style={[corps(true), { flex: 1 }]}>Encourager {prenomAutre}</Text>
@@ -127,13 +125,13 @@ export default function OngletDuo() {
                   </View>
                 </View>
               </Touchable>
-            </Verre>
+            </Carte>
           </Animated.View>
 
           {/* Messages */}
           {duo.messages.length > 0 && (
             <Animated.View entering={ARRIVEE_TARDIVE}>
-              <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+              <Carte style={styles.carte}>
                 <Text style={[petit(true), styles.capitale, { marginBottom: 4 }]}>Messages</Text>
                 {duo.messages.slice(0, 10).map((m) => {
                   const recu = m.de !== compte;
@@ -149,13 +147,13 @@ export default function OngletDuo() {
                     </View>
                   );
                 })}
-              </Verre>
+              </Carte>
             </Animated.View>
           )}
 
           {/* Le fil des séances faites */}
           <Animated.View entering={arrivee(4)}>
-            <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+            <Carte style={styles.carte}>
               <Text style={[petit(true), styles.capitale, { marginBottom: 4 }]}>Séances faites</Text>
               {duo.fil.length === 0 ? (
                 <Text style={[corps(), { marginTop: 6 }]}>
@@ -174,12 +172,12 @@ export default function OngletDuo() {
                   </View>
                 ))
               )}
-            </Verre>
+            </Carte>
           </Animated.View>
 
           {/* Ce que l'autre voit */}
           <Animated.View entering={arrivee(5)}>
-            <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+            <Carte style={styles.carte}>
               <Text style={[petit(true), styles.capitale]}>Ce que {prenomAutre} voit de toi</Text>
               <View style={[styles.ligne, { marginTop: 12, alignItems: 'flex-start' }]}>
                 <Icone nom="eye" couleur={THEME.texte} taille={18} />
@@ -194,7 +192,7 @@ export default function OngletDuo() {
               <Text style={[petit(), { marginTop: 12 }]}>
                 La préparation du dimanche, sur le Mac de Curtis, lit les données des deux pour préparer vos programmes (accord du 28/11).
               </Text>
-            </Verre>
+            </Carte>
           </Animated.View>
         </ScrollView>
     </View>

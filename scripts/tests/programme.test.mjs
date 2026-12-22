@@ -8,6 +8,7 @@ import {
   controlerProgramme,
   estJambesLourdes,
   exercicesVisibles,
+  joursAVenir,
   lundiDe,
   programmeEpuise,
   prochainOpenGym,
@@ -277,4 +278,13 @@ test('variantes : seconde barrière et remplacement de l\'exercice', () => {
   // Sans volume, la variante garde celui de l'exercice.
   assert.equal(avecVariante({ ...e, facile: { numero: 5, nom: 'x', source: 'T01' } }, 'facile').volume, '3 × 10');
   assert.equal(avecVariante(e, undefined), e);
+});
+
+test("les jours à venir : sept jours, sans la récupération hors calendrier ni les jours après la fin", () => {
+  const p = { du: '2026-12-21', au: '2027-01-17', seances: [recup('2026-12-21'), og('a', '2026-12-22', []), cours('2026-12-23')] };
+  const jours = joursAVenir(p, '2026-12-21');
+  assert.deepEqual(jours.map((j) => j.jour.slice(8)), ['21', '22', '23', '24', '25', '26', '27']);
+  assert.deepEqual(jours.map((j) => j.seances.length), [0, 1, 1, 0, 0, 0, 0]);
+  assert.equal(joursAVenir(p, '2027-01-16').length, 2);
+  assert.deepEqual(joursAVenir(p, '2027-01-18'), []);
 });

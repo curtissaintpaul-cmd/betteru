@@ -418,6 +418,14 @@ export function prochainOpenGym(p: Programme | null, jour: string): SeancePrevue
 }
 
 export type JourProgramme = { jour: string; seances: SeancePrevue[] };
+
+// Les sept jours qui commencent à « jour », sans dépasser la fin du programme (la scène d'Aujourd'hui).
+export function joursAVenir(p: Programme, jour: string): JourProgramme[] {
+  return Array.from({ length: 7 }, (_, i) => ajouterJours(jour, i))
+    .filter((j) => j <= p.au)
+    .map((j) => ({ jour: j, seances: seancesDuJour(p, j) }));
+}
+
 export type SemaineProgramme = { du: string; jours: JourProgramme[] };
 
 export function semainesDuProgramme(p: Programme): SemaineProgramme[] {

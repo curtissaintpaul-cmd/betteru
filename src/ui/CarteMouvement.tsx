@@ -5,11 +5,11 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
+import { Carte } from './Carte';
 
 import { styleTexte } from '../apparence/polices';
 import { THEME } from '../apparence/themes';
 import { detailMouvement, jourCourt, kgEnClair, serieCompleteEnClair, type Mouvement, type PointCharge } from '../regles/progres';
-import { Verre } from './Verre';
 
 const BORDURE = 'rgba(12,13,16,0.14)';
 const HAUTEUR_COURBE = 92;
@@ -30,11 +30,11 @@ function placer(points: readonly PointPese[], largeur: number, hauteur: number, 
   const max = Math.max(...valeurs);
   const x = (i: number) => (points.length === 1 ? largeur / 2 : marge + (i * (largeur - 2 * marge)) / (points.length - 1));
   const y = (kg: number) => (max === min ? hauteur / 2 : marge + ((max - kg) * (hauteur - 2 * marge)) / (max - min));
-  return { min, max, xy: points.map((p, i) => ({ x: x(i), y: y(p.plusLourd), toutFait: p.toutFait })) };
+  return points.map((p, i) => ({ x: x(i), y: y(p.plusLourd), toutFait: p.toutFait }));
 }
 
 function Trace({ points, largeur, hauteur, rayon, epaisseur }: { points: readonly PointPese[]; largeur: number; hauteur: number; rayon: number; epaisseur: number }) {
-  const { xy } = placer(points, largeur, hauteur, rayon + epaisseur);
+  const xy = placer(points, largeur, hauteur, rayon + epaisseur);
   return (
     <Svg width={largeur} height={hauteur}>
       {xy.length > 1 && (
@@ -64,13 +64,13 @@ function Courbe({ mouvement }: { mouvement: Mouvement }) {
   const [largeur, setLargeur] = useState(0);
   const points = pointsPeses(mouvement);
   if (points.length === 0) return null;
-  const { min, max } = placer(points, 1, 1, 0);
   const mesurer = (e: LayoutChangeEvent) => setLargeur(e.nativeEvent.layout.width);
   return (
     <View style={{ marginTop: 14 }}>
       <View style={styles.axe}>
-        <Text style={petit()}>{kgEnClair(max)}</Text>
-        {max !== min && <Text style={petit()}>{kgEnClair(min)}</Text>}
+        {/* La charge du premier et du dernier point, comme les dates sous la courbe */}
+        <Text style={petit()}>{kgEnClair(points[0].plusLourd)}</Text>
+        {points.length > 1 && <Text style={petit()}>{kgEnClair(points[points.length - 1].plusLourd)}</Text>}
       </View>
       <View onLayout={mesurer} style={{ height: HAUTEUR_COURBE }}>
         {largeur > 0 && <Trace points={points} largeur={largeur} hauteur={HAUTEUR_COURBE} rayon={4.5} epaisseur={2} />}
@@ -88,7 +88,7 @@ function Courbe({ mouvement }: { mouvement: Mouvement }) {
 
 export function CarteMouvement({ mouvement: m }: { mouvement: Mouvement }) {
   return (
-    <Verre theme={THEME} rayon={24} relief style={styles.carte}>
+    <Carte style={styles.carte}>
       <Text style={corps(true)}>{m.nom}</Text>
       <Text style={[petit(), { marginTop: 2 }]}>{detailMouvement(m)}</Text>
       {!m.poidsDuCorps && (
@@ -106,7 +106,7 @@ export function CarteMouvement({ mouvement: m }: { mouvement: Mouvement }) {
           </View>
         </>
       )}
-    </Verre>
+    </Carte>
   );
 }
 

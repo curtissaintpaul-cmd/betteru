@@ -32,6 +32,8 @@ export const THEME: Theme = {
   surfaceOpaque: '#FFFFFF',
 };
 
+export const MENTHE = '#9CFFC4'; // la couleur de la marque : ce qui est réussi
+
 export type Forme = 'en-forme' | 'fatigue' | 'pas-bien';
 // La couleur calculée (src/regles/forme.ts) → son apparence.
 export const FORME_DE_COULEUR = { orange: 'en-forme', jaune: 'fatigue', bleu: 'pas-bien' } as const satisfies Record<string, Forme>;
