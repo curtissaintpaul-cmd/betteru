@@ -72,6 +72,7 @@ export type SeancePrevue = {
   sortie?: Sortie | null;
   deplaceDe?: string; // posé par l'app : le jour prévu par la préparation, si l'open gym a été déplacé
   aPlusieurs?: boolean; // posé par l'app : l'open gym est remplacé par la séance commune du jour
+  reserve?: { id: string; heure: string; chaque_semaine: boolean }; // cours réservé par un proche (src/regles/base.ts)
   // Open gym seulement : la même séance avec le matériel de la salle du bureau, en 1 h au plus
   // (Curtis, 18/12). Absente ou null : une seule version, pas de bascule dans la séance.
   bureau?: VersionBureau | null;

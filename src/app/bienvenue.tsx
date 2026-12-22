@@ -177,7 +177,7 @@ export default function Bienvenue() {
         <Milieu>
           <Entete icone={I.groupe} titre="Ce que ton groupe verra" sous={`Groupe de ${HOTE}. Pour s’encourager, pas pour se comparer.`} />
           <Carte rang={1} style={styles.liste}>
-            <Ligne ico={<Pastille ok />} titre="Ils voient" sous="Ton portrait, tes séances faites, leur type et leur durée, ton ressenti, tes encouragements." />
+            <Ligne ico={<Pastille ok />} titre="Ils voient" sous="Ton portrait, tes séances faites, leur type et leur durée, ton ressenti, tes encouragements, tes cours réservés." />
             <Ligne ico={<Pastille ok={false} />} titre="Jamais" sous="Tes gênes, ton âge, ta taille, ton poids, tes charges et ton pacte." separe />
           </Carte>
         </Milieu>

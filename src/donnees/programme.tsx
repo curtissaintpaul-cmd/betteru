@@ -15,11 +15,14 @@
 // - Le programme de base choisi à l'accueil (lot 0, table programme_choisi) passe devant le
 //   programme préparé tant qu'il est plus récent : ses 4 semaines à venir sont fabriquées ici
 //   (src/regles/base.ts) à partir de programme_de_base(), qui ne donne que la version du profil.
+// - Les cours réservés à la box (proches seulement, table cours_reserves) y prennent leur jour ;
+//   ceux des autres proches du groupe sont relus pour les montrer dans Semaine. En ligne seulement :
+//   le programme refait est gardé dans la poche, la liste du groupe non.
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { lundiDe, programmeDeBase, varianteDe, type ChoixDeBase, type ProgrammeDeBase } from '../regles/base';
+import { lundiDe, programmeDeBase, varianteDe, type ChoixDeBase, type CoursReserve, type ProgrammeDeBase } from '../regles/base';
 import { objectifDuCasier, type ObjectifCourse } from '../regles/course';
 import { appliquerEnsemble } from '../regles/ensemble';
 import type { Niveau } from '../regles/modele';
@@ -41,7 +44,14 @@ export type EtatProgramme = {
   // Fin de l'accueil : jours 0 = lundi … 6 = dimanche ; objectif de l'accueil (Route : 5k, 10k…).
   // Coureurs : jourLong (0 = lundi, null = peu importe) et piste, tels que l'accueil les donne.
   choisirProgrammeDeBase: (choix: { cle: string; objectif?: string; niveau: Niveau; jours: number[]; jourLong?: number | null; piste?: boolean }) => Promise<void>;
+  coursDuGroupe: CoursDuGroupe[];
+  // Erreur levée si le casier refuse (pas de réseau…) : l'écran l'affiche.
+  noterCours: (cours: { jour: string; heure: string; type: string; chaque_semaine: boolean }) => Promise<void>;
+  // jour : la date touchée ; toutes : ce cours et les suivants (sinon cette semaine seulement).
+  enleverCours: (cours: { id: string; chaque_semaine: boolean }, jour: string, toutes: boolean) => Promise<void>;
 };
+
+export type CoursDuGroupe = Omit<CoursReserve, 'id' | 'note_jour'> & { prenom: string };
 
 const Contexte = createContext<EtatProgramme | null>(null);
 
@@ -69,6 +79,21 @@ async function seancesDe(programmeId: string): Promise<SeancePrevue[]> {
 }
 
 // Le programme de base choisi, s'il est plus récent que le programme préparé (`apres`).
+async function mesCours(): Promise<CoursReserve[]> {
+  const { data, error } = await supabase.from('cours_reserves').select('id, jour, heure, type, chaque_semaine, sauf, fin, note_le').limit(200);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((l) => ({
+    id: l.id as string, jour: l.jour as string, heure: (l.heure as string).slice(0, 5), type: l.type as string, chaque_semaine: l.chaque_semaine as boolean,
+    sauf: (l.sauf as string[] | null) ?? [], fin: (l.fin as string | null) ?? null, note_jour: jourLocal(new Date(l.note_le as string)),
+  }));
+}
+
+async function coursDuGroupe(): Promise<CoursDuGroupe[]> {
+  const { data, error } = await supabase.rpc('cours_du_groupe');
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as CoursDuGroupe[]).map((c) => ({ ...c, heure: c.heure.slice(0, 5), sauf: c.sauf ?? [] }));
+}
+
 async function programmeDeBaseChoisi(apres: string | null): Promise<Programme | null> {
   const choix = await supabase.from('programme_choisi').select('cle, variante, niveau, jours, debut, choisi_le, jour_long, piste').maybeSingle();
   if (choix.error) throw new Error(choix.error.message);
@@ -76,7 +101,7 @@ async function programmeDeBaseChoisi(apres: string | null): Promise<Programme | 
   if (!c || (apres && Date.parse(c.choisi_le) < Date.parse(apres))) return null;
   const { data, error } = await supabase.rpc('programme_de_base', { p_cle: c.cle, p_niveau: c.niveau });
   if (error) throw new Error(error.message);
-  return data ? programmeDeBase(data as ProgrammeDeBase, c, jourLocal(new Date())) : null;
+  return data ? programmeDeBase(data as ProgrammeDeBase, c, jourLocal(new Date()), await mesCours()) : null;
 }
 
 const cleObjectifs = (proprietaire: string) => `objectifs-course|${proprietaire}`;
@@ -124,6 +149,7 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
   const [cherche, setCherche] = useState<string | null>(null);
   const [deplacements, setDeplacements] = useState<{ proprietaire: string; liste: Deplacement[] } | null>(null);
   const [objectifs, setObjectifs] = useState<{ proprietaire: string; liste: ObjectifCourse[] } | null>(null);
+  const [groupe, setGroupe] = useState<{ proprietaire: string; liste: CoursDuGroupe[] } | null>(null);
   const compteActuel = useRef(compte);
   const contenuGarde = useRef<{ proprietaire: string; contenu: string } | null>(null);
   const enCours = useRef(false);
@@ -141,6 +167,10 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
       // identifiant (difficultés ajoutées le 28/11, correction en cours de semaine) arrive aussi.
       const programme = base ?? (entete ? { ...entete, seances: await seancesDe(entete.id) } : null);
       if (compteActuel.current !== proprietaire) return false; // changement de profil entre-temps
+      if (base) {
+        const liste = await coursDuGroupe().catch((erreur: unknown) => (console.warn(`Cours du groupe non relus : ${String(erreur)}`), null));
+        if (liste && compteActuel.current === proprietaire) setGroupe({ proprietaire, liste });
+      }
       const contenu = JSON.stringify(programme);
       await rapatrierDeplacements(proprietaire).catch((erreur: unknown) => console.warn(`Déplacements non relus : ${String(erreur)}`));
       if (compteActuel.current === proprietaire) setDeplacements({ proprietaire, liste: await lireDeplacements(proprietaire) });
@@ -220,6 +250,34 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
     [compte, rafraichir],
   );
 
+  const noterCours = useCallback<EtatProgramme['noterCours']>(
+    async (cours) => {
+      if (!compte) throw new Error('Aucun compte connecté.');
+      const { error } = await supabase.from('cours_reserves').insert({ id: Crypto.randomUUID(), ...cours, note_le: new Date().toISOString() });
+      if (error) throw new Error(error.message);
+      await rafraichir(compte);
+    },
+    [compte, rafraichir],
+  );
+
+  // Un cours unique s'efface ; un cours de chaque semaine s'arrête à ce jour, ou saute cette semaine.
+  const enleverCours = useCallback<EtatProgramme['enleverCours']>(
+    async (cours, jour, toutes) => {
+      if (!compte) throw new Error('Aucun compte connecté.');
+      let reponse;
+      if (!cours.chaque_semaine) reponse = await supabase.from('cours_reserves').delete().eq('id', cours.id);
+      else if (toutes) reponse = await supabase.from('cours_reserves').update({ fin: jour }).eq('id', cours.id);
+      else {
+        const lu = await supabase.from('cours_reserves').select('sauf').eq('id', cours.id).single();
+        if (lu.error) throw new Error(lu.error.message);
+        reponse = await supabase.from('cours_reserves').update({ sauf: [...((lu.data.sauf as string[] | null) ?? []), jour] }).eq('id', cours.id);
+      }
+      if (reponse.error) throw new Error(reponse.error.message);
+      await rafraichir(compte);
+    },
+    [compte, rafraichir],
+  );
+
   const valeur = useMemo<EtatProgramme>(() => {
     const aMoi = gardee && gardee.proprietaire === compte ? gardee : null;
     const mesDeplacements = deplacements?.proprietaire === compte ? deplacements.liste : [];
@@ -233,8 +291,11 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
       actualiser: () => (compte ? rafraichir(compte) : Promise.resolve(false)),
       deplacer,
       choisirProgrammeDeBase,
+      coursDuGroupe: groupe?.proprietaire === compte ? groupe.liste : [],
+      noterCours,
+      enleverCours,
     };
-  }, [gardee, compte, cherche, rafraichir, deplacements, deplacer, choisirProgrammeDeBase, ensemble.etat, ensemble.aujourdhui, objectifs]);
+  }, [gardee, compte, cherche, rafraichir, deplacements, deplacer, choisirProgrammeDeBase, noterCours, enleverCours, groupe, ensemble.etat, ensemble.aujourdhui, objectifs]);
 
   return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>;
 }

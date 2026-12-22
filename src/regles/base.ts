@@ -86,6 +86,48 @@ function seanceDeBase(p: ProgrammeDeBase, choix: ChoixDeBase, code: string, sema
   };
 }
 
+// Un cours réservé à la box (choix de Curtis, 18/12) : noté par un proche dans Semaine. jour : sa
+// date (la première, s'il revient chaque semaine) ; heure « 19:00 » ; sauf : semaines sans lui ;
+// fin : plus de cours à partir de ce jour ; note_jour : jour où il a été noté (AAAA-MM-JJ local).
+export type CoursReserve = {
+  id: string; jour: string; heure: string; type: string; chaque_semaine: boolean; sauf: string[]; fin: string | null; note_jour: string;
+};
+
+// « 19:00 » → « 19 h », « 07:30 » → « 7 h 30 »
+export function heureEnClair(heure: string): string {
+  const [h, m] = heure.split(':').map(Number);
+  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
+}
+
+// Les cours de la semaine du lundi `lundi`, chacun à sa date, triés par jour puis par heure.
+export function coursDeLaSemaine<C extends Pick<CoursReserve, 'jour' | 'heure' | 'chaque_semaine' | 'sauf' | 'fin'>>(cours: readonly C[], lundi: string): (C & { date: string })[] {
+  return cours
+    .map((c) => ({ ...c, date: c.chaque_semaine ? plusJours(lundi, jourNum(c.jour) - jourNum(lundiDe(c.jour))) : c.jour }))
+    .filter((c) => lundiDe(c.date) === lundi && c.date >= c.jour && (!c.fin || c.date < c.fin) && !c.sauf.includes(c.date))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.heure.localeCompare(b.heure));
+}
+
+// Chaque jour de cours prend un des jours d'entraînement donnés à l'accueil. Cours noté avant la
+// semaine : le programme se refait sur les jours qui restent, dans sa version pour ce nombre de
+// jours (4 jours et 2 cours → la version 2 jours) ; on lâche d'abord les jours collés à un cours,
+// le jour de la sortie longue en dernier. Cours noté pendant la semaine : on ne retire qu'une
+// séance pas encore passée (celle du jour du cours, sinon la plus proche), sans toucher aux autres,
+// pour que ce qui est déjà fait garde sa place.
+function planDeLaSemaine(p: ProgrammeDeBase, choix: ChoixDeBase, coursJours: number[]): { plan: string[]; jours: number[] } {
+  const table = p.niveau === 'debut' && p.jours_debut ? p.jours_debut : p.jours;
+  const m = choix.jours.length - coursJours.length;
+  const version = (n: number) => table[String(Math.min(5, Math.max(2, n))) as '2' | '3' | '4' | '5'];
+  if (coursJours.length === 0) return { plan: version(m), jours: joursDesSeances(version(m), choix) };
+  if (m <= 0) return { plan: [], jours: [] };
+  const plan = m === 1 ? version(2).slice(0, 1) : version(m);
+  const libres = choix.jours.filter((j) => !coursJours.includes(j));
+  const pres = (j: number) => Math.min(...coursJours.map((c) => Math.abs(c - j)));
+  const lacher = [...libres]
+    .sort((a, b) => Number(a === choix.jour_long) - Number(b === choix.jour_long) || pres(a) - pres(b) || b - a)
+    .slice(0, libres.length - m);
+  return { plan, jours: joursDesSeances(plan, { jours: libres.filter((j) => !lacher.includes(j)), jour_long: choix.jour_long }) };
+}
+
 // Le jour de chaque séance du plan : la sortie longue (« L ») au jour préféré s'il fait partie des
 // jours choisis, les autres séances dans l'ordre sur les jours qui restent.
 export function joursDesSeances(plan: readonly string[], choix: Pick<ChoixDeBase, 'jours' | 'jour_long'>): number[] {
@@ -97,19 +139,36 @@ export function joursDesSeances(plan: readonly string[], choix: Pick<ChoixDeBase
 }
 
 // Les 4 semaines qui commencent à la semaine en cours (moins s'il en reste moins de 4).
-export function programmeDeBase(p: ProgrammeDeBase, choix: ChoixDeBase, aujourdhui: string): Programme {
+// Les cours réservés y prennent leur jour (voir planDeLaSemaine).
+export function programmeDeBase(p: ProgrammeDeBase, choix: ChoixDeBase, aujourdhui: string, cours: readonly CoursReserve[] = []): Programme {
   const premiere = semaineDe(choix.debut, aujourdhui);
   const derniere = Math.min(SEMAINES, premiere + 3);
-  const n = String(Math.min(5, Math.max(2, choix.jours.length))) as '2' | '3' | '4' | '5';
-  const plan = (p.niveau === 'debut' && p.jours_debut ? p.jours_debut : p.jours)[n];
-  const jours = joursDesSeances(plan, choix);
   const seances: SeancePrevue[] = [];
   for (let w = premiere; w <= derniere; w++) {
     const lundi = plusJours(choix.debut, (w - 1) * 7);
-    plan.forEach((code, i) => {
+    const occ = coursDeLaSemaine(cours, lundi);
+    // Un seul cours compte par jour : le premier noté.
+    const parJour = new Map<string, (typeof occ)[number]>();
+    for (const c of [...occ].sort((a, b) => a.note_jour.localeCompare(b.note_jour))) if (!parJour.has(c.date)) parJour.set(c.date, c);
+    const comptes = [...parJour.values()];
+    const avant = comptes.filter((c) => c.note_jour < lundi).map((c) => jourNum(c.date) - jourNum(lundi));
+    const { plan, jours } = planDeLaSemaine(p, choix, avant);
+    const semaine = plan.map((code, i) => {
       const jour = plusJours(lundi, jours[i] ?? i);
-      seances.push(seanceDeBase(p, choix, code, w, jour, `base-${w}-${code}-${jour}`));
+      return seanceDeBase(p, choix, code, w, jour, `base-${w}-${code}-${jour}`);
     });
+    for (const c of comptes.filter((x) => x.note_jour >= lundi)) {
+      const ecart = (s: SeancePrevue) => Math.abs(jourNum(s.jour) - jourNum(c.date));
+      const visee = semaine.filter((s) => s.jour >= c.note_jour).sort((a, b) => ecart(a) - ecart(b) || b.jour.localeCompare(a.jour))[0];
+      if (visee) semaine.splice(semaine.indexOf(visee), 1);
+    }
+    seances.push(...semaine);
+    for (const c of occ) {
+      seances.push({
+        id: `cours-${c.id}-${c.date}`, jour: c.date, nature: 'cours', titre: c.type === 'Autre' ? 'Cours' : c.type, objectif: null, duree_min: null, cle: false, blocs: [],
+        reserve: { id: c.id, heure: c.heure, chaque_semaine: c.chaque_semaine },
+      });
+    }
     const recup = p.recuperation[Math.floor((w - 1) / 4)];
     if (recup) seances.push({ ...seanceDeBase(p, choix, recup, w, lundi, `base-${w}-recup`), nature: 'recuperation' });
   }

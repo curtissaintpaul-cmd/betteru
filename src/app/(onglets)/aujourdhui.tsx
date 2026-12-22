@@ -25,6 +25,7 @@ import { useForme, useSeanceDuJour } from '../../donnees/forme';
 import { useProgramme } from '../../donnees/programme';
 import { SEANCE_EXEMPLE, type Seance } from '../../donnees/seances';
 import { detailActivite, PHRASES_APRES_SEANCE, quandEnClair, semaineDe, titreSeanceFaite, type Activite } from '../../regles/duo';
+import { heureEnClair } from '../../regles/base';
 import { courseDuJour, resumeSortie } from '../../regles/course';
 import { carteEnsemble, listeDePrenoms } from '../../regles/ensemble';
 import { couleurForme, phraseVersion } from '../../regles/forme';
@@ -91,7 +92,9 @@ export default function Aujourdhui() {
   const phraseSeance = seance && !seance.exemple && seance.jour !== aujourdhui
     ? 'Ta forme du jour l’adaptera le jour venu'
     : phraseVersion(forme ? (adaptation?.version ?? null) : null);
-  const ceJour = seancesDuJour(programme.programme, aujourdhui).some((s) => s.nature === 'cours') ? 'cours coaché' : undefined;
+  const coursDuJour = seancesDuJour(programme.programme, aujourdhui).find((s) => s.nature === 'cours');
+  // Cours réservé par un proche : « CrossFit à 19 h » ; cours du duo : « cours coaché ».
+  const ceJour = coursDuJour && (coursDuJour.reserve ? `${coursDuJour.titre} à ${heureEnClair(coursDuJour.reserve.heure)}` : 'cours coaché');
   const validee = (id: string) => validations.findLast((v) => v.seanceId === id && v.date === aujourdhui);
   const quandDe = (s: Seance | SeancePrevue) => ('exemple' in s && s.exemple ? 'Exemple' : majuscule(jourEnClair(s.jour, aujourdhui).split(' ')[0]));
 
@@ -149,7 +152,14 @@ export default function Aujourdhui() {
       },
     };
   });
-  if (reposAujourdhui) {
+  if (reposAujourdhui && coursDuJour) {
+    // Un jour de cours n'est pas un jour de repos : la salle, et le cours.
+    fiches.unshift({
+      aujourdhui: true,
+      scene: { cle: coursDuJour.id, course: false, decor: moi?.sport === 'hybride' ? 'hyrox' : 'salle', mot: 'BOX', halo: formeVue?.couleur ?? null, choix: 'Aujourd’hui · Cours', libelle: `Ton avatar, en cours : ${ceJour}` },
+      seance: { sur: 'Aujourd’hui · Cours', titre: coursDuJour.reserve ? coursDuJour.titre : 'Cours coaché', detail: coursDuJour.reserve ? `À la box · ${heureEnClair(coursDuJour.reserve.heure)}` : null, action: null },
+    });
+  } else if (reposAujourdhui) {
     fiches.unshift({
       aujourdhui: false,
       scene: { cle: 'repos', course: false, decor: 'repos', mot: '', halo: formeVue?.couleur ?? null, choix: 'Aujourd’hui · Repos', libelle: 'Ton avatar, au repos' },

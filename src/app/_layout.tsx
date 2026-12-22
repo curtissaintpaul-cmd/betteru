@@ -7,6 +7,7 @@
 //   seance/noter       la note d'un exercice (poids, toutes les reps), en cochant pendant la séance
 //   exercice/[numero]  une fiche exercice, en feuille, depuis la séance ou la liste
 //   deplacer           déplacer un open gym, en feuille, depuis l'onglet Semaine
+//   cours              noter ou enlever un cours réservé (proche), en feuille, depuis Semaine
 //   ecrire             écrire un mot à l'autre, page qui monte, depuis Duo et Aujourd'hui
 //   bienvenue          parcours d'accueil d'un proche (onboarding V4), en essai depuis Profil
 // En tout premier : complète le nom d'adresse avant que la navigation démarre (voir le fichier).
@@ -66,6 +67,15 @@ export default function Racine() {
         <Stack.Screen name="exercice/[numero]" options={{ presentation: 'modal' }} />
         <Stack.Screen
           name="deplacer"
+          options={{
+            presentation: 'formSheet',
+            sheetAllowedDetents: 'fitToContents',
+            sheetGrabberVisible: true,
+            sheetCornerRadius: 32,
+          }}
+        />
+        <Stack.Screen
+          name="cours"
           options={{
             presentation: 'formSheet',
             sheetAllowedDetents: 'fitToContents',

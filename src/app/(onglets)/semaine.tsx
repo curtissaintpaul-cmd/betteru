@@ -7,6 +7,8 @@
 // Seuls les open gym ont un statut (prévu, aujourd'hui, fait, pas fait, manqué, déplacé) : c'est ce
 // que l'app propose et valide ; le contenu des cours et les courses ne sont pas suivis ici.
 // « Manqué » est neutre, sans reproche, et une validation faite après coup le remplace.
+// Un proche note ici les cours qu'il a réservés à la box (feuille /cours) ; il voit aussi ceux des
+// autres proches de son groupe, pour y aller ensemble (choix de Curtis, 18/12).
 import * as Haptics from 'expo-haptics';
 import { Redirect, router } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
@@ -16,7 +18,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { styleTexte, styleTitre } from '../../apparence/polices';
 import { THEME } from '../../apparence/themes';
 import { useEtat } from '../../donnees/etat';
-import { useProgramme } from '../../donnees/programme';
+import { useProgramme, type CoursDuGroupe } from '../../donnees/programme';
+import { coursDeLaSemaine, heureEnClair } from '../../regles/base';
 import { compteARebours, datesEnClair, distanceEnClair, objectifsAVenir, resumeSortie, type ObjectifCourse } from '../../regles/course';
 import {
   ajouterJours,
@@ -63,7 +66,7 @@ export default function OngletSemaine() {
   const marges = useSafeAreaInsets();
   const { width: largeur } = useWindowDimensions();
   const { pret, moi, validations } = useEtat();
-  const { statut, programme, objectifs, actualiser } = useProgramme();
+  const { statut, programme, objectifs, actualiser, coursDuGroupe } = useProgramme();
   const [actualisation, setActualisation] = useState(false);
   const aujourdhui = jourLocal(new Date());
   const lundi = lundiDe(aujourdhui);
@@ -152,7 +155,15 @@ export default function OngletSemaine() {
               refreshControl={<RefreshControl refreshing={actualisation} onRefresh={rafraichir} tintColor={THEME.texteDoux} />}
             >
               {semaine.du === semaines[indexCourant].du && <Objectifs liste={objectifsAVenir(objectifs, aujourdhui)} aujourdhui={aujourdhui} />}
-              <PageSemaine semaine={semaine} lundi={lundi} aujourdhui={aujourdhui} validations={vues} prepareLe={programme.prepare_le.slice(0, 10)} />
+              <PageSemaine
+                semaine={semaine}
+                lundi={lundi}
+                aujourdhui={aujourdhui}
+                validations={vues}
+                prepareLe={programme.prepare_le.slice(0, 10)}
+                groupe={coursDuGroupe}
+                proche={moi.proche}
+              />
               {semaine.du === semaines[indexCourant].du && (
                 <Verre theme={THEME} rayon={24} relief style={[styles.carte, { marginTop: 16 }]}>
                   <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, marginBottom: 6 }]}>Ce qui change</Text>
@@ -201,9 +212,12 @@ function Objectifs({ liste, aujourdhui }: { liste: readonly ObjectifCourse[]; au
   );
 }
 
-type PropsPage = { semaine: SemaineProgramme; lundi: string; aujourdhui: string; validations: readonly ValidationVue[]; prepareLe: string };
+type PropsPage = {
+  semaine: SemaineProgramme; lundi: string; aujourdhui: string; validations: readonly ValidationVue[]; prepareLe: string;
+  groupe: readonly CoursDuGroupe[]; proche: boolean;
+};
 
-function PageSemaine({ semaine, lundi, aujourdhui, validations, prepareLe }: PropsPage) {
+function PageSemaine({ semaine, lundi, aujourdhui, validations, prepareLe, groupe, proche }: PropsPage) {
   const enCours = semaine.du === lundi;
   const passee = semaine.du < lundi;
   // Une semaine peut encore changer s'il reste une préparation du dimanche avant son lundi.
@@ -211,6 +225,7 @@ function PageSemaine({ semaine, lundi, aujourdhui, validations, prepareLe }: Pro
   const peutChanger = veille > aujourdhui || (veille === aujourdhui && prepareLe < aujourdhui);
   const { faits, prevus } = compteOpenGym(semaine, validations, aujourdhui);
   const dimanche = semaine.jours[6].jour;
+  const coursDesAutres = coursDeLaSemaine(groupe, semaine.du);
 
   return (
     <>
@@ -261,11 +276,25 @@ function PageSemaine({ semaine, lundi, aujourdhui, validations, prepareLe }: Pro
                 ) : (
                   seances.map((s) => <LigneSeance key={s.id} seance={s} aujourdhui={aujourdhui} validations={validations} />)
                 )}
+                {coursDesAutres
+                  .filter((c) => c.date === jour)
+                  .map((c, k) => (
+                    <Ligne key={k} icone="users" titre={`${c.prenom || 'Ton groupe'} · ${c.type === 'Autre' ? 'cours' : c.type}`} detail={`À la box · ${heureEnClair(c.heure)}`} passe={jour < aujourdhui} />
+                  ))}
               </View>
             </View>
           );
         })}
       </Verre>
+
+      {proche && !passee && (
+        <Touchable libelle="J’ai réservé un cours" onPress={() => router.push({ pathname: '/cours', params: { semaine: semaine.du } })}>
+          <View style={[styles.bouton, styles.reserver, { borderColor: BORDURE }]}>
+            <Icone nom="calendar-week" couleur={THEME.texte} taille={18} />
+            <Text style={[styleTexte(16, true), { color: THEME.texte }]}>J’ai réservé un cours</Text>
+          </View>
+        </Touchable>
+      )}
     </>
   );
 }
@@ -274,7 +303,23 @@ type PropsSeance = { seance: SeancePrevue; aujourdhui: string; validations: read
 
 function LigneSeance({ seance, aujourdhui, validations }: PropsSeance) {
   const passe = seance.jour < aujourdhui;
-  if (seance.nature === 'cours') return <Ligne icone="users" titre="Cours coaché" passe={passe} />;
+  if (seance.nature === 'cours') {
+    const r = seance.reserve;
+    if (!r) return <Ligne icone="users" titre="Cours coaché" passe={passe} />;
+    const detail = ['Cours réservé', heureEnClair(r.heure), r.chaque_semaine ? 'chaque semaine' : null].filter(Boolean).join(' · ');
+    const ligne = <Ligne icone="calendar-week" titre={seance.titre} detail={detail} passe={passe} fort />;
+    if (passe) return ligne;
+    return (
+      <Touchable
+        libelle={`Modifier le cours ${seance.titre}`}
+        onPress={() =>
+          router.push({ pathname: '/cours', params: { id: r.id, jour: seance.jour, chaque: r.chaque_semaine ? '1' : '0', titre: seance.titre, heure: r.heure } })
+        }
+      >
+        {ligne}
+      </Touchable>
+    );
+  }
   if (seance.nature === 'course') {
     return (
       <Touchable libelle={`Ouvrir la sortie ${seance.titre}`} onPress={() => router.push(`/course/${seance.id}`)}>
@@ -368,5 +413,6 @@ const styles = StyleSheet.create({
   ligneSeance: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8 },
   etiquette: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3 },
   actions: { flexDirection: 'row', alignItems: 'center', paddingLeft: 32, paddingBottom: 10, minHeight: 36 },
+  reserver: { marginTop: 16, height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.6)' },
   bouton: { flexDirection: 'row', gap: 6, height: 36, borderRadius: 18, borderWidth: 1.5, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
 });

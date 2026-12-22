@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { allegement, allegerSortie, joursDesSeances, programmeDeBase, semaineDe, varianteDe } from '../../src/regles/base.ts';
+import { allegement, allegerSortie, coursDeLaSemaine, joursDesSeances, programmeDeBase, semaineDe, varianteDe } from '../../src/regles/base.ts';
 
 const sortie = (blocs, distance_km = null) => ({ distance_km, rythme: null, blocs, mot: null });
 const b = (titre, duree = null) => ({ titre, duree, repos: null, rythme: null });
@@ -92,4 +92,66 @@ test('coureurs : sortie longue au jour préféré, qualité sur piste si la pers
   assert.equal(s1[2].sortie.blocs[1].titre, '6 × 1000 m');
   const sansPiste = programmeDeBase(course, choix, '2026-12-09').seances.find((s) => s.titre === 'Qualité');
   assert.equal(sansPiste.sortie.blocs[1].titre, '6 × 4 min');
+});
+
+// Cours réservés (choix de Curtis, 18/12) : chaque jour de cours prend un des jours de l'accueil.
+// Semaine du lundi 7 déc. ; jours choisis mardi, jeudi, samedi (1, 3, 5).
+const cours = (jour, note_jour, extra = {}) => ({ id: `c-${jour}`, jour, heure: '19:00', type: 'CrossFit', chaque_semaine: false, sauf: [], fin: null, note_jour, ...extra });
+const semaine1 = (prog) => prog.seances.filter((s) => s.jour <= '2026-12-13' && s.nature !== 'recuperation');
+const resume = (liste) => liste.map((s) => `${s.jour.slice(8)} ${s.nature === 'cours' ? 'cours' : s.titre}`).sort();
+
+test('cours : à sa date, ou chaque semaine sauf les semaines enlevées et après la fin', () => {
+  const unique = cours('2026-12-09', '2026-12-01');
+  const chaque = cours('2026-12-02', '2026-12-01', { chaque_semaine: true, sauf: ['2026-12-16'], fin: '2026-12-30' });
+  assert.deepEqual(coursDeLaSemaine([unique, chaque], '2026-12-07').map((c) => c.date), ['2026-12-09', '2026-12-09']);
+  assert.deepEqual(coursDeLaSemaine([chaque], '2026-12-14'), [], 'semaine enlevée');
+  assert.deepEqual(coursDeLaSemaine([chaque], '2026-12-21').map((c) => c.date), ['2026-12-23']);
+  assert.deepEqual(coursDeLaSemaine([chaque], '2026-12-28'), [], 'après la fin');
+  assert.deepEqual(coursDeLaSemaine([chaque], '2026-11-30').map((c) => c.date), ['2026-12-02']);
+  assert.deepEqual(coursDeLaSemaine([cours('2026-12-02', '2026-11-20', { chaque_semaine: true })], '2026-11-23'), [], 'pas avant sa première date');
+});
+
+test('cours noté avant la semaine : le programme se refait sur les jours qui restent', () => {
+  // 3 jours, un cours mercredi → version 2 jours (Longue, Footing) ; on lâche le jour collé au cours le plus tard (jeudi).
+  const p = programmeDeBase(course, { ...choix, jour_long: 5 }, '2026-12-07', [cours('2026-12-09', '2026-12-05')]);
+  assert.deepEqual(resume(semaine1(p)), ['08 Footing', '09 cours', '12 Longue']);
+  const c = semaine1(p).find((s) => s.nature === 'cours');
+  assert.equal(c.titre, 'CrossFit');
+  assert.deepEqual(c.reserve, { id: 'c-2026-12-09', heure: '19:00', chaque_semaine: false });
+  // Un cours un jour choisi (jeudi) : il prend ce jour, les deux autres restent.
+  assert.deepEqual(resume(semaine1(programmeDeBase(course, choix, '2026-12-07', [cours('2026-12-10', '2026-12-05')]))), ['08 Longue', '10 cours', '12 Footing']);
+});
+
+test('cours : autant de cours que de jours → aucune séance du programme cette semaine', () => {
+  const deux = { ...choix, jours: [1, 3] };
+  const p = programmeDeBase(course, deux, '2026-12-07', [cours('2026-12-08', '2026-12-05'), cours('2026-12-11', '2026-12-05')]);
+  assert.deepEqual(resume(semaine1(p)), ['08 cours', '11 cours']);
+  // 4 jours, 3 cours → une seule séance : la première de la version 2 jours.
+  const quatre = programmeDeBase(course, { ...choix, jours: [0, 1, 3, 5] }, '2026-12-07', ['2026-12-07', '2026-12-09', '2026-12-11'].map((j) => cours(j, '2026-12-01')));
+  assert.deepEqual(resume(semaine1(quatre)).filter((l) => !l.endsWith('cours')), ['08 Longue'], 'à égale distance des cours, on garde le plus tôt');
+});
+
+test('cours : deux le même jour ne comptent qu’une fois', () => {
+  const p = programmeDeBase(course, choix, '2026-12-07', [cours('2026-12-09', '2026-12-05'), { ...cours('2026-12-09', '2026-12-06'), id: 'autre', heure: '07:00' }]);
+  assert.equal(semaine1(p).filter((s) => s.nature !== 'cours').length, 2);
+  assert.equal(semaine1(p).filter((s) => s.nature === 'cours').length, 2);
+});
+
+test('cours noté pendant la semaine : seule une séance pas encore passée saute, le reste garde sa place', () => {
+  const sans = semaine1(programmeDeBase(course, choix, '2026-12-09'));
+  const avec = semaine1(programmeDeBase(course, choix, '2026-12-09', [cours('2026-12-10', '2026-12-09')]));
+  assert.deepEqual(resume(sans), ['08 Longue', '10 Footing', '12 Qualité']);
+  assert.deepEqual(resume(avec), ['08 Longue', '10 cours', '12 Qualité']);
+  // Les séances gardées ont le même identifiant (une validation déjà faite reste la sienne).
+  assert.deepEqual(avec.filter((s) => s.nature !== 'cours').map((s) => s.id), sans.filter((s) => s.id !== sans[1].id).map((s) => s.id));
+  // Noté jeudi pour samedi alors que mardi est passé : c'est samedi qui saute.
+  assert.deepEqual(resume(semaine1(programmeDeBase(course, choix, '2026-12-10', [cours('2026-12-12', '2026-12-10')]))), ['08 Longue', '10 Footing', '12 cours']);
+});
+
+test('cours chaque semaine : noté pendant la 1re, il refait le programme des suivantes', () => {
+  const c = cours('2026-12-09', '2026-12-08', { chaque_semaine: true });
+  const p = programmeDeBase(course, { ...choix, jour_long: 5 }, '2026-12-08', [c]);
+  assert.deepEqual(resume(semaine1(p)), ['08 Footing', '09 cours', '12 Longue'], '1re semaine : la qualité de jeudi, collée au cours, saute');
+  const s2 = p.seances.filter((s) => s.jour >= '2026-12-14' && s.jour <= '2026-12-20' && s.nature !== 'recuperation');
+  assert.deepEqual(resume(s2), ['15 Footing', '16 cours', '19 Longue']);
 });
