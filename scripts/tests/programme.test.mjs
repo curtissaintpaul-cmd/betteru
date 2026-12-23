@@ -6,6 +6,7 @@ import {
   ajouterJours,
   avecVariante,
   controlerProgramme,
+  enchainer,
   estJambesLourdes,
   exercicesVisibles,
   joursAVenir,
@@ -287,4 +288,14 @@ test("les jours à venir : sept jours, sans la récupération hors calendrier ni
   assert.deepEqual(jours.map((j) => j.seances.length), [0, 1, 1, 0, 0, 0, 0]);
   assert.equal(joursAVenir(p, '2027-01-16').length, 2);
   assert.deepEqual(joursAVenir(p, '2027-01-18'), []);
+});
+
+test('un programme envoyé en avance ne coupe pas la semaine en cours', () => {
+  const s = (id, jour) => ({ id, jour, blocs: [] });
+  const ancien = { id: 'a', du: '2026-11-30', au: '2026-12-27', prepare_le: 'x', resume: '', seances: [s('passee', '2026-12-16'), s('mercredi', '2026-12-23'), s('dimanche', '2026-12-27'), s('doublon', '2026-12-28')] };
+  const suivant = { id: 'b', du: '2026-12-28', au: '2027-01-24', prepare_le: 'y', resume: '', seances: [s('lundi', '2026-12-28'), s('fin', '2027-01-24')] };
+  const p = enchainer(ancien, suivant, '2026-12-23');
+  assert.deepEqual(p.seances.map((x) => x.id), ['mercredi', 'dimanche', 'lundi', 'fin']);
+  assert.deepEqual([p.id, p.du, p.au], ['b', '2026-12-21', '2027-01-24']);
+  assert.equal(semainesDuProgramme(p)[1].du, suivant.du);
 });

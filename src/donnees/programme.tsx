@@ -5,7 +5,7 @@
 // - Il est gardé dans la poche de l'iPhone, par profil : à la salle sans réseau, la séance du jour
 //   s'ouvre quand même.
 // - À la connexion et à chaque retour dans l'app, on relit au casier le dernier programme et ses
-//   séances ; la poche et l'écran ne changent que si quelque chose a changé.
+//   séances (envoyé en avance, il attend son lundi : la semaine en cours reste) ; la poche et l'écran ne changent que si quelque chose a changé.
 // - Les open gym déplacés (écran Semaine) sont appliqués ici : tout le reste de l'app (Aujourd'hui,
 //   forme du jour, rappel du matin) voit l'open gym à son nouveau jour, sans rien savoir du reste.
 // - De même pour « On y va ensemble » : quand la séance à plusieurs a lieu aujourd'hui et que j'y
@@ -27,7 +27,7 @@ import { kettlebellEnEntier } from '../regles/bibliotheque';
 import { objectifDuCasier, type ObjectifCourse } from '../regles/course';
 import { appliquerEnsemble } from '../regles/ensemble';
 import type { Niveau } from '../regles/modele';
-import { appliquerDeplacements, deplacementValide, programmeValide, type Deplacement, type Programme, type SeancePrevue } from '../regles/programme';
+import { appliquerDeplacements, deplacementValide, enchainer, programmeValide, type Deplacement, type Programme, type SeancePrevue } from '../regles/programme';
 import { jourLocal } from '../regles/validation';
 import { useEnsemble } from './ensemble';
 import { useEtat } from './etat';
@@ -58,17 +58,6 @@ const Contexte = createContext<EtatProgramme | null>(null);
 
 type Gardee = { proprietaire: string; programme: Programme | null; recuLe: string };
 
-async function dernierProgramme(): Promise<Programme | null> {
-  const entete = await supabase
-    .from('programmes')
-    .select('id, du, au, prepare_le, resume')
-    .order('prepare_le', { ascending: false })
-    .limit(1);
-  if (entete.error) throw new Error(entete.error.message);
-  const ligne = entete.data?.[0] as Omit<Programme, 'seances'> | undefined;
-  return ligne ? { ...ligne, seances: [] } : null;
-}
-
 async function seancesDe(programmeId: string): Promise<SeancePrevue[]> {
   const { data, error } = await supabase
     .from('seances_prevues')
@@ -77,6 +66,18 @@ async function seancesDe(programmeId: string): Promise<SeancePrevue[]> {
     .order('jour');
   if (error) throw new Error(error.message);
   return kettlebellEnEntier((data ?? []) as SeancePrevue[]);
+}
+
+async function dernierProgramme(): Promise<{ prepare_le: string; complet: () => Promise<Programme> } | null> {
+  const { data, error } = await supabase.from('programmes').select('id, du, au, prepare_le, resume').order('prepare_le', { ascending: false }).limit(8);
+  if (error) throw new Error(error.message);
+  const entetes = (data ?? []) as Omit<Programme, 'seances'>[];
+  if (!entetes.length) return null;
+  const aujourdhui = jourLocal(new Date());
+  const entier = async (p: Omit<Programme, 'seances'>): Promise<Programme> => ({ ...p, seances: await seancesDe(p.id) });
+  const [dernier] = entetes;
+  const enCours = dernier.du > aujourdhui ? entetes.find((p) => p.du <= aujourdhui) : undefined;
+  return { prepare_le: dernier.prepare_le, complet: async () => (enCours ? enchainer(await entier(enCours), await entier(dernier), aujourdhui) : entier(dernier)) };
 }
 
 // Le programme de base choisi, s'il est plus récent que le programme préparé (`apres`).
@@ -168,7 +169,7 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
       const base = await programmeDeBaseChoisi(entete?.prepare_le ?? null);
       // On relit toujours les séances (28 lignes au plus) : un programme corrigé en gardant le même
       // identifiant (difficultés ajoutées le 28/11, correction en cours de semaine) arrive aussi.
-      const programme = base ?? (entete ? { ...entete, seances: await seancesDe(entete.id) } : null);
+      const programme = base ?? (entete ? await entete.complet() : null);
       if (compteActuel.current !== proprietaire) return false; // changement de profil entre-temps
       if (base) {
         const liste = await coursDuGroupe().catch((erreur: unknown) => (console.warn(`Cours du groupe non relus : ${String(erreur)}`), null));

@@ -441,6 +441,12 @@ export function semainesDuProgramme(p: Programme): SemaineProgramme[] {
   });
 }
 
+// Programme envoyé en avance : jusqu'à son premier lundi, la semaine en cours garde les séances du précédent.
+export function enchainer(enCours: Programme, suivant: Programme, aujourdhui: string): Programme {
+  const du = lundiDe(aujourdhui);
+  return { ...suivant, du, seances: [...enCours.seances.filter((s) => s.jour >= du && s.jour < suivant.du), ...suivant.seances] };
+}
+
 // Le programme est épuisé quand sa dernière journée est passée : l'app le dit, n'invente rien.
 export function programmeEpuise(p: Programme | null, jour: string): boolean {
   return p !== null && jour > p.au;
