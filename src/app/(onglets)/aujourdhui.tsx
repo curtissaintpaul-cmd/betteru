@@ -89,7 +89,8 @@ export default function Aujourdhui() {
     const exemple = 'exemple' in prevue && prevue.exemple;
     const duJour = exemple || prevue.jour === aujourdhui;
     const s = duJour && prevue.id === adaptee?.id ? adaptee : prevue;
-    const faite = validations.findLast((v) => v.seanceId === s.id && v.date === aujourdhui)?.faite ?? null;
+    // Une course peut avoir été courue en avance : elle compte quel que soit le jour noté.
+    const faite = validations.findLast((v) => v.seanceId === s.id && (v.date === aujourdhui || s.nature === 'course'))?.faite ?? null;
     const base = { aujourdhui: duJour, date: exemple ? 'Exemple' : dateDe(s.jour), titre: s.titre, faite };
     // Deux entraînements le même jour : le premier annonce le second.
     const puis = suivante && `puis ${suivante.titre.charAt(0).toLowerCase()}${suivante.titre.slice(1)}`;

@@ -139,6 +139,22 @@ test('confidentialité : les charges vont dans la séance privée, jamais dans l
   assert.deepEqual(depuisLigneSeance(versLigneSeance(e)).charges, [base]);
 });
 
+test('confidentialité : distance et notes restent dans la séance privée', () => {
+  const e = {
+    id: 'x', seanceId: 'course-2026-12-01', date: '2026-12-01', noteeLe: '2026-12-01T19:00:00Z',
+    faite: true, ressenti: 'moyen', bienPassee: true, type: 'Course', dureeMin: 46, distanceKm: 8.2, notes: 'Vent de face',
+  };
+  assert.equal(versLigneSeance(e).distance_km, 8.2);
+  assert.deepEqual(Object.keys(versLigneDuo(e)).sort(), ['bien_passee', 'duree_min', 'faite', 'id', 'jour', 'notee_le', 'type']);
+  const retour = depuisLigneSeance(versLigneSeance(e));
+  assert.equal(retour.distanceKm, 8.2);
+  assert.equal(retour.notes, 'Vent de face');
+  // Pas faite : plus de distance, mais la note écrite est gardée.
+  const pasFaite = versLigneSeance({ ...e, faite: false, raison: 'autre' });
+  assert.equal(pasFaite.distance_km, null);
+  assert.equal(pasFaite.notes, 'Vent de face');
+});
+
 // #89 et #90 : comme prévu, moins ou plus, avec les reps ou les secondes (facultatif).
 test('plus / moins : valide, relu et écrit en clair', () => {
   const plus = { poids_kg: 12, tout_fait: true, ecart: 'plus', reps: 12 };

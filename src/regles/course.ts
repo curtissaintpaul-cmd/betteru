@@ -140,13 +140,32 @@ export function tempsVise(o: Pick<ObjectifCourse, 'but' | 'distance_km'>): { tem
   if (!o.but || !o.distance_km) return null;
   const lus = [...o.but.matchAll(/(?:(\d{1,2})\s*h\s*(\d{2})|(\d{2,3})\s*min)/g)].map((m) => (m[3] ? Number(m[3]) : Number(m[1]) * 60 + Number(m[2])));
   const minutes = Math.max(0, ...lus);
-  const secondes = Math.round((minutes * 60) / o.distance_km);
-  if (secondes < 150 || secondes > 900) return null;
-  const deux = (n: number) => String(n).padStart(2, '0');
-  return {
-    temps: minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h${deux(minutes % 60)}`,
-    allure: `${Math.floor(secondes / 60)}:${deux(secondes % 60)}`,
-  };
+  const allure = allureAuKm(o.distance_km, minutes);
+  return allure === null ? null : { temps: tempsEnClair(minutes), allure };
+}
+
+// L'allure au kilomètre (« 5:36 »), ou null si aucun coureur ne court ni ne marche à cette allure.
+export function allureAuKm(km: number, minutes: number): string | null {
+  const secondes = Math.round((minutes * 60) / km);
+  return secondes < 150 || secondes > 900 ? null : `${Math.floor(secondes / 60)}:${String(secondes % 60).padStart(2, '0')}`;
+}
+
+// « 46 min », « 1h05 ».
+export function tempsEnClair(minutes: number): string {
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}`;
+}
+
+// Le temps couru, tapé en deux champs (heures, minutes) → minutes. Vide → undefined ; illisible ou plus de 10 h → null.
+export function lireTemps(heures: string, minutes: string): number | undefined | null {
+  if (!heures.trim() && !minutes.trim()) return undefined;
+  const [h, m] = [heures, minutes].map((t) => (/^\d{0,3}$/.test(t.trim()) ? Number(t) : NaN));
+  const total = h * 60 + m;
+  return total >= 1 && total <= 600 ? total : null;
+}
+
+// Le jour où compter une course : celui du plan, sauf si on l'a courue en avance.
+export function jourCouru(prevu: string, aujourdhui: string): string {
+  return prevu < aujourdhui ? prevu : aujourdhui;
 }
 
 // Le grand mot d'une sortie : « 8  KM », « 40  MIN ». Sans détail, la distance est souvent dans le titre (« 5 km chronométré »).

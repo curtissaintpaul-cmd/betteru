@@ -266,9 +266,11 @@ function PageSemaine({ semaine, aujourdhui, validations, objectif, portee, jours
     }
     if (prevue.nature === 'course') {
       const resume = resumeSortie(prevue);
+      const etat = statutSeance(prevue, validations, aujourdhui);
       return {
         ...base,
-        detail: passe || resume === 'Course' ? 'Course' : `Course · ${resume}`,
+        detail: etat === 'pas-fait' ? 'Course · pas faite' : passe || resume === 'Course' ? 'Course' : `Course · ${resume}`,
+        faite: etat === 'fait',
         decor: passe || date === 'Puis' ? null : decorDeCourse(moi.sport),
         icone: 'run',
         onPress: () => router.push(`/course/${prevue.id}`),

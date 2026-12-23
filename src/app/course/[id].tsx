@@ -1,7 +1,8 @@
 // Le détail d'une sortie de course (PRD, marche 4 ; refonte du 22/12), ouvert depuis Semaine ou Aujourd'hui. Il montre
 // ce que la préparation a écrit, sans rien inventer : la distance en grand derrière l'avatar, le mot du coach, et une
 // barre par bloc (longue comme le temps qu'il prend, haute si on force) ; la toucher donne son allure en min/km, sa zone
-// et ses pulsations. Privé : seul le coureur voit son plan. Rien ne se coche ici (pas de lien avec une montre).
+// et ses pulsations. Une fois courue, elle se note (course/noter) et la page montre ce qu'on a écrit. Privé : seul le
+// coureur voit son plan et ses notes.
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -10,12 +11,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { decorDeCourse } from '../../apparence/affiches';
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { THEME } from '../../apparence/themes';
+import { MENTHE, THEME } from '../../apparence/themes';
 import { useEtat } from '../../donnees/etat';
 import { useProgramme } from '../../donnees/programme';
-import { barresDeSortie, compteARebours, motDeSortie, objectifsAVenir, rythmeEnClair, type BlocSortie } from '../../regles/course';
+import { allureAuKm, barresDeSortie, compteARebours, distanceEnClair, motDeSortie, objectifsAVenir, rythmeEnClair, tempsEnClair, type BlocSortie } from '../../regles/course';
 import { jourEnClair } from '../../regles/programme';
-import { jourLocal } from '../../regles/validation';
+import type { Enregistrement } from '../../regles/partage';
+import { jourLocal, PROBLEMES, RESSENTIS } from '../../regles/validation';
 import { Fermer } from '../../ui/Fermer';
 import { Icone } from '../../ui/Icone';
 import { SceneFixe } from '../../ui/SceneRelief';
@@ -26,7 +28,7 @@ export default function EcranCourse() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const marges = useSafeAreaInsets();
   const { height: h } = useWindowDimensions();
-  const { moi } = useEtat();
+  const { moi, validations } = useEtat();
   const { programme, objectifs } = useProgramme();
   const aujourdhui = jourLocal(new Date());
   const seance = programme?.seances.find((s) => s.id === id && s.nature === 'course');
@@ -44,9 +46,10 @@ export default function EcranCourse() {
   const sortie = seance.sortie ?? null;
   const jour = jourEnClair(seance.jour, aujourdhui);
   const prochaine = objectifsAVenir(objectifs, seance.jour)[0];
+  const notee = validations.findLast((v) => v.seanceId === seance.id);
   return (
     <View style={styles.page}>
-      <SceneFixe sexe={moi.sexe} scene={{ cle: seance.id, decor: decorDeCourse(moi.sport), mot: motDeSortie(seance), libelle: `Ton avatar, en course : ${seance.titre}` }} remonte={0} />
+      <SceneFixe sexe={moi.sexe} scene={{ cle: seance.id, decor: decorDeCourse(moi.sport), mot: notee?.faite ? 'FAIT' : motDeSortie(seance), libelle: `Ton avatar, en course : ${seance.titre}` }} remonte={0} />
       <View style={styles.haut} pointerEvents="box-none">
         <Verre theme={THEME} rayon={22} style={styles.pilule}>
           <Text style={[styleTexte(15, true), { color: THEME.texte }]}>{jour.charAt(0).toUpperCase() + jour.slice(1)}</Text>
@@ -57,19 +60,40 @@ export default function EcranCourse() {
       <Verre theme={THEME} rayon={36} panneau style={[styles.panneau, { bottom: Math.max(marges.bottom, 14), maxHeight: h * 0.62 }]}>
         <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.dedans}>
           <Text accessibilityRole="header" style={[styleTitre(34), { color: THEME.texte }]} numberOfLines={3}>{seance.titre}</Text>
-          {seance.cle && <Text style={[styleTexte(15, true), styles.phrase]}>Séance clé : jambes fraîches la veille.</Text>}
+          {notee && <Notee notee={notee} />}
+          {seance.cle && !notee && <Text style={[styleTexte(15, true), styles.phrase]}>Séance clé : jambes fraîches la veille.</Text>}
           {sortie?.rythme && <Text style={[styleTexte(15, true), styles.phrase]}>{rythmeEnClair(sortie.rythme)}</Text>}
-          {sortie?.mot && <Text style={[styleTexte(15), styles.phrase]}>« {sortie.mot} »</Text>}
+          {sortie?.mot && !notee && <Text style={[styleTexte(15), styles.phrase]}>« {sortie.mot} »</Text>}
           {!sortie && <Text style={[styleTexte(15), styles.phrase]}>Le détail de cette sortie arrive avec la prochaine préparation du dimanche.</Text>}
           {sortie && sortie.blocs.length > 0 && <Blocs blocs={sortie.blocs} />}
-          {prochaine && (
+          {prochaine && !notee && (
             <View style={styles.objectif} accessible accessibilityLabel={`Objectif : ${prochaine.nom}, ${compteARebours(prochaine, aujourdhui).toLowerCase()}`}>
               <Icone nom="flag" couleur={THEME.texte} taille={16} />
               <Text style={[styleTexte(14), { color: THEME.texte, flex: 1 }]}>{prochaine.nom}, {compteARebours(prochaine, aujourdhui).toLowerCase()}</Text>
             </View>
           )}
+          {!notee && (
+            <Touchable libelle="Noter cette course" onPress={() => router.push({ pathname: '/course/noter', params: { id: seance.id } })} style={styles.bouton}>
+              <Text style={[styleTexte(17, true), { color: THEME.surAccent }]}>{seance.jour > aujourdhui ? 'Déjà courue ? Noter' : 'Noter ma course'}</Text>
+            </Touchable>
+          )}
         </ScrollView>
       </Verre>
+    </View>
+  );
+}
+
+// Ce qu'on a écrit après la course, tel quel.
+function Notee({ notee }: { notee: Enregistrement }) {
+  const { distanceKm: km, dureeMin: min } = notee;
+  const chiffres = [km && distanceEnClair(km), min && tempsEnClair(min), km && min && allureAuKm(km, min) && `${allureAuKm(km, min)} /km`].filter(Boolean).join(' · ');
+  const ressenti = RESSENTIS.find((r) => r.valeur === notee.ressenti)?.libelle.toLowerCase();
+  const soucis = PROBLEMES.filter((p) => notee.problemes?.includes(p.valeur)).map((p) => p.libelle.toLowerCase());
+  return (
+    <View style={styles.notee}>
+      <Text style={[styleTexte(17, true), { color: '#0C0D10' }]}>{notee.faite ? chiffres || 'Course faite' : 'Pas faite'}</Text>
+      {ressenti && <Text style={[styleTexte(15), { color: '#0C0D10', marginTop: 2 }]}>{[`Ressenti ${ressenti}`, ...soucis].join(', ')}</Text>}
+      {notee.notes && <Text style={[styleTexte(15), { color: '#0C0D10', marginTop: 6 }]}>« {notee.notes} »</Text>}
     </View>
   );
 }
@@ -121,5 +145,7 @@ const styles = StyleSheet.create({
   detail: { color: THEME.texte, opacity: 0.78, marginTop: 2 },
   barres: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, height: 92, marginTop: 12 },
   barre: { borderRadius: 18, justifyContent: 'flex-end', padding: 9, backgroundColor: 'rgba(12,13,16,0.12)' },
+  notee: { marginTop: 12, padding: 16, borderRadius: 24, backgroundColor: MENTHE },
+  bouton: { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginTop: 18, backgroundColor: THEME.accent },
   objectif: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16 },
 });

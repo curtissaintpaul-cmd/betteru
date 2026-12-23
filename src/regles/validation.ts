@@ -7,6 +7,25 @@ export type RaisonNonFaite = 'maladie' | 'autre'; // privée : jamais montrée �
 // Ce qui n'a pas été quand la séance s'est mal passée (plusieurs choix possibles). Privé.
 export type Probleme = 'trop-dur' | 'gene' | 'fatigue' | 'temps' | 'materiel' | 'autre';
 
+// Les réponses proposées, les mêmes pour une séance et pour une course.
+export const RESSENTIS: { valeur: Ressenti; libelle: string }[] = [
+  { valeur: 'facile', libelle: 'Facile' },
+  { valeur: 'moyen', libelle: 'Moyen' },
+  { valeur: 'dur', libelle: 'Dur' },
+];
+export const PROBLEMES: { valeur: Probleme; libelle: string }[] = [
+  { valeur: 'trop-dur', libelle: 'Trop dur' },
+  { valeur: 'gene', libelle: 'Douleur ou gêne' },
+  { valeur: 'fatigue', libelle: 'Trop fatigué' },
+  { valeur: 'temps', libelle: 'Pas assez de temps' },
+  { valeur: 'materiel', libelle: 'Matériel pris' },
+  { valeur: 'autre', libelle: 'Autre chose' },
+];
+export const RAISONS: { valeur: RaisonNonFaite; libelle: string }[] = [
+  { valeur: 'maladie', libelle: 'Malade' },
+  { valeur: 'autre', libelle: 'Autre raison' },
+];
+
 export type Validation = {
   seanceId: string;
   date: string; // AAAA-MM-JJ, jour local

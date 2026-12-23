@@ -13,28 +13,12 @@ import { MENTHE, THEME } from '../../apparence/themes';
 import { useDuo } from '../../donnees/duo';
 import { useEtat } from '../../donnees/etat';
 import { nombreFaits, useSeanceEnCours, useValider } from '../../donnees/seanceEnCours';
-import { basculerProbleme, type Probleme, type Ressenti } from '../../regles/validation';
-import type { Option } from '../../ui/Choix';
+import { basculerProbleme, PROBLEMES, RESSENTIS, type Probleme, type Ressenti } from '../../regles/validation';
 import { useMouvementReduit } from '../../ui/Defilement';
 import { Icone } from '../../ui/Icone';
 import { dire } from '../../ui/MotBref';
 import { COURBE_RN } from '../../ui/mouvement';
 import { Touchable } from '../../ui/Touchable';
-
-const RESSENTIS: Option<Ressenti>[] = [
-  { valeur: 'facile', libelle: 'Facile' },
-  { valeur: 'moyen', libelle: 'Moyen' },
-  { valeur: 'dur', libelle: 'Dur' },
-];
-// Réponses toutes prêtes quand la séance ne s'est pas bien passée (plusieurs choix possibles).
-const PROBLEMES: Option<Probleme>[] = [
-  { valeur: 'trop-dur', libelle: 'Trop dur' },
-  { valeur: 'gene', libelle: 'Douleur ou gêne' },
-  { valeur: 'fatigue', libelle: 'Trop fatigué' },
-  { valeur: 'temps', libelle: 'Pas assez de temps' },
-  { valeur: 'materiel', libelle: 'Matériel pris' },
-  { valeur: 'autre', libelle: 'Autre chose' },
-];
 
 export default function FinDeSeance() {
   const { id } = useLocalSearchParams<{ id: string }>();

@@ -25,7 +25,7 @@ import { cleEtape, depart, formatEnClair, repriseDe, titreDuBloc } from '../../r
 import { difficulteEnClair, musclesCibles } from '../../regles/explication';
 import { phraseVersion } from '../../regles/forme';
 import { deplacable, jourEnClair } from '../../regles/programme';
-import type { RaisonNonFaite } from '../../regles/validation';
+import { RAISONS } from '../../regles/validation';
 import { afficheDeSeance } from '../../regles/zones';
 import { Carte } from '../../ui/Carte';
 import { Icone } from '../../ui/Icone';
@@ -40,10 +40,6 @@ const ALERTE = '#A8480C';
 const HAUT = 330; // la scène, pour un écran de 393 de large
 // De combien la scène remonte pour que le visage reste au-dessus du titre (mêmes unités).
 const REMONTE = { salle: { homme: 78, femme: 78 }, hyrox: { homme: 60, femme: 130 } };
-const RAISONS: { valeur: RaisonNonFaite; libelle: string }[] = [
-  { valeur: 'maladie', libelle: 'Malade' },
-  { valeur: 'autre', libelle: 'Autre raison' },
-];
 
 export default function EcranSeance() {
   const { id } = useLocalSearchParams<{ id: string }>();

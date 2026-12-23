@@ -27,6 +27,8 @@ type Ligne = {
   type: string | null;
   duree_min: number | null;
   charges: string | null;
+  distance_km: number | null;
+  notes: string | null;
   seance_envoyee: number;
   duo_envoye: number;
 };
@@ -49,7 +51,9 @@ CREATE TABLE IF NOT EXISTS validations (
   charges         TEXT NOT NULL DEFAULT '[]', -- JSON : charges notées pendant la séance
   seance_envoyee  INTEGER NOT NULL DEFAULT 0,
   duo_envoye      INTEGER NOT NULL DEFAULT 0,
-  derniere_erreur TEXT
+  derniere_erreur TEXT,
+  distance_km     REAL,
+  notes           TEXT
 );
 CREATE INDEX IF NOT EXISTS validations_proprietaire ON validations (proprietaire, jour);
 -- Dernière bibliothèque reçue du casier, par profil (ce que la base a accepté de lui envoyer).
@@ -127,6 +131,9 @@ function base(): Promise<SQLite.SQLiteDatabase> {
     if (!colonnes.some((c) => c.name === 'charges')) {
       await db.execAsync("ALTER TABLE validations ADD COLUMN charges TEXT NOT NULL DEFAULT '[]'");
     }
+    // De même avant la distance et les notes (23/12).
+    if (!colonnes.some((c) => c.name === 'distance_km')) await db.execAsync('ALTER TABLE validations ADD COLUMN distance_km REAL');
+    if (!colonnes.some((c) => c.name === 'notes')) await db.execAsync('ALTER TABLE validations ADD COLUMN notes TEXT');
     return db;
   })().catch((erreur: unknown) => {
     ouverture = undefined; // on retentera à la prochaine demande
@@ -151,6 +158,8 @@ function depuisLigne(l: Ligne): EnAttente {
     type: l.type ?? undefined,
     dureeMin: l.duree_min ?? undefined,
     ...(charges.length > 0 ? { charges } : {}),
+    distanceKm: l.distance_km ?? undefined,
+    notes: l.notes ?? undefined,
     seanceEnvoyee: l.seance_envoyee === 1,
     duoEnvoye: l.duo_envoye === 1,
   };
@@ -162,8 +171,8 @@ export async function ranger(proprietaire: string, e: Enregistrement, dejaEnvoye
   const db = await base();
   await db.runAsync(
     `INSERT OR IGNORE INTO validations
-       (id, proprietaire, seance_id, jour, faite, raison, ressenti, bien_passee, problemes, notee_le, type, duree_min, charges, seance_envoyee, duo_envoye)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, proprietaire, seance_id, jour, faite, raison, ressenti, bien_passee, problemes, notee_le, type, duree_min, charges, distance_km, notes, seance_envoyee, duo_envoye)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     e.id,
     proprietaire,
     e.seanceId,
@@ -177,6 +186,8 @@ export async function ranger(proprietaire: string, e: Enregistrement, dejaEnvoye
     e.type ?? null,
     e.dureeMin ?? null,
     JSON.stringify(e.faite ? (e.charges ?? []) : []),
+    e.distanceKm ?? null,
+    e.notes ?? null,
     dejaEnvoyee ? 1 : 0,
     dejaEnvoyee ? 1 : 0,
   );

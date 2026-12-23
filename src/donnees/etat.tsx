@@ -22,8 +22,8 @@ import { supabase } from './supabase';
 import { synchroniser } from './synchro';
 
 // Ce qui accompagne une validation : type et durée (aussi visibles dans la vitrine Duo), et les
-// charges notées (privées, jamais dans la vitrine).
-export type Complements = { type?: string; dureeMin?: number; charges?: readonly Charge[] };
+// charges, la distance et les notes (privées, jamais dans la vitrine).
+export type Complements = { type?: string; dureeMin?: number; charges?: readonly Charge[]; distanceKm?: number; notes?: string };
 
 const NOUVEL_ESSAI = 20_000; // ms entre deux essais d'envoi quand le réseau manque
 
@@ -210,6 +210,8 @@ export function EtatProvider({ children }: { children: ReactNode }) {
         type: complements.type,
         dureeMin: validation.faite ? complements.dureeMin : undefined,
         ...(validation.faite && complements.charges?.length ? { charges: complements.charges } : {}),
+        distanceKm: validation.faite ? complements.distanceKm : undefined,
+        notes: complements.notes,
       };
       await ranger(compte, enregistrement);
       setPoche((avant) =>

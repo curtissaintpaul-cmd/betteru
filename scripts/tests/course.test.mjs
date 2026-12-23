@@ -3,13 +3,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  allureAuKm,
   barresDeSortie,
   compteARebours,
   controlerSorties,
   courseDuJour,
   datesEnClair,
   distanceEnClair,
+  jourCouru,
   joursAvant,
+  lireTemps,
   motDeSortie,
   objectifDuCasier,
   objectifsAVenir,
@@ -18,6 +21,7 @@ import {
   rythmeEnClair,
   semainePreparation,
   sortieValide,
+  tempsEnClair,
   tempsVise,
 } from '../../src/regles/course.ts';
 
@@ -140,4 +144,20 @@ test('résumé d’une sortie dans la semaine, et sortie du jour', () => {
   ];
   assert.equal(courseDuJour(seances, '2026-12-01')?.id, 'c');
   assert.equal(courseDuJour(seances, '2026-12-02'), undefined);
+});
+
+test('noter une course : temps tapé, allure, jour où elle compte', () => {
+  assert.equal(lireTemps('', ''), undefined);
+  assert.equal(lireTemps('', '46'), 46);
+  assert.equal(lireTemps('1', '05'), 65);
+  assert.equal(lireTemps('1', ''), 60);
+  assert.equal(lireTemps('0', '0'), null);
+  assert.equal(lireTemps('11', ''), null); // la base s'arrête à 10 h
+  assert.equal(lireTemps('', '4,5'), null);
+  assert.equal(allureAuKm(8.2, 46), '5:37');
+  assert.equal(allureAuKm(100, 10), null);
+  assert.equal(tempsEnClair(46), '46 min');
+  assert.equal(tempsEnClair(65), '1h05');
+  assert.equal(jourCouru('2026-12-20', '2026-12-23'), '2026-12-20'); // notée après coup : le jour du plan
+  assert.equal(jourCouru('2026-12-24', '2026-12-23'), '2026-12-23'); // courue en avance : aujourd'hui
 });
