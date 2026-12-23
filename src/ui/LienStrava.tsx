@@ -75,7 +75,7 @@ export function LienStrava() {
           </Touchable>
         )}
       </View>
-      {!relie && <Text style={[styleTexte(13), { color: THEME.texteDoux, marginTop: 8 }]}>BetterU lit tes courses, ton groupe n’en voit rien.</Text>}
+      {!relie && <Text style={[styleTexte(13), { color: THEME.texteDoux, marginTop: 8 }]}>BetterU lit tes courses, ton équipe n’en voit rien.</Text>}
       {affiche && <Text style={[styleTexte(14, true), { color: THEME.texte, marginTop: 8 }]}>{affiche}</Text>}
     </View>
   );

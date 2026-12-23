@@ -160,7 +160,7 @@ function Ajouter({ semaine, fermer }: { semaine?: string; fermer: () => void }) 
       </ScrollView>
       {/* Le bouton reste sous le pouce, même sur un petit iPhone où la phrase défile. */}
       <View style={{ paddingHorizontal: 20, paddingBottom: marges.bottom + 20 }}>
-        <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 12 }]}>Ton programme se refait autour. Ton groupe le voit, pour venir avec toi.</Text>
+        <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 12 }]}>Ton programme se refait autour. Ton équipe le voit, pour venir avec toi.</Text>
         {erreur ? <Text style={[styleTexte(15, true), { color: THEME.texte, marginTop: 12 }]}>{erreur}</Text> : null}
         <Touchable libelle="Ajouter le cours" desactive={!pret} onPress={() => void ajouter()} style={[styles.principal, { opacity: pret ? 1 : 0.35 }]}>
           <Text style={[styleTexte(17, true), { color: THEME.surAccent }]}>{envoi ? 'Un instant…' : 'Ajouter'}</Text>

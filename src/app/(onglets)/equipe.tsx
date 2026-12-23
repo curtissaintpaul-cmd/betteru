@@ -234,7 +234,7 @@ export default function OngletEquipe() {
 
         <Partie titre="Ce que l’équipe voit de toi">
           <Carte style={styles.liste}>
-            <Point icone="eye" titre="Tes séances faites et tes statues" detail="Le jour et le type de séance." />
+            <Point icone="eye" titre="Tes séances faites et tes statues" detail="Le jour et le type de séance. Tes cours réservés aussi." />
             <View style={styles.trait}>
               <Point icone="lock" titre="Jamais le reste" detail="Ni ta forme, ta santé, tes poids, tes temps, tes notes, ni une séance manquée." />
             </View>

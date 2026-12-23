@@ -210,10 +210,10 @@ export default function Bienvenue() {
     return page(
       <>
         <Milieu>
-          <Entete icone={I.groupe} titre="Ce que ton groupe verra" sous={`Groupe de ${HOTE}. Pour s’encourager, pas pour se comparer.`} />
+          <Entete icone={I.groupe} titre="Ce que ton équipe verra" sous={`L’équipe de ${HOTE}. Pour s’encourager, pas pour se comparer.`} />
           <Carte rang={1} style={styles.liste}>
-            <Ligne ico={<Pastille ok />} titre="Ils voient" sous="Ton portrait, tes séances faites (leur type, leur durée, si elles se sont bien passées), tes encouragements, tes cours réservés." />
-            <Ligne ico={<Pastille ok={false} />} titre="Jamais" sous="Tes gênes, ton âge, ta taille, ton poids, tes charges, tes notes et ton pacte." separe />
+            <Ligne ico={<Pastille ok />} titre="Ils voient" sous="Ton portrait, tes séances faites (le jour et le type), tes statues, tes cours réservés." />
+            <Ligne ico={<Pastille ok={false} />} titre="Jamais" sous="Tes gênes, ton âge, ta taille, ton poids, tes charges, tes temps, tes notes, ton pacte, ni une séance manquée." separe />
           </Carte>
         </Milieu>
         <Bas bas={bas}><Bouton titre="D’accord" onPress={suivant} /></Bas>
@@ -269,7 +269,7 @@ export default function Bienvenue() {
           <Entete icone={I.bouclier} titre="Tes infos santé restent sur ce téléphone" sous="Gênes, âge, taille et poids servent seulement à adapter tes séances." />
           <Carte rang={1} style={styles.liste}>
             <Ligne ico={<Ico d={I.tel} />} titre="Gardées sur cet iPhone" sous="Seul un oui ou non « une gêne » part, pour te donner des exercices plus doux." />
-            <Ligne ico={<Ico d={I.oeil} />} titre="Invisibles pour ton groupe" sous="Ni la personne qui t’a invité." separe />
+            <Ligne ico={<Ico d={I.oeil} />} titre="Invisibles pour ton équipe" sous="Ni la personne qui t’a invité." separe />
             <Ligne ico={<Ico d={I.cadenas} />} titre="Effaçables à tout moment" sous="Dans Profil." separe />
           </Carte>
           <Carte rang={2} style={styles.accord}>
@@ -544,19 +544,19 @@ function Invitation({ r, bas, essai, inscrit, rejoindre, onFini }: { r: Reponses
   if (inscrit) {
     return (
       <>
-        <Milieu><Entete icone={I.ticket} titre="Tu es dans le groupe" sous={`Tu fais partie du groupe de ${HOTE}.`} /></Milieu>
+        <Milieu><Entete icone={I.ticket} titre="Tu es dans l’équipe" sous={`Tu fais partie de l’équipe de ${HOTE}.`} /></Milieu>
         <View style={[styles.bas, { paddingBottom: bas }]}><Bouton titre="Continuer" onPress={() => onFini(code)} /></View>
       </>
     );
   }
   return (
     <>
-      <Milieu>
-        <Entete icone={I.ticket} titre="Ton code d’invitation" sous="La personne qui t’a invité te l’a donné. Il te fait entrer dans son groupe." />
+      <Milieu gap={14}>
+        <Entete icone={I.ticket} titre="Ton code d’invitation" sous="La personne qui t’a invité te l’a donné. Il te fait entrer dans son équipe." />
         <ReAnimated.View entering={arrivee(1)} style={styles.cases}>
           {Array.from({ length: 6 }, (_, i) => (
             <View key={i} style={[styles.carte, styles.case, i === code.length && styles.caseIci]}>
-              <Text style={[styleTexte(24, true), { color: ENCRE, lineHeight: 30 }]}>{code[i] ?? ''}</Text>
+              <Text style={[styleTexte(24, true), styles.lettre]}>{code[i] ?? ''}</Text>
             </View>
           ))}
           <TextInput
@@ -578,13 +578,13 @@ function Invitation({ r, bas, essai, inscrit, rejoindre, onFini }: { r: Reponses
             <View style={[styles.rond, { backgroundColor: '#FF8A3D', marginLeft: -9 }]}><Text style={styles.rondTexte}>M</Text></View>
           </View>
           <View>
-            <Text style={styles.ligneTitre}>Groupe de {HOTE}</Text>
-            <Text style={styles.ligneSous}>Tu rejoins son groupe</Text>
+            <Text style={styles.ligneTitre}>L’équipe de {HOTE}</Text>
+            <Text style={styles.ligneSous}>Tu rejoins son équipe</Text>
           </View>
         </View>
       </Milieu>
       <View style={[styles.bas, { paddingBottom: bas }]}>
-        <Bouton titre={envoi.enCours ? 'Un instant…' : 'Rejoindre le groupe'} onPress={valider} desactive={!ok} />
+        <Bouton titre={envoi.enCours ? 'Un instant…' : 'Rejoindre l’équipe'} onPress={valider} desactive={!ok} />
         {envoi.erreur ? <Text style={[styles.note, { color: '#C2410C' }]} accessibilityLiveRegion="polite">{envoi.erreur}</Text>
           : essai ? <Text style={styles.note}>Essai : n’importe quel code de 6 caractères marche, rien n’est envoyé.</Text> : null}
       </View>
@@ -906,6 +906,7 @@ const styles = StyleSheet.create({
   bulle: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7, paddingLeft: 7, paddingRight: 14, maxWidth: '100%' },
   cases: { flexDirection: 'row', gap: 8 },
   case: { flex: 1, height: 58, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  lettre: { alignSelf: 'stretch', textAlign: 'center', color: ENCRE, lineHeight: 30 }, // toute la case : à sa juste largeur, l'iPhone efface un « I »
   caseIci: { boxShadow: `inset 0px 0px 0px 2px ${ENCRE}, ${OMBRE}` },
   codeCache: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, opacity: 0.011, color: 'transparent', fontSize: 16 },
   groupe: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingHorizontal: 18 },

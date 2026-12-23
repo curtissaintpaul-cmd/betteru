@@ -3,7 +3,7 @@
 -- - Une personne a une seule équipe, de 10 personnes au plus. Curtis et Malaurie forment la première ;
 --   qui entre avec un code d'invitation rejoint l'équipe de la personne qui invite.
 -- - Tout se lit par mon_equipe(), jamais directement dans les tables : de chacun, l'équipe voit le prénom,
---   le portrait, les séances FAITES (jour et type) et les statues. Ni durée, ni « bien passée », ni
+--   le portrait, les séances FAITES (jour et type), les statues et les cours réservés. Ni durée, ni « bien passée », ni
 --   séance manquée, ni distance, charges, notes, forme, santé ou programme.
 -- - L'objectif de la semaine est commun : 80 % des séances prévues par toute l'équipe, fixé à la première
 --   ouverture de la semaine (qui arrive en cours de semaine aide, sans l'alourdir). Aucun classement.
@@ -255,4 +255,21 @@ begin
   on conflict on constraint adresses_notification_pkey
     do update set profil = excluded.profil, maj_le = now();
 end;
+$$;
+
+-- Les cours réservés se montrent à toute l'équipe (avant : aux seuls proches invités par la même personne).
+create or replace function public.cours_du_groupe()
+returns table (prenom text, jour date, heure time, type text, chaque_semaine boolean, sauf date[], fin date)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.prenom, c.jour, c.heure, c.type, c.chaque_semaine, c.sauf, c.fin
+    from public.profils moi
+    join public.profils p on p.equipe = moi.equipe and p.id <> moi.id
+    join public.cours_reserves c on c.proprietaire = p.id
+   where moi.id = (select auth.uid())
+     and (c.chaque_semaine or c.jour >= current_date - 7)
+     and (c.fin is null or c.fin > current_date - 7);
 $$;

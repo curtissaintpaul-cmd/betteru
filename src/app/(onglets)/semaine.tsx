@@ -6,8 +6,8 @@
 // sans geste, par le bouton « Déplacer » de la séance.
 // Seuls les open gym ont un statut (fait, pas fait, manqué) : c'est ce que l'app propose et valide ; le contenu des
 // cours et les courses ne sont pas suivis ici. « Manqué » est neutre, et une validation faite après coup le remplace.
-// Un proche note ici les cours qu'il a réservés à la box (feuille /cours) ; il voit aussi ceux des autres proches de
-// son groupe, pour y aller ensemble (choix de Curtis, 18/12).
+// Un proche note ici les cours qu'il a réservés à la box (feuille /cours) ; il voit aussi ceux de
+// son équipe, pour y aller ensemble (choix de Curtis, 18/12).
 import * as Haptics from 'expo-haptics';
 import { Redirect, router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
@@ -324,7 +324,7 @@ function PageSemaine({ semaine, aujourdhui, validations, objectif, portee, jours
             ...(vusSeances.length ? vusSeances : [{ cle: `repos-${jour}`, date, titre: 'Repos', detail: null, decor: null, efface: jour < aujourdhui }]),
             ...coursDesAutres
               .filter((c) => c.date === jour)
-              .map((c, k): JourVu => ({ cle: `groupe-${k}`, date: '', titre: `${c.prenom || 'Ton groupe'} · ${c.type === 'Autre' ? 'cours' : c.type}`, detail: `À la box · ${heureEnClair(c.heure)}`, decor: null, icone: 'users', efface: jour < aujourdhui })),
+              .map((c, k): JourVu => ({ cle: `groupe-${k}`, date: '', titre: `${c.prenom || 'Ton équipe'} · ${c.type === 'Autre' ? 'cours' : c.type}`, detail: `À la box · ${heureEnClair(c.heure)}`, decor: null, icone: 'users', efface: jour < aujourdhui })),
           ];
           const choix = jours?.find((j) => j.jour === jour);
           const accueilDe = (v: JourVu, i: number): Accueil | undefined => {

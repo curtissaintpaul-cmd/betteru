@@ -16,7 +16,7 @@
 //   programme préparé tant qu'il est plus récent : ses 4 semaines à venir sont fabriquées ici
 //   (src/regles/base.ts) à partir de programme_de_base(), qui ne donne que la version du profil.
 // - Les cours réservés à la box (proches seulement, table cours_reserves) y prennent leur jour ;
-//   ceux des autres proches du groupe sont relus pour les montrer dans Semaine. En ligne seulement :
+//   ceux du reste de l'équipe sont relus pour les montrer dans Semaine. En ligne seulement :
 //   le programme refait est gardé dans la poche, la liste du groupe non.
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -171,10 +171,8 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
       // identifiant (difficultés ajoutées le 28/11, correction en cours de semaine) arrive aussi.
       const programme = base ?? (entete ? await entete.complet() : null);
       if (compteActuel.current !== proprietaire) return false; // changement de profil entre-temps
-      if (base) {
-        const liste = await coursDuGroupe().catch((erreur: unknown) => (console.warn(`Cours du groupe non relus : ${String(erreur)}`), null));
-        if (liste && compteActuel.current === proprietaire) setGroupe({ proprietaire, liste });
-      }
+      const cours = await coursDuGroupe().catch((erreur: unknown) => (console.warn(`Cours de l'équipe non relus : ${String(erreur)}`), null));
+      if (cours && compteActuel.current === proprietaire) setGroupe({ proprietaire, liste: cours });
       const contenu = JSON.stringify(programme);
       await rapatrierDeplacements(proprietaire).catch((erreur: unknown) => console.warn(`Déplacements non relus : ${String(erreur)}`));
       if (compteActuel.current === proprietaire) setDeplacements({ proprietaire, liste: await lireDeplacements(proprietaire) });

@@ -248,7 +248,7 @@ function Tenues({ largeur, prenom, sexe, dessine, depart, actuel, onChoisir }: P
             />
           ))}
         </ScrollView>
-        <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 8, paddingHorizontal: 20 }]}>Ton portrait : ton groupe le voit.</Text>
+        <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 8, paddingHorizontal: 20 }]}>Ton portrait : ton équipe le voit.</Text>
       </View>
     </View>
   );
