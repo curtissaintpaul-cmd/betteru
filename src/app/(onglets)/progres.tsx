@@ -147,7 +147,7 @@ export default function OngletProgres() {
 
       <View style={styles.note}>
         <Icone nom="lock" couleur={THEME.texteDoux} taille={18} />
-        <Text style={[styleTexte(14), { color: THEME.texteDoux, flex: 1 }]}>Toi seul vois cette page.</Text>
+        <Text style={[styleTexte(14), { color: THEME.texteDoux, flex: 1 }]}>Personne d’autre ne voit cette page.</Text>
       </View>
     </ScrollView>
   );
