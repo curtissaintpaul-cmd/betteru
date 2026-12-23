@@ -11,6 +11,7 @@ import { THEME } from '../../apparence/themes';
 import { useEquipe } from '../../donnees/equipe';
 import { useNotificationsEquipe } from '../../donnees/notificationsEquipe';
 import { BarreOnglets, type Onglet } from '../../ui/BarreOnglets';
+import { REGLAGE_ONGLETS, useOngletsPrets } from '../../ui/onglets';
 
 const ONGLETS: readonly Onglet[] = [
   { nom: 'aujourdhui', libelle: 'Aujourd’hui', icone: 'sun' },
@@ -26,10 +27,12 @@ const FOND = Platform.OS === 'web' ? THEME.fond : 'transparent';
 export default function Onglets() {
   useNotificationsEquipe(); // connecté : adresse de notification inscrite, notification touchée → l'écran concerné
   useFeteStatue();
+  const prets = useOngletsPrets();
   return (
     <Tabs
+      {...REGLAGE_ONGLETS}
       tabBar={(props) => <BarreOnglets {...props} onglets={ONGLETS} />}
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: FOND } }}
+      screenOptions={{ lazy: !prets, headerShown: false, sceneStyle: { backgroundColor: FOND } }}
     >
       <Tabs.Screen name="aujourdhui" />
       <Tabs.Screen name="semaine" />

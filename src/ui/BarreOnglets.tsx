@@ -10,8 +10,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { cubicBezier } from 'react-native-reanimated';
 import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 
-import { styleTexte } from '../apparence/polices';
+import { aLEchelle, styleTexte } from '../apparence/polices';
 import { THEME } from '../apparence/themes';
+import { Bulle } from './Bulle';
 import { useMouvementReduit } from './Defilement';
 import { Icone } from './Icone';
 import type { NomIcone } from './icones-tabler';
@@ -90,23 +91,11 @@ export function BarreOnglets({ state, navigateToTab, navigation, onglets }: Prop
     >
       <View style={styles.pousse} onLayout={(e) => setLargeur(e.nativeEvent.layout.width)}>
         <Verre rayon={HAUTEUR / 2} intensite={80} style={styles.barre}>
-          <Animated.View
-            style={[
-              styles.pastille,
-              {
-                width: pas,
-                opacity: rang < 0 || !largeur ? 0 : 1,
-                transform: [{ translateX: Math.max(0, rang) * pas }],
-                transitionProperty: ['transform', 'opacity'],
-                transitionDuration: reduit ? 0 : 350,
-                transitionTimingFunction: cubicBezier(0.32, 0.72, 0, 1),
-              },
-            ]}
-          />
+          <Bulle x={Math.max(0, rang) * pas} largeur={pas} bord={BORD} rayon={HAUTEUR / 2 - BORD} visible={rang >= 0 && largeur > 0} reduit={reduit} />
           {dansLaBarre.map((o) => (
             <Touchable key={o.cle} libelle={o.libelle} choisi={o.nom === ouvert} onPress={() => ouvrir(o)} style={styles.onglet}>
               <Icone nom={o.icone} couleur={THEME.texte} taille={22} epaisseur={2} />
-              <Text style={[styleTexte(11, true), { color: THEME.texte, lineHeight: 14 }]} numberOfLines={1}>{o.libelle}</Text>
+              <Text style={[styleTexte(11, true), { color: THEME.texte, lineHeight: aLEchelle(14) }]} numberOfLines={1}>{o.libelle}</Text>
             </Touchable>
           ))}
         </Verre>
@@ -127,7 +116,6 @@ const styles = StyleSheet.create({
   conteneur: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', gap: 9 },
   pousse: { flex: 1 },
   barre: { height: HAUTEUR, padding: BORD, flexDirection: 'row' },
-  pastille: { position: 'absolute', left: BORD, top: BORD, bottom: BORD, borderRadius: HAUTEUR / 2 - BORD, backgroundColor: THEME.surVerre, boxShadow: '0px 2px 8px rgba(12, 13, 16, 0.10)' },
   onglet: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
   rond: { width: HAUTEUR, height: HAUTEUR, alignItems: 'center', justifyContent: 'center' },
   rondOuvert: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: HAUTEUR / 2, backgroundColor: THEME.accent },

@@ -102,7 +102,7 @@ function MotGeant({ texte, plein, haut }: { texte: string; plein: number; haut: 
   const taille = Math.min((172 * w) / 393, (w - 24) / (LARGEUR * Math.max(1, texte.length)));
   const boite = styleTitre(taille).lineHeight as number;
   const mot = (couleur: typeof THEME.fond) => (
-    <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styleTitre(taille), { color: couleur, letterSpacing: SERRE * taille, paddingRight: -SERRE * taille }]}>
+    <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styleTitre(taille, true), { color: couleur, letterSpacing: SERRE * taille, paddingRight: -SERRE * taille }]}>
       {texte}
     </Text>
   );

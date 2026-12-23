@@ -52,6 +52,7 @@ import { Fondu } from '../../ui/Fondu';
 import { Icone } from '../../ui/Icone';
 import { dire } from '../../ui/MotBref';
 import { GLISSEMENT, RESSORT } from '../../ui/mouvement';
+import { useTeinteDuHaut } from '../../ui/teinteDuHaut';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 import { surAppareil } from '../../ui/appareil';
@@ -75,6 +76,7 @@ function semaineCourte(lundi: string): string {
 
 export default function OngletSemaine() {
   const marges = useSafeAreaInsets();
+  useTeinteDuHaut();
   const { width: largeur } = useWindowDimensions();
   const { pret, moi, validations } = useEtat();
   const { exercices } = useBibliotheque();

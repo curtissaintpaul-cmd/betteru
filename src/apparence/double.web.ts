@@ -28,13 +28,25 @@ const estNuit = (): boolean => (choix === 'auto' ? telephone.matches : choix ===
 // Le fond de la page et la barre de Safari : public/index.html les règle avant l'arrivée de l'app, sur le téléphone seul.
 const FOND = { jour: '#EEF0F3', nuit: '#101216' };
 
+// La couleur du haut de la page ouverte (voir ui/teinteDuHaut.web.ts) ; null : le fond de l'app.
+let haut: string | null = null;
+export function teindreLeHaut(couleur: string | null, photo = false): void {
+  page.style.setProperty('--fondu-haut', photo ? '1' : '0'); // le bandeau se fond dans la photo
+  if (couleur === haut) return;
+  haut = couleur;
+  peindre();
+}
+
 function peindre(): void {
   const fond = FOND[estNuit() ? 'nuit' : 'jour'];
   page.toggleAttribute('data-nuit', estNuit());
   page.style.colorScheme = estNuit() ? 'dark' : 'light'; // le clavier et les petits éléments de Safari suivent
   page.style.backgroundColor = fond;
   document.body.style.backgroundColor = fond;
-  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = fond; });
+  page.style.setProperty('--bandeau', haut ?? fond);
+  // Android colore la barre de l'heure avec cette balise, qui ne connaît pas les variables.
+  const simple = haut && !haut.startsWith('var(') ? haut : fond;
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => { m.content = simple; });
   abonnes.forEach((prevenir) => prevenir());
 }
 telephone.addEventListener('change', peindre);

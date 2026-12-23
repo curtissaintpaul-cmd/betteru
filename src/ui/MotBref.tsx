@@ -1,7 +1,7 @@
 // Un mot bref (« En forme, c'est noté ») qui sort de l'îlot noir de l'iPhone puis y rentre. Sur un iPhone sans îlot,
 // il descend du haut de l'écran. Un seul à la fois. Posé une fois dans app/_layout.tsx ; de partout : dire('…').
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, { cubicBezier, FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FullWindowOverlay } from 'react-native-screens';
@@ -38,7 +38,7 @@ export function MotBref() {
 function Bulle({ texte }: { texte: string }) {
   const marges = useSafeAreaInsets();
   const reduit = useMouvementReduit();
-  const ilot = marges.top >= 59; // iPhone 14 Pro et suivants ; en dessous, encoche ou pas d'îlot
+  const ilot = Platform.OS !== 'web' && marges.top >= 59; // iPhone 14 Pro et suivants ; en dessous, encoche ou pas d'îlot
   const haut = ilot ? (marges.top >= 62 ? 14 : 11) : marges.top + 6;
   const [taille, setTaille] = useState({ largeur: 0, hauteur: 0 });
   const [ouvert, setOuvert] = useState(false);

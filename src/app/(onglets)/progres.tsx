@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 
 import { STATUES_FIN } from '../../apparence/images';
-import { styleTexte, styleTitre } from '../../apparence/polices';
+import { aLEchelle, styleTexte, styleTitre } from '../../apparence/polices';
 import { encre, THEME, VERT } from '../../apparence/themes';
 import { useEtat } from '../../donnees/etat';
 import { useProgramme } from '../../donnees/programme';
@@ -38,6 +38,7 @@ import { useRemontee } from '../../ui/BarreOnglets';
 import { Carte } from '../../ui/Carte';
 import { useMouvementReduit } from '../../ui/Defilement';
 import { Icone } from '../../ui/Icone';
+import { useTeinteDuHaut } from '../../ui/teinteDuHaut';
 import { Touchable } from '../../ui/Touchable';
 import { surAppareil } from '../../ui/appareil';
 
@@ -45,6 +46,7 @@ const STATUE = 402;
 
 export default function OngletProgres() {
   const marges = useSafeAreaInsets();
+  useTeinteDuHaut();
   const { pret, moi, compte, validations } = useEtat();
   const historique = useHistoriqueOpenGym();
   const { programme } = useProgramme();
@@ -89,7 +91,7 @@ export default function OngletProgres() {
             <View accessible accessibilityLabel={`${bilan.faits} ${nom} sur ${bilan.prevus}`}>
               <Text style={[styleTitre(128), styles.geant]} numberOfLines={1} adjustsFontSizeToFit>
                 {bilan.faits}
-                <Text style={{ fontSize: 54, color: encre(0.32) }}> /{bilan.prevus}</Text>
+                <Text style={{ fontSize: aLEchelle(54), color: encre(0.32) }}> /{bilan.prevus}</Text>
               </Text>
               <Text style={[styleTexte(16, true), styles.legende]}>
                 {nom} {bilan.depuis ? `tenu${proche ? 'e' : ''}${bilan.faits > 1 ? 's' : ''} depuis le ${jourEnClair(bilan.depuis, null).split(' ').slice(1).join(' ')}` : 'cette semaine'}
@@ -228,7 +230,7 @@ const styles = StyleSheet.create({
   socle: { position: 'absolute', bottom: -4, left: -30 },
   menthe: { position: 'absolute', left: 0, bottom: 0, overflow: 'hidden' },
   dit: { width: 205, paddingLeft: 4, paddingTop: 44, paddingBottom: 20 },
-  geant: { color: THEME.texte, lineHeight: 132, marginLeft: -4 },
+  geant: { color: THEME.texte, lineHeight: aLEchelle(132), marginLeft: -4 },
   legende: { color: THEME.texte, maxWidth: 176 },
   semaines: { marginTop: 20, gap: 5 },
   semaine: { flexDirection: 'row', alignItems: 'center', gap: 5 },

@@ -136,7 +136,7 @@ export default function NoterPoids() {
             placeholderTextColor={THEME.texte}
             accessibilityLabel="Poids en kilos"
             allowFontScaling={false}
-            style={[poids ? { ...styleTitre(taille), lineHeight: undefined, width: largeur } : styleTitre(28), styles.champ]}
+            style={[poids ? { ...styleTitre(taille, true), lineHeight: undefined, width: largeur } : styleTitre(28), styles.champ]}
           />
           {poids !== '' && <Text style={[styleTexte(22, true), { color: THEME.texte, marginBottom: 12 }]}>kg</Text>}
         </View>

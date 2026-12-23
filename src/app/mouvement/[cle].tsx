@@ -9,7 +9,7 @@ import Animated, { cubicBezier } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
-import { styleTexte, styleTitre } from '../../apparence/polices';
+import { aLEchelle, styleTexte, styleTitre } from '../../apparence/polices';
 import { encre, MENTHE, THEME } from '../../apparence/themes';
 import { useEtat } from '../../donnees/etat';
 import { jourEnClair } from '../../regles/programme';
@@ -75,7 +75,7 @@ function Parcours({ mouvement: m, points }: { mouvement: Mouvement; points: read
       <View style={styles.dit} accessible accessibilityLiveRegion="polite">
         <Text style={[styleTitre(132), styles.geant]} numberOfLines={1} adjustsFontSizeToFit>
           {String(point.plusLourd).replace('.', ',')}
-          <Text style={{ fontSize: 26, letterSpacing: -0.4 }}> kg</Text>
+          <Text style={{ fontSize: aLEchelle(26), letterSpacing: -0.4 }}> kg</Text>
         </Text>
         <Text style={[styleTexte(16, true), styles.phrase]}>
           Le {jourEnClair(point.jour, null).split(' ').slice(1).join(' ')}, {evolution(points, i)}.
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   fermer: { position: 'absolute', top: 16, right: 16, zIndex: 1 },
   nom: { color: THEME.texte, marginTop: 72, paddingHorizontal: 20 },
   dit: { paddingHorizontal: 20, marginTop: 10 },
-  geant: { color: THEME.texte, lineHeight: 136, marginLeft: -5 },
+  geant: { color: THEME.texte, lineHeight: aLEchelle(136), marginLeft: -5 },
   phrase: { color: THEME.texteDoux, minHeight: 46 }, // toujours la place de deux lignes : la courbe ne saute pas
   courbe: { flex: 1, minHeight: 200, marginTop: 14 },
   repere: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 0 },

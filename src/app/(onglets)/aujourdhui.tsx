@@ -47,6 +47,7 @@ import { confirmer } from '../../ui/confirmer';
 import { Icone } from '../../ui/Icone';
 import { dire } from '../../ui/MotBref';
 import { ARRIVEE_TARDIVE, DUREE } from '../../ui/mouvement';
+import { photoDe } from '../../ui/SceneRelief';
 import { Touchable } from '../../ui/Touchable';
 import { surAppareil } from '../../ui/appareil';
 
@@ -172,6 +173,7 @@ export default function Aujourdhui() {
     <>
       <EcranFeuille
         defilement={defilement}
+        photo={photoDe(fiches[Math.min(actif, fiches.length - 1)].scene, moi.sexe)}
         rafraichir={<RefreshControl refreshing={actualisation} onRefresh={actualiser} tintColor={THEME.texteDoux} />}
         accueil={
           <PageAccueil

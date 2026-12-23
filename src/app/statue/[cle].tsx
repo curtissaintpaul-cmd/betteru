@@ -78,7 +78,7 @@ export default function EcranStatue() {
       {clair && <StatusBar style="dark" />}
       <View style={styles.mot} accessibilityElementsHidden>
         {lignes.map((l) => (
-          <Text key={l} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styleTitre(taille), { lineHeight: taille * 1.24, marginBottom: -taille * 0.26, color: clair ? JOUR.texte : encre(0.14) }]}>{l}</Text>
+          <Text key={l} allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styleTitre(taille, true), { lineHeight: taille * 1.24, marginBottom: -taille * 0.26, color: clair ? JOUR.texte : encre(0.14) }]}>{l}</Text>
         ))}
       </View>
       {hauteur > 0 && bas > 0 && (

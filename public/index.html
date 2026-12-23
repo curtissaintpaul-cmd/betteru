@@ -8,6 +8,10 @@
          interactive-widget : sur Android, le clavier pousse les boutons vers le haut au lieu de les cacher. -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>%WEB_TITLE%</title>
+    <!-- L'iPhone agrandit la page quand on touche un champ écrit petit : ce réglage l'en empêche (deux doigts agrandissent toujours) -->
+    <script>
+      if (/iPhone|iPad|iPod/.test(navigator.userAgent)) document.querySelector('meta[name=viewport]').content += ', maximum-scale=1';
+    </script>
     <!-- Site d'essai entre proches : pas dans les moteurs de recherche -->
     <meta name="robots" content="noindex, nofollow" />
     <!-- Clair ou sombre, comme le téléphone (la suite est dans src/apparence/double.web.ts) -->
@@ -97,6 +101,35 @@
         height: 100%;
         flex: 1;
       }
+      /* Sous l'heure, dans l'app installée : sans ce bandeau de couleur unie, l'iPhone (iOS 26 et plus) floute le haut de
+         l'app, titres compris. Sa taille vient de src/ui/Marges.web.tsx, sa couleur de src/ui/teinteDuHaut.web.ts. */
+      #bandeau {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: var(--hauteur-bandeau, 0);
+        z-index: 2;
+        background-color: var(--bandeau, #eef0f3);
+        transition: background-color 0.3s;
+      }
+      #bandeau::after {
+        content: '';
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        height: 14px;
+        background: linear-gradient(var(--bandeau, #eef0f3), transparent);
+        opacity: var(--fondu-haut, 0);
+        pointer-events: none;
+      }
+      [data-feuille] #bandeau {
+        background-color: color-mix(in srgb, var(--bandeau, #eef0f3), #0c0d10 18%);
+      }
+      [data-feuille] #bandeau::after {
+        opacity: 0;
+      }
       /* Le logo dès la première image, le temps que l'app se charge (1,5 s d'écran vide sur l'iPhone de Curtis).
          Même place que sur l'écran d'ouverture (src/app/bienvenue.tsx) ; ConseilInstallation.web.tsx le retire. */
       #demarrage {
@@ -122,6 +155,7 @@
   <body>
     <noscript>BetterU a besoin de JavaScript. Active-le dans les réglages de ton navigateur.</noscript>
     <div id="root"></div>
+    <div id="bandeau" aria-hidden="true"></div>
     <div id="demarrage" aria-hidden="true"><img src="/icones/logo.webp" alt="" /></div>
   </body>
 </html>

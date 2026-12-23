@@ -22,7 +22,8 @@ import { useMouvementReduit } from '../../ui/Defilement';
 import { Fermer } from '../../ui/Fermer';
 import { Icone } from '../../ui/Icone';
 import { Vignette } from '../../ui/Illustration';
-import { FondPose, PoseGrande, posesDe, useBoucle, useLot } from '../../ui/PoseGrande';
+import { FondPose, hautDuFond, PoseGrande, posesDe, useBoucle, useLot } from '../../ui/PoseGrande';
+import { useTeinteDuHaut } from '../../ui/teinteDuHaut';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 import { surAppareil } from '../../ui/appareil';
@@ -69,6 +70,7 @@ function ParMuscle({ zone, choisir, chercher: ouvrirRecherche }: { zone: Zone; c
   const liste = useMemo(() => exercicesDeLaZone(exercices, zone, MUSCLES_EXERCICE), [exercices, zone]);
 
   const sexe = moi?.sexe ?? 'homme';
+  useTeinteDuHaut(hautDuFond(posesDe(useLot(sexe), estDeDos(zone) ? EXERCICE_DE_DOS[zone] : null)));
   const { source, ratio, muscles } = CORPS[useLot(sexe)];
   const basPanneau = hautDeLaBarre(marges) + 10;
   const haut = marges.top + 12;

@@ -27,6 +27,7 @@ import type { NomIcone } from '../../ui/icones-tabler';
 import { dire } from '../../ui/MotBref';
 import { Points } from '../../ui/Points';
 import { Statue } from '../../ui/Statue';
+import { useTeinteDuHaut } from '../../ui/teinteDuHaut';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 
@@ -37,6 +38,7 @@ const STATUES_MAX = 8;
 
 export default function OngletEquipe() {
   const marges = useSafeAreaInsets();
+  useTeinteDuHaut();
   const { height } = useWindowDimensions();
   const { pret, compte } = useEtat();
   const { statut, equipe, autres, messages, actualiser, encourager } = useEquipe();

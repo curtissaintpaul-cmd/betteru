@@ -24,6 +24,8 @@ export type Scene = {
   libelle: string; // pour VoiceOver
 };
 
+export const photoDe = (scene: Scene, sexe: 'homme' | 'femme') => SCENES[scene.decor][scene.sexe ?? sexe].decor;
+
 const SERRE = -0.045; // lettres serrées ; rendu en marge à droite, sinon l'iPhone rogne la dernière lettre
 const TRAINE = { mot: 0.38, decor: 0.23 }; // part de la largeur dont un plan reste en arrière quand on change de jour
 
@@ -102,6 +104,16 @@ export function SceneRelief({ sexe, scenes, actif, onActif, panneau }: Props) {
     vise.current = actif;
     rail.current?.scrollTo({ x: actif * w, animated: !reduit && ecart === 1 }); // plus loin, les pages traversées sont vides
   }, [actif, w, reduit]);
+  // Safari peut oublier où en était une page cachée : on la remet sur le bon jour, sinon l'écran reste blanc (vu le 23/12).
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'web') return;
+      const replacer = () => rail.current?.scrollTo({ x: affiche.current * w, animated: false });
+      replacer();
+      const encore = setTimeout(replacer, 120);
+      return () => clearTimeout(encore);
+    }, [w]),
+  );
 
   return (
     <View style={styles.zone} onLayout={(e) => setH(e.nativeEvent.layout.height)}>
@@ -154,7 +166,7 @@ export function SceneFixe({ sexe, scene, remonte }: { sexe: 'homme' | 'femme'; s
   const { width: w } = useWindowDimensions();
   const [zero] = useState(() => ({ defilX: new Animated.Value(0), inclinaison: { x: new Animated.Value(0), y: new Animated.Value(0) } }));
   return (
-    <View style={[styles.fixe, { top: -remonte * (w / FORMAT_SCENE.largeur) }]}>
+    <View style={[styles.fixe, { top: -remonte * (w / FORMAT_SCENE.largeur) + (Platform.OS === 'web' ? 26 : 0) }]}>
       <Plans sexe={sexe} scene={scene} i={0} w={w} {...zero} reduit />
     </View>
   );
@@ -206,7 +218,7 @@ function Plans({ sexe, scene, i, w, defilX, inclinaison, reduit }: PropsPlans) {
         style={[styles.fondu, { top: taille.height * 0.5, height: taille.height * 0.56 }]}
       />
       <Animated.View style={[styles.mot, { top: (scene.mot.length > 3 ? motLong : mot) * echelle - tailleMot * 0.14, transform: bouge(TRAINE.mot, -14) }]}>
-        <Text numberOfLines={1} adjustsFontSizeToFit allowFontScaling={false} style={[styleTitre(tailleMot), { letterSpacing: SERRE * tailleMot, paddingRight: -SERRE * tailleMot, color: '#FFFFFF' }]}>
+        <Text numberOfLines={1} adjustsFontSizeToFit allowFontScaling={false} style={[styleTitre(tailleMot, true), { letterSpacing: SERRE * tailleMot, paddingRight: -SERRE * tailleMot, color: '#FFFFFF' }]}>
           {scene.mot}
         </Text>
       </Animated.View>

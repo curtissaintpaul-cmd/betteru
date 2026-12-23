@@ -22,6 +22,7 @@ import { useMouvementReduit } from './Defilement';
 import { Icone } from './Icone';
 import { Vignette } from './Illustration';
 import { SceneRelief, type Scene } from './SceneRelief';
+import { useTeinteDuHaut } from './teinteDuHaut';
 import { Touchable } from './Touchable';
 import { Verre } from './Verre';
 
@@ -34,13 +35,14 @@ type PropsFeuille = {
   defilement: Animated.Value;
   rafraichir?: ReactElement<RefreshControlProps>;
   accueil: ReactNode;
+  photo?: ImageSourcePropType; // ce qui passe sous l'heure (web : voir teinteDuHaut)
   children: ReactNode;
 };
 
 // Pour descendre à la suite depuis l'accueil (la flèche, la barre).
 const AllerALaSuite = createContext<() => void>(() => {});
 
-export function EcranFeuille({ defilement, rafraichir, accueil, children }: PropsFeuille) {
+export function EcranFeuille({ defilement, rafraichir, accueil, photo, children }: PropsFeuille) {
   const marges = useSafeAreaInsets();
   const [hauteur, setHauteur] = useState(0);
   const [hauteurFeuille, setHauteurFeuille] = useState(0);
@@ -51,6 +53,7 @@ export function EcranFeuille({ defilement, rafraichir, accueil, children }: Prop
   const remonter = () => defile.current?.scrollTo({ y: 0, animated: !reduit });
   useRemontee('aujourdhui', remonter);
   const [heureSombre, setHeureSombre] = useState(false); // la feuille claire est arrivée sous l'heure et la batterie
+  useTeinteDuHaut(null, heureSombre ? undefined : photo);
   // La feuille garde la hauteur de son contenu, comme une feuille iOS : courte, elle s'arrête plus bas et laisse voir le
   // haut de l'accueil (reculé, flouté) plutôt qu'un grand vide sous « Ta journée » (retour de Curtis, 08/12).
   const course = Math.min(hauteur, hauteurFeuille || hauteur);

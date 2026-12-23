@@ -95,7 +95,7 @@ export default function NoterCourse() {
         placeholderTextColor={encre(0.22)}
         accessibilityLabel={libelle}
         allowFontScaling={false}
-        style={[{ ...styleTitre(44), lineHeight: undefined }, styles.nombre]}
+        style={[{ ...styleTitre(44, true), lineHeight: undefined }, styles.nombre]}
       />
       <Text style={[styleTexte(16, true), styles.unite]}>{unite}</Text>
     </View>

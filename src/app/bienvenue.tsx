@@ -40,6 +40,7 @@ import { Empreinte } from '../ui/bienvenue/Empreinte';
 import { Regle } from '../ui/bienvenue/Regle';
 import { cleAvatar, DuoFigures, Fantome, FILMS, ICONE_APP, MENTHE, monter, Scene, Statue, useMouvementReduit } from '../ui/bienvenue/Statue';
 import { arrivee } from '../ui/mouvement';
+import { useTeinteDuHaut } from '../ui/teinteDuHaut';
 import { Touchable } from '../ui/Touchable';
 import { Verre } from '../ui/Verre';
 import { surAppareil } from '../ui/appareil';
@@ -92,6 +93,7 @@ export default function Bienvenue() {
   const f = flux(r);
   const e: Etape = f[Math.min(pos, f.length - 1)];
   const bas = Math.max(22, marges.bottom);
+  useTeinteDuHaut();
 
   const maj = (champ: Partial<Reponses>) => setR((avant) => ({ ...avant, ...champ }));
   const suivant = () => setPos((p) => p + 1);

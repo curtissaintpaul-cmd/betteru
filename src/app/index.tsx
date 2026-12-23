@@ -20,10 +20,12 @@ import { styleTexte, styleTitre } from '../apparence/polices';
 import { THEME, useNuit } from '../apparence/themes';
 import { useEtat } from '../donnees/etat';
 import { ContourIrise } from '../ui/ContourIrise';
+import { useScenesDavance } from '../ui/davance';
 import { Masque } from '../ui/Masque';
 import { arrivee } from '../ui/mouvement';
 import { PanneauCode } from '../ui/PanneauCode';
 import { Retrouver } from '../ui/Retrouver';
+import { useTeinteDuHaut } from '../ui/teinteDuHaut';
 import { Touchable } from '../ui/Touchable';
 
 const RAYON_VITRE = 36;
@@ -38,6 +40,8 @@ export default function Accueil() {
   const [choisi, setChoisi] = useState<Profil | null>(null);
   const nuit = useNuit();
   const hauteurAffichee = Math.round(ecran.width * fond.proportion);
+  useTeinteDuHaut(null, fond.source);
+  useScenesDavance(moi?.sexe, moi?.sport);
 
   // Personne de connecté → le parcours d'accueil ; un proche → son accueil s'il n'est pas fini, sinon Aujourd'hui.
   if (pret && !compte && connexion !== '1') return <Redirect href="/bienvenue" />;

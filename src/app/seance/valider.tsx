@@ -18,6 +18,7 @@ import { useMouvementReduit } from '../../ui/Defilement';
 import { Icone } from '../../ui/Icone';
 import { dire } from '../../ui/MotBref';
 import { COURBE_RN } from '../../ui/mouvement';
+import { useTeinteDuHaut } from '../../ui/teinteDuHaut';
 import { Touchable } from '../../ui/Touchable';
 import { revenir } from '../../ui/revenir';
 import { surAppareil } from '../../ui/appareil';
@@ -50,6 +51,7 @@ export default function FinDeSeance() {
   // La statue tient entre le haut de l'écran et le texte ; le mot passe derrière ses épaules.
   const hauteur = Math.max(0, h - bas - haut - 6);
   const tailleMot = Math.min(150, w * 0.29); // d'un bord à l'autre
+  useTeinteDuHaut(MENTHE);
   const complet = !envoi && (!souci || problemes.length > 0);
 
   const repondre = async (ressenti: Ressenti) => {
@@ -64,7 +66,7 @@ export default function FinDeSeance() {
       />
       {hauteur > 160 && (
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: monte.interpolate({ inputRange: [0, 0.45, 1], outputRange: [0, 0, 1] }) }]} pointerEvents="none">
-          <Text allowFontScaling={false} numberOfLines={1} ellipsizeMode="clip" style={[styleTitre(tailleMot), styles.mot, { top: haut + hauteur * 0.16, letterSpacing: -0.04 * tailleMot, paddingRight: 0.04 * tailleMot }]} accessibilityElementsHidden>{arretee ? 'REPOS' : 'BRAVO'}</Text>
+          <Text allowFontScaling={false} numberOfLines={1} ellipsizeMode="clip" style={[styleTitre(tailleMot, true), styles.mot, { top: haut + hauteur * 0.16, letterSpacing: -0.04 * tailleMot, paddingRight: 0.04 * tailleMot }]} accessibilityElementsHidden>{arretee ? 'REPOS' : 'BRAVO'}</Text>
           <View style={[styles.socle, { top: haut + hauteur - 6 }]} />
           <Image source={statue.source} style={{ position: 'absolute', top: haut, height: hauteur, width: hauteur * statue.ratio, left: (w - hauteur * statue.ratio) / 2 }} />
         </Animated.View>

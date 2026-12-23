@@ -11,7 +11,7 @@ import { ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollVie
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { decorDeSalle } from '../../apparence/affiches';
+import { decorDeSalle, SCENES } from '../../apparence/affiches';
 import { MUSCLES_EXERCICE } from '../../apparence/muscles';
 import { styleTexte, styleTitre } from '../../apparence/polices';
 import { encre, FORME_DE_COULEUR, FORMES, MENTHE, SUR_MENTHE, THEME } from '../../apparence/themes';
@@ -33,6 +33,7 @@ import { Vignette } from '../../ui/Illustration';
 import { dire } from '../../ui/MotBref';
 import { Repos } from '../../ui/Repos';
 import { SceneFixe } from '../../ui/SceneRelief';
+import { useTeinteDuHaut } from '../../ui/teinteDuHaut';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 import { revenir } from '../../ui/revenir';
@@ -53,6 +54,7 @@ export default function EcranSeance() {
   const { seance, complete, adaptation, duJour, aujourdhui, cle, brouillon, modifier, blocs, total, retires, deroule, prudentSansBibliotheque, notee } = useSeanceEnCours(id);
   const { valider, envoi, erreur } = useValider(seance, cle, brouillon);
   const [heureSombre, setHeureSombre] = useState(false); // la page claire est arrivée sous l'heure et la batterie
+  useTeinteDuHaut(null, heureSombre ? undefined : SCENES[decorDeSalle(moi?.sport)][moi?.sexe ?? 'homme'].decor);
   const [pasFaite, setPasFaite] = useState(false);
   const page = useRef<ScrollViewInstance>(null);
 

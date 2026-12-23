@@ -6,6 +6,8 @@ import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
 import type { TextStyle } from 'react-native';
 
+import { ECHELLE } from './echelle';
+
 const TITRE = 'Aileron-Heavy';
 const TEXTE = { normal: 'Manrope_500Medium', fort: 'Manrope_700Bold' };
 
@@ -35,19 +37,24 @@ export function useChargerPolices(): boolean {
 }
 
 // Grand texte : interlettrage resserré et interligne serré, qui grandissent avec la taille.
-export function styleTitre(taille: number): TextStyle {
+// `fixe` : ce texte ne suit pas le réglage de taille du téléphone (avec `allowFontScaling={false}` sur le <Text>).
+export function styleTitre(taille: number, fixe = false): TextStyle {
+  const e = fixe ? 1 : ECHELLE;
   return {
     fontFamily: TITRE,
-    fontSize: taille,
-    lineHeight: Math.round(taille * 1.08),
-    letterSpacing: -0.025 * taille,
+    fontSize: taille * e,
+    lineHeight: Math.round(taille * 1.08) * e,
+    letterSpacing: -0.025 * taille * e,
   };
 }
 
 export function styleTexte(taille: number, fort = false): TextStyle {
   return {
     fontFamily: fort ? TEXTE.fort : TEXTE.normal,
-    fontSize: taille,
-    lineHeight: Math.round(taille * 1.4),
+    fontSize: taille * ECHELLE,
+    lineHeight: Math.round(taille * 1.4) * ECHELLE,
   };
 }
+
+// Une taille écrite à la main, sans passer par les deux styles au-dessus.
+export const aLEchelle = (taille: number): number => taille * ECHELLE;

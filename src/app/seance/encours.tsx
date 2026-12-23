@@ -43,7 +43,8 @@ import { Icone } from '../../ui/Icone';
 import { Vignette } from '../../ui/Illustration';
 import { dire } from '../../ui/MotBref';
 import { COURBE_RN } from '../../ui/mouvement';
-import { FondPose, PoseGrande, posesDe, PosesDAvance, useBoucle, useLot } from '../../ui/PoseGrande';
+import { FondPose, hautDuFond, PoseGrande, posesDe, PosesDAvance, useBoucle, useLot } from '../../ui/PoseGrande';
+import { useTeinteDuHaut } from '../../ui/teinteDuHaut';
 import { Touchable } from '../../ui/Touchable';
 import { Variantes } from '../../ui/Variantes';
 import { Verre } from '../../ui/Verre';
@@ -83,6 +84,7 @@ export default function EnCours() {
   const lot = useLot(moi?.sexe ?? 'homme');
   const poses = useMemo(() => posesDe(lot, vu?.exercice.numero ?? null), [lot, vu?.exercice.numero]);
   const opacites = useBoucle(poses.length, reduit);
+  useTeinteDuHaut(hautDuFond(poses));
 
   const suite = etape && suivante(deroule, etape, faites);
   const autre = etape && autreExercice(deroule, etape, faites);
@@ -277,7 +279,7 @@ export default function EnCours() {
             <View style={styles.dose} accessible accessibilityLabel={exercice.volume ?? undefined}>
               {grand ? (
                 <>
-                  <Text allowFontScaling={false} style={[styleTitre(tailleDose(grand.chiffre)), { color: THEME.texte, lineHeight: undefined, marginBottom: -tailleDose(grand.chiffre) * 0.16 }]}>{grand.chiffre}</Text>
+                  <Text allowFontScaling={false} style={[styleTitre(tailleDose(grand.chiffre), true), { color: THEME.texte, lineHeight: undefined, marginBottom: -tailleDose(grand.chiffre) * 0.16 }]}>{grand.chiffre}</Text>
                   <Text style={[styleTexte(15, true), { color: THEME.texte, flex: 1 }]}>{grand.unite}</Text>
                 </>
               ) : exercice.volume ? (

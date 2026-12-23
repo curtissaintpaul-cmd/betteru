@@ -2,8 +2,9 @@
 // (refonte du 22/12). « Réduire les animations » : la première pose, immobile ; toutes les étapes restent dans la fiche.
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useState } from 'react';
-import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Image, StyleSheet, View, type ColorValue } from 'react-native';
 
+import { double } from '../apparence/double';
 import { POSES, type Pose } from '../apparence/poses';
 import { useNuit } from '../apparence/themes';
 
@@ -50,6 +51,9 @@ function place(pose: Pose, c: Cadre) {
   const hauteur = largeur * pose.proportion;
   return { width: largeur, height: hauteur, left: (c.largeur - largeur) / 2, top: c.haut + (c.hauteur - hauteur) / 2 };
 }
+
+// La couleur de ce fond tout en haut de l'écran.
+export const hautDuFond = (poses: readonly Pose[]): ColorValue => poses[0]?.fond[0] ?? double(SANS_POSE.jour[0], SANS_POSE.nuit[0]);
 
 export function FondPose({ poses, opacites, cadre }: { poses: readonly Pose[]; opacites: readonly Animated.AnimatedInterpolation<number>[]; cadre: Cadre }) {
   const nuit = useNuit();
