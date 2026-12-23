@@ -14,6 +14,7 @@ import { Fermer } from '../ui/Fermer';
 import { dire } from '../ui/MotBref';
 import { Touchable } from '../ui/Touchable';
 import { revenir } from '../ui/revenir';
+import { surAppareil } from '../ui/appareil';
 
 export default function CodePerso() {
   const marges = useSafeAreaInsets();
@@ -42,7 +43,7 @@ export default function CodePerso() {
     setEnvoi(false);
     if (!resultat.ok) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      return setMessage(resultat.probleme === 'reseau' ? 'Pas de réseau. Réessaie quand l’iPhone est connecté.' : 'Ton code n’est pas enregistré. Réessaie dans un instant.');
+      return setMessage(resultat.probleme === 'reseau' ? surAppareil('Pas de réseau. Réessaie quand l’iPhone est connecté.') : 'Ton code n’est pas enregistré. Réessaie dans un instant.');
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     revenir('/profil');
@@ -56,7 +57,7 @@ export default function CodePerso() {
         <Fermer libelle="Fermer sans enregistrer" onPress={() => revenir('/profil')} />
       </View>
       <Text style={[styleTexte(16), { color: THEME.texteDoux, marginTop: 8 }]}>
-        {premier ? 'Garde-le bien : personne ne pourra le retrouver.' : `6 chiffres ou plus. Avec ton prénom, ${moi?.prenom ?? ''}, il te rend ton compte sur un autre iPhone.`}
+        {premier ? 'Garde-le bien : personne ne pourra le retrouver.' : surAppareil(`6 chiffres ou plus. Avec ton prénom, ${moi?.prenom ?? ''}, il te rend ton compte sur un autre iPhone.`)}
       </Text>
       <Carte style={styles.carte}>
         <TextInput

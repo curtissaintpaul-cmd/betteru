@@ -29,6 +29,7 @@ import { LienStrava } from '../ui/LienStrava';
 import { SceneRelief, type Scene } from '../ui/SceneRelief';
 import { Touchable } from '../ui/Touchable';
 import { Verre } from '../ui/Verre';
+import { surAppareil } from '../ui/appareil';
 
 const TRAIT = encre(0.12);
 const STRAVA_PRET = false; // à remettre à true quand la fonction Supabase « strava » sera en ligne : d'ici là, le bouton mène à une erreur
@@ -77,7 +78,7 @@ export default function PageProfil() {
     if (cleSante) lireReglage(cleSante).then((s) => setSante(!!s)).catch(() => undefined);
   }, [cleSante]);
   const effacerSante = async () => {
-    if (!cleSante || !(await confirmer('Effacer tes infos santé ?', 'Gênes, âge, taille et poids disparaissent de cet iPhone. Ton programme ne change pas.', 'Effacer'))) return;
+    if (!cleSante || !(await confirmer('Effacer tes infos santé ?', surAppareil('Gênes, âge, taille et poids disparaissent de cet iPhone. Ton programme ne change pas.'), 'Effacer'))) return;
     await effacerReglage(cleSante);
     setSante(false);
   };
@@ -153,7 +154,7 @@ export default function PageProfil() {
 
           <Carte style={[styles.carte, { paddingVertical: 16 }]}>
             <Text style={[styleTexte(16, true), { color: THEME.texte }]}>Apparence</Text>
-            <Text style={[styleTexte(14), { color: THEME.texteDoux, marginBottom: 12 }]}>Auto suit le réglage de ton iPhone</Text>
+            <Text style={[styleTexte(14), { color: THEME.texteDoux, marginBottom: 12 }]}>{surAppareil('Auto suit le réglage de ton iPhone')}</Text>
             <Choix
               question="Apparence"
               options={APPARENCES}

@@ -22,6 +22,7 @@ import { EtapesExercice, Vignette } from '../../ui/Illustration';
 import { FondPose, PoseGrande, posesDe, useBoucle, useLot } from '../../ui/PoseGrande';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
+import { surAppareil } from '../../ui/appareil';
 
 const AVERTISSEMENT = THEME.alerte;
 const APERCU = 34; // ce qui dépasse de la suite, en bas : on voit qu'on peut descendre
@@ -48,7 +49,7 @@ export default function FicheExercice() {
       bibliotheque.statut === 'chargement'
         ? 'Ouverture de la bibliothèque…'
         : bibliotheque.statut === 'indisponible'
-          ? 'La bibliothèque n’est pas encore sur cet iPhone. Elle arrive à la première ouverture avec du réseau.'
+          ? surAppareil('La bibliothèque n’est pas encore sur cet iPhone. Elle arrive à la première ouverture avec du réseau.')
           : 'Cette fiche n’est pas proposée sur ton profil.';
     // `key` : le navigateur ne mesure une vue qu'à sa création ; sans elle, l'écran suivant reste vide.
     return (

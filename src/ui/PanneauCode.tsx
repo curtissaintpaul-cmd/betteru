@@ -18,6 +18,7 @@ import { useEtat } from '../donnees/etat';
 import { codeValide, LONGUEUR_MAX, nettoyerSaisie } from '../regles/code';
 import { COURBE, DUREE } from './mouvement';
 import { Touchable } from './Touchable';
+import { surAppareil } from './appareil';
 
 // Simple fondu : la vitre change de contenu sur place (un glissement en plus la faisait sauter).
 const FONDU = FadeIn.duration(DUREE.normale).easing(COURBE);
@@ -101,7 +102,7 @@ export function PanneauCode({ profil, onEntre, onAnnuler }: Props) {
         setMessage(`${profil} a déjà un code : tape-le.`);
         break;
       case 'reseau':
-        setMessage('Pas de réseau. Réessaie quand l’iPhone est connecté.');
+        setMessage(surAppareil('Pas de réseau. Réessaie quand l’iPhone est connecté.'));
         break;
       case 'trop-d-essais':
         setMessage('Trop d’essais d’affilée. Attends quelques minutes.');
@@ -198,12 +199,12 @@ const TEXTES: Record<Etape, (profil: Profil) => { titre: string; aide: string; b
   verification: (profil) => ({ titre: profil, aide: 'Un instant…', bouton: '' }),
   'hors-ligne': () => ({
     titre: 'Pas de réseau',
-    aide: 'Il en faut pour taper un code la première fois sur cet iPhone.',
+    aide: surAppareil('Il en faut pour taper un code la première fois sur cet iPhone.'),
     bouton: 'Réessayer',
   }),
   choisir: () => ({
     titre: 'Choisis ton code',
-    aide: '6 chiffres ou plus. Tu ne le taperas qu’une fois sur cet iPhone.',
+    aide: surAppareil('6 chiffres ou plus. Tu ne le taperas qu’une fois sur cet iPhone.'),
     bouton: 'Continuer',
   }),
   confirmer: () => ({
@@ -213,7 +214,7 @@ const TEXTES: Record<Etape, (profil: Profil) => { titre: string; aide: string; b
   }),
   taper: (profil) => ({
     titre: `Code de ${profil}`,
-    aide: 'Une seule fois sur cet iPhone, ensuite il s’en souvient.',
+    aide: surAppareil('Une seule fois sur cet iPhone, ensuite il s’en souvient.'),
     bouton: 'Entrer',
   }),
 };

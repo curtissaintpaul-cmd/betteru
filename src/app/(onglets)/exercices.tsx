@@ -25,6 +25,7 @@ import { Vignette } from '../../ui/Illustration';
 import { FondPose, PoseGrande, posesDe, useBoucle, useLot } from '../../ui/PoseGrande';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
+import { surAppareil } from '../../ui/appareil';
 
 const AVERTISSEMENT = THEME.alerte;
 const PANNEAU = 162;
@@ -54,7 +55,7 @@ export default function Exercices() {
 function useVide() {
   const { statut, exercices } = useBibliotheque();
   if (statut === 'chargement') return 'Ouverture de la bibliothèque…';
-  if (statut === 'indisponible') return 'La bibliothèque n’est pas encore sur cet iPhone. Elle arrive à la première ouverture avec du réseau.';
+  if (statut === 'indisponible') return surAppareil('La bibliothèque n’est pas encore sur cet iPhone. Elle arrive à la première ouverture avec du réseau.');
   return exercices.length === 0 ? 'La bibliothèque est vide pour l’instant.' : null;
 }
 
@@ -254,7 +255,7 @@ function ParNom({ fermer }: { fermer: () => void }) {
         ListFooterComponent={
           recueLe ? (
             <Text style={[styleTexte(13), styles.recue]}>
-              {actualisation === 'echec' ? 'Pas de réseau : version gardée sur l’iPhone.\n' : ''}
+              {actualisation === 'echec' ? surAppareil('Pas de réseau : version gardée sur l’iPhone.\n') : ''}
               {exercices.length} fiches, reçues le {new Date(recueLe).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
             </Text>
           ) : undefined

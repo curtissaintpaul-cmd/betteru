@@ -20,6 +20,7 @@ import { dire } from '../../ui/MotBref';
 import { COURBE_RN } from '../../ui/mouvement';
 import { Touchable } from '../../ui/Touchable';
 import { revenir } from '../../ui/revenir';
+import { surAppareil } from '../../ui/appareil';
 
 export default function FinDeSeance() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -106,7 +107,7 @@ export default function FinDeSeance() {
             </Touchable>
           ))}
         </View>
-        {erreur && <Text accessibilityLiveRegion="polite" style={[styleTexte(15, true), styles.centre, { marginTop: 10 }]}>Pas réussi à l’enregistrer sur l’iPhone. Réessaie.</Text>}
+        {erreur && <Text accessibilityLiveRegion="polite" style={[styleTexte(15, true), styles.centre, { marginTop: 10 }]}>{surAppareil('Pas réussi à l’enregistrer sur l’iPhone. Réessaie.')}</Text>}
         <Touchable libelle={souci ? 'Finalement, tout allait bien' : 'Quelque chose n’a pas été'} onPress={() => setSouci(!souci)} style={styles.lien}>
           <Text style={[styleTexte(15, true), { color: JOUR.texte }]}>{souci ? 'Finalement, tout allait bien' : 'Quelque chose n’a pas été'}</Text>
         </Touchable>

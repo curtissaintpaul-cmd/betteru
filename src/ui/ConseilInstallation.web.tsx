@@ -290,24 +290,34 @@ function PourDeVrai({ ou, onRevoir, onAutre, onContinuer }: { ou: Depart; onRevo
   );
 }
 
-function AutreAppli({ onContinuer }: { onContinuer: () => void }) {
+function CopierLien({ discret = false }: { discret?: boolean }) {
   const [copie, setCopie] = useState(false);
   const copier = () => {
     void navigator.clipboard?.writeText(window.location.origin).then(() => setCopie(true)).catch(() => undefined);
   };
+  return <Bouton titre={copie ? 'Lien copié' : 'Copier le lien'} discret={discret} onPress={copier} />;
+}
+
+function AutreAppli({ onContinuer }: { onContinuer: () => void }) {
+  const cible = /Android/.test(navigator.userAgent) ? 'Chrome' : 'Safari';
   return (
     <Page
-      titre="Ouvre d’abord BetterU dans Safari"
+      titre={`Ouvre d’abord BetterU dans ${cible}`}
       sous="Ici, tu es dans le navigateur d’une autre app : il ne sait pas installer BetterU."
-      bas={<><Bouton titre={copie ? 'Lien copié' : 'Copier le lien'} onPress={copier} /><Lien titre="Continuer ici" onPress={onContinuer} /></>}
+      bas={<><CopierLien /><Lien titre="Continuer ici" onPress={onContinuer} /></>}
     >
       <Image source={LOGO} style={styles.logoSeul} />
-      <Text style={[styleTexte(16, true), styles.consigne]}>Copie le lien, ouvre Safari, colle-le dans la barre d’adresse. La suite t’attend là-bas.</Text>
+      <Text style={[styleTexte(16, true), styles.consigne]}>{`Copie le lien, ouvre ${cible}, colle-le dans la barre d’adresse. La suite t’attend là-bas.`}</Text>
     </Page>
   );
 }
 
+// Le navigateur de Samsung ne propose plus toujours l'installation : son menu est en bas, et Chrome reste le plus simple.
 function Android({ onContinuer }: { onContinuer: () => void }) {
+  const samsung = /SamsungBrowser/.test(navigator.userAgent);
+  const aLaMain = samsung
+    ? 'Copie le lien, ouvre Chrome et colle-le dans la barre d’adresse : un seul bouton installera BetterU.'
+    : 'Touche le menu ⋮ en haut à droite, puis « Installer » ou « Ajouter à l’écran d’accueil ».';
   const [prete, setPrete] = useState(invitation !== null);
   useEffect(() => {
     const prevenir = () => setPrete(true);
@@ -320,10 +330,10 @@ function Android({ onContinuer }: { onContinuer: () => void }) {
     <Page
       titre="Mets BetterU sur ton écran d’accueil"
       sous="Tu entreras ton code dans l’app."
-      bas={<>{prete && <Bouton titre="Installer BetterU" onPress={() => { void invitation?.prompt(); }} />}<Lien titre="Continuer ici" onPress={onContinuer} /></>}
+      bas={<>{prete && <Bouton titre="Installer BetterU" onPress={() => { void invitation?.prompt(); }} />}{!prete && samsung && <CopierLien />}<Lien titre="Continuer ici" onPress={onContinuer} /></>}
     >
       <Image source={LOGO} style={styles.logoSeul} />
-      <Text style={[styleTexte(16, true), styles.consigne]}>{prete ? 'Un seul bouton à toucher, puis ouvre BetterU avec sa nouvelle icône.' : 'Touche le menu ⋮ en haut à droite, puis « Installer » ou « Ajouter à l’écran d’accueil ».'}</Text>
+      <Text style={[styleTexte(16, true), styles.consigne]}>{prete ? 'Un seul bouton à toucher, puis ouvre BetterU avec sa nouvelle icône.' : aLaMain}</Text>
     </Page>
   );
 }

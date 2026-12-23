@@ -20,6 +20,7 @@ import { Fermer } from '../../ui/Fermer';
 import { dire } from '../../ui/MotBref';
 import { Touchable } from '../../ui/Touchable';
 import { revenir } from '../../ui/revenir';
+import { surAppareil } from '../../ui/appareil';
 
 const NOTES_MAX = 1000; // la même limite que la base
 const PASSEE = [
@@ -186,7 +187,7 @@ export default function NoterCourse() {
           </Touchable>
         </>
       )}
-      {erreur && <Text accessibilityLiveRegion="polite" style={[styleTexte(15, true), { color: THEME.texte, textAlign: 'center', marginTop: 10 }]}>Pas réussi à l’enregistrer sur l’iPhone. Réessaie.</Text>}
+      {erreur && <Text accessibilityLiveRegion="polite" style={[styleTexte(15, true), { color: THEME.texte, textAlign: 'center', marginTop: 10 }]}>{surAppareil('Pas réussi à l’enregistrer sur l’iPhone. Réessaie.')}</Text>}
       <Touchable libelle={pasFaite ? 'Finalement, je l’ai faite' : 'Je ne l’ai pas faite'} onPress={() => setPasFaite(!pasFaite)} style={styles.lien}>
         <Text style={[styleTexte(15, true), { color: THEME.texteDoux }]}>{pasFaite ? 'Finalement, je l’ai faite' : 'Je ne l’ai pas faite'}</Text>
       </Touchable>

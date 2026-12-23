@@ -4,7 +4,7 @@
 // - Safari plus ancien : le bouton Partager est en bas, au milieu ;
 // - iPad et Chrome sur iPhone : il est en haut à droite ;
 // - une page ouverte dans Instagram, Messenger… ne sait pas installer : il faut d'abord Safari ;
-// - Android : Chrome installe tout seul, avec un bouton.
+// - Android : Chrome installe tout seul, avec un bouton. Sinon, un menu, rangé ailleurs dans le navigateur de Samsung.
 // Chacun peut aussi déplacer la barre dans les réglages de Safari : d'où CHOIX, quand le bouton annoncé n'est pas là.
 export type Depart = 'traits' | 'menu' | 'barre' | 'haut';
 export type Chemin = Depart | 'autre' | 'android';
@@ -13,7 +13,7 @@ export type Geste = 'traits' | 'menu' | 'barre' | 'haut' | 'partager' | 'plus' |
 const APPLIS = /FBAN|FBAV|Instagram|Messenger|Snapchat|TikTok|musical_ly|Bytedance|LinkedInApp|GSA\/|FxiOS|EdgiOS|OPiOS|DuckDuckGo/;
 
 export function cheminPour(navigateur: string, tactile: boolean): Chemin | null {
-  if (/Android/.test(navigateur)) return 'android';
+  if (/Android/.test(navigateur)) return APPLIS.test(navigateur) || /; wv\)/.test(navigateur) ? 'autre' : 'android'; // wv : page ouverte dans une app
   const ipad = /iPad/.test(navigateur) || (/Macintosh/.test(navigateur) && tactile); // un iPad se présente comme un Mac
   if (!ipad && !/iPhone|iPod/.test(navigateur)) return null; // un ordinateur
   if (APPLIS.test(navigateur)) return 'autre';

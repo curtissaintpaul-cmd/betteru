@@ -36,6 +36,7 @@ import { SceneFixe } from '../../ui/SceneRelief';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 import { revenir } from '../../ui/revenir';
+import { surAppareil } from '../../ui/appareil';
 
 const ALERTE = THEME.alerte;
 const HAUT = 330; // la scène, pour un écran de 393 de large
@@ -206,7 +207,7 @@ export default function EcranSeance() {
                   )}
                 </View>
               )}
-              {erreur && <Text style={[styleTexte(14, true), { color: THEME.texte, marginTop: 8 }]}>Pas réussi à l’enregistrer sur l’iPhone. Réessaie.</Text>}
+              {erreur && <Text style={[styleTexte(14, true), { color: THEME.texte, marginTop: 8 }]}>{surAppareil('Pas réussi à l’enregistrer sur l’iPhone. Réessaie.')}</Text>}
             </View>
           )}
         </View>

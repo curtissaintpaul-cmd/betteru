@@ -39,6 +39,7 @@ import { Carte } from '../../ui/Carte';
 import { useMouvementReduit } from '../../ui/Defilement';
 import { Icone } from '../../ui/Icone';
 import { Touchable } from '../../ui/Touchable';
+import { surAppareil } from '../../ui/appareil';
 
 const STATUE = 402;
 
@@ -114,7 +115,7 @@ export default function OngletProgres() {
       {historique.statut === 'hors-ligne' && (
         <View style={styles.note}>
           <Icone nom="cloud-off" couleur={THEME.texteDoux} taille={18} />
-          <Text style={[styleTexte(14), { color: THEME.texteDoux, flex: 1 }]}>Pas de réseau : voici ce que l’iPhone avait gardé.</Text>
+          <Text style={[styleTexte(14), { color: THEME.texteDoux, flex: 1 }]}>{surAppareil('Pas de réseau : voici ce que l’iPhone avait gardé.')}</Text>
         </View>
       )}
 

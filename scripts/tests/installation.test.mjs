@@ -17,6 +17,8 @@ test('chaque navigateur reçoit son chemin', () => {
   assert.equal(cheminPour(`${IPHONE} Mobile/15E148 Instagram 400.0`, true), 'autre');
   assert.equal(cheminPour(`${IPHONE} Mobile/15E148 [FBAN/FBIOS;FBAV/500.0]`, true), 'autre');
   assert.equal(cheminPour('Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 Chrome/143.0 Mobile Safari/537.36', true), 'android');
+  assert.equal(cheminPour('Mozilla/5.0 (Linux; Android 16; SM-S921B; wv) AppleWebKit/537.36 Version/4.0 Chrome/143.0 Mobile Safari/537.36 [FB_IAB/Orca-Android;FBAV/500.0]', true), 'autre');
+  assert.equal(cheminPour('Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 SamsungBrowser/29.0 Chrome/136.0 Mobile Safari/537.36', true), 'android');
 });
 
 test('chaque chemin finit par l’ajout, et chaque geste a sa consigne', () => {

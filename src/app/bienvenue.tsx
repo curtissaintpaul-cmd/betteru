@@ -42,6 +42,8 @@ import { cleAvatar, DuoFigures, Fantome, FILMS, ICONE_APP, MENTHE, monter, Scene
 import { arrivee } from '../ui/mouvement';
 import { Touchable } from '../ui/Touchable';
 import { Verre } from '../ui/Verre';
+import { surAppareil } from '../ui/appareil';
+import { useRetourAndroid } from '../ui/retourAndroid';
 
 const MARQUE = 'BetterU';
 const HOTE = 'Curtis';
@@ -94,6 +96,7 @@ export default function Bienvenue() {
   const maj = (champ: Partial<Reponses>) => setR((avant) => ({ ...avant, ...champ }));
   const suivant = () => setPos((p) => p + 1);
   const retour = () => setPos((p) => Math.max(0, p - 1));
+  useRetourAndroid(pos > 1 && e !== 'eveil', pos, retour); // au tout début et à la fin, il garde son rôle normal
 
   useEffect(() => {
     const cible = e === 'eveil' ? 100 : e === 'apparition' ? 0 : hauteurLumiere(r, pos);
@@ -268,7 +271,7 @@ export default function Bienvenue() {
         <Milieu>
           <Entete icone={I.bouclier} titre="Tes infos santé restent sur ce téléphone" sous="Gênes, âge, taille et poids servent seulement à adapter tes séances." />
           <Carte rang={1} style={styles.liste}>
-            <Ligne ico={<Ico d={I.tel} />} titre="Gardées sur cet iPhone" sous="Seul un oui ou non « une gêne » part, pour te donner des exercices plus doux." />
+            <Ligne ico={<Ico d={I.tel} />} titre={surAppareil('Gardées sur cet iPhone')} sous="Seul un oui ou non « une gêne » part, pour te donner des exercices plus doux." />
             <Ligne ico={<Ico d={I.oeil} />} titre="Invisibles pour ton équipe" sous="Ni la personne qui t’a invité." separe />
             <Ligne ico={<Ico d={I.cadenas} />} titre="Effaçables à tout moment" sous="Dans Profil." separe />
           </Carte>

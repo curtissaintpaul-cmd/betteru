@@ -10,10 +10,11 @@ import type { ProblemeEntree } from '../donnees/comptes';
 import { useEtat } from '../donnees/etat';
 import { codeValide, LONGUEUR_MAX, nettoyerSaisie } from '../regles/code';
 import { Touchable } from './Touchable';
+import { surAppareil } from './appareil';
 
 const REFUS: Partial<Record<ProblemeEntree, string>> = {
   'code-incorrect': 'Ce prénom et ce code ne vont pas ensemble.',
-  reseau: 'Pas de réseau. Réessaie quand l’iPhone est connecté.',
+  reseau: surAppareil('Pas de réseau. Réessaie quand l’iPhone est connecté.'),
   'trop-d-essais': 'Trop d’essais d’affilée. Attends quelques minutes.',
 };
 
@@ -41,7 +42,7 @@ export function Retrouver({ onEntre, onInvitation }: { onEntre: () => void; onIn
   return (
     <View>
       <Text accessibilityRole="header" style={[styleTitre(40), { color: THEME.texte }]}>Te revoilà</Text>
-      <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 6 }]}>Ton prénom et ton code. Une seule fois sur cet iPhone.</Text>
+      <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 6 }]}>{surAppareil('Ton prénom et ton code. Une seule fois sur cet iPhone.')}</Text>
       <TextInput
         value={prenom}
         onChangeText={(t) => { setPrenom(t); setMessage(null); }}

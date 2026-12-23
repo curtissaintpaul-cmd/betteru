@@ -54,6 +54,7 @@ import { dire } from '../../ui/MotBref';
 import { GLISSEMENT, RESSORT } from '../../ui/mouvement';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
+import { surAppareil } from '../../ui/appareil';
 
 const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const JOURS_COURTS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
@@ -153,7 +154,7 @@ export default function OngletSemaine() {
             {statut === 'chargement'
               ? 'Ouverture de la semaine…'
               : statut === 'indisponible'
-                ? 'Le programme n’est pas encore sur cet iPhone. Il arrive à la première ouverture avec du réseau.'
+                ? surAppareil('Le programme n’est pas encore sur cet iPhone. Il arrive à la première ouverture avec du réseau.')
                 : 'Pas encore de programme. Il arrive avec la prochaine préparation du dimanche.'}
           </Text>
         </Carte>

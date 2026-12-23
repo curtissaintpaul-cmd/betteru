@@ -48,6 +48,7 @@ import { Icone } from '../../ui/Icone';
 import { dire } from '../../ui/MotBref';
 import { ARRIVEE_TARDIVE, DUREE } from '../../ui/mouvement';
 import { Touchable } from '../../ui/Touchable';
+import { surAppareil } from '../../ui/appareil';
 
 const ORANGE_MERCI = '#FF6A2B'; // l'orange des muscles allumés, le jour
 
@@ -197,7 +198,7 @@ export default function Aujourdhui() {
           <Touchable libelle="Choisir mon code perso" onPress={() => router.push('/code')}>
             <Carte style={styles.code}>
               <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Choisis ton code</Text>
-              <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 2 }]}>Il te rend ton compte si tu changes d’iPhone.</Text>
+              <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 2 }]}>{surAppareil('Il te rend ton compte si tu changes d’iPhone.')}</Text>
             </Carte>
           </Touchable>
         )}

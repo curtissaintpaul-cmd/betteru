@@ -17,6 +17,7 @@ import { detailMouvement, evolution, jourCourt, kgEnClair, mouvements, type Mouv
 import { useMouvementReduit } from '../../ui/Defilement';
 import { Fermer } from '../../ui/Fermer';
 import { Touchable } from '../../ui/Touchable';
+import { surAppareil } from '../../ui/appareil';
 
 type PointPese = PointCharge & { plusLourd: number };
 
@@ -30,7 +31,7 @@ export default function EcranMouvement() {
   return (
     <View style={[styles.page, { paddingBottom: Math.max(marges.bottom, 16) + 8 }]}>
       <View style={styles.fermer}><Fermer onPress={() => (router.canGoBack() ? router.back() : router.replace('/progres'))} /></View>
-      <Text accessibilityRole="header" style={[styleTitre(26), styles.nom]}>{m?.nom ?? 'Ce mouvement n’a pas de charge notée sur cet iPhone.'}</Text>
+      <Text accessibilityRole="header" style={[styleTitre(26), styles.nom]}>{m?.nom ?? surAppareil('Ce mouvement n’a pas de charge notée sur cet iPhone.')}</Text>
       {m && points.length === 0 && <Text style={[styleTexte(16), { color: THEME.texteDoux, marginTop: 10, paddingHorizontal: 20 }]}>{detailMouvement(m)}</Text>}
       {m && points.length > 0 && <Parcours mouvement={m} points={points} />}
     </View>
