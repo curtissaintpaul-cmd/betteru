@@ -80,7 +80,7 @@ export function Retrouver({ onEntre, onInvitation }: { onEntre: () => void; onIn
 }
 
 const styles = StyleSheet.create({
-  champ: { height: 58, borderRadius: 20, paddingHorizontal: 20, marginTop: 12, color: THEME.texte, lineHeight: undefined, letterSpacing: 0, backgroundColor: 'rgba(255,255,255,0.6)' }, // 0 : iOS réutilise le champ du code d'invitation, avec ses lettres espacées
+  champ: { height: 58, borderRadius: 20, paddingHorizontal: 20, marginTop: 12, color: THEME.texte, lineHeight: undefined, letterSpacing: 0, backgroundColor: THEME.champ }, // 0 : iOS réutilise le champ du code d'invitation, avec ses lettres espacées
   bouton: { height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', marginTop: 16, backgroundColor: THEME.accent },
   lien: { height: 48, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
 });

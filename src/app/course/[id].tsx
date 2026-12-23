@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { decorDeCourse } from '../../apparence/affiches';
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { MENTHE, THEME } from '../../apparence/themes';
+import { encre, MENTHE, THEME } from '../../apparence/themes';
 import { useEtat } from '../../donnees/etat';
 import { useProgramme } from '../../donnees/programme';
 import { allureAuKm, barresDeSortie, compteARebours, distanceEnClair, motDeSortie, objectifsAVenir, rythmeEnClair, tempsEnClair, type BlocSortie } from '../../regles/course';
@@ -51,13 +51,13 @@ export default function EcranCourse() {
     <View style={styles.page}>
       <SceneFixe sexe={moi.sexe} scene={{ cle: seance.id, decor: decorDeCourse(moi.sport), mot: notee?.faite ? 'FAIT' : motDeSortie(seance), libelle: `Ton avatar, en course : ${seance.titre}` }} remonte={0} />
       <View style={styles.haut} pointerEvents="box-none">
-        <Verre theme={THEME} rayon={22} style={styles.pilule}>
+        <Verre rayon={22} style={styles.pilule}>
           <Text style={[styleTexte(15, true), { color: THEME.texte }]}>{jour.charAt(0).toUpperCase() + jour.slice(1)}</Text>
         </Verre>
         <Fermer onPress={fermer} />
       </View>
 
-      <Verre theme={THEME} rayon={36} panneau style={[styles.panneau, { bottom: Math.max(marges.bottom, 14), maxHeight: h * 0.62 }]}>
+      <Verre rayon={36} panneau style={[styles.panneau, { bottom: Math.max(marges.bottom, 14), maxHeight: h * 0.62 }]}>
         <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.dedans}>
           <Text accessibilityRole="header" style={[styleTitre(34), { color: THEME.texte }]} numberOfLines={3}>{seance.titre}</Text>
           {notee && <Notee notee={notee} />}
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
   phrase: { color: THEME.texte, opacity: 0.78, marginTop: 6 },
   detail: { color: THEME.texte, opacity: 0.78, marginTop: 2 },
   barres: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, height: 92, marginTop: 12 },
-  barre: { borderRadius: 18, justifyContent: 'flex-end', padding: 9, backgroundColor: 'rgba(12,13,16,0.12)' },
+  barre: { borderRadius: 18, justifyContent: 'flex-end', padding: 9, backgroundColor: encre(0.12) },
   notee: { marginTop: 12, padding: 16, borderRadius: 24, backgroundColor: MENTHE },
   bouton: { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginTop: 18, backgroundColor: THEME.accent },
   objectif: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16 },

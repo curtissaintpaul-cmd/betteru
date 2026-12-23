@@ -22,11 +22,11 @@ import { useMouvementReduit } from '../../ui/Defilement';
 import { Fermer } from '../../ui/Fermer';
 import { Icone } from '../../ui/Icone';
 import { Vignette } from '../../ui/Illustration';
-import { FondPose, PoseGrande, posesDe, useBoucle } from '../../ui/PoseGrande';
+import { FondPose, PoseGrande, posesDe, useBoucle, useLot } from '../../ui/PoseGrande';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 
-const AVERTISSEMENT = '#A8480C';
+const AVERTISSEMENT = THEME.alerte;
 const PANNEAU = 162;
 type ZoneDeFace = keyof typeof CORPS.homme.muscles;
 type ZoneDeDos = keyof typeof EXERCICE_DE_DOS;
@@ -68,7 +68,7 @@ function ParMuscle({ zone, choisir, chercher: ouvrirRecherche }: { zone: Zone; c
   const liste = useMemo(() => exercicesDeLaZone(exercices, zone, MUSCLES_EXERCICE), [exercices, zone]);
 
   const sexe = moi?.sexe ?? 'homme';
-  const { source, ratio, muscles } = CORPS[sexe];
+  const { source, ratio, muscles } = CORPS[useLot(sexe)];
   const basPanneau = hautDeLaBarre(marges) + 10;
   const haut = marges.top + 12;
   const hauteur = Math.min(516, h - haut - basPanneau - PANNEAU + 6);
@@ -122,7 +122,7 @@ function ParMuscle({ zone, choisir, chercher: ouvrirRecherche }: { zone: Zone; c
       </View>
       <View style={[styles.loupe, { top: marges.top + 4 }]}>
         <Touchable libelle="Chercher un exercice par son nom" onPress={ouvrirRecherche}>
-          <Verre theme={THEME} rayon={22} style={styles.rond}>
+          <Verre rayon={22} style={styles.rond}>
             <Icone nom="search" couleur={THEME.texte} taille={20} epaisseur={2.2} />
           </Verre>
         </Touchable>
@@ -133,7 +133,7 @@ function ParMuscle({ zone, choisir, chercher: ouvrirRecherche }: { zone: Zone; c
         {estDeDos(zone) && <Puce nom="De face" onPress={() => choisir('epaules')} />}
       </View>
 
-      <Verre theme={THEME} rayon={32} panneau style={[styles.panneau, { bottom: basPanneau }]}>
+      <Verre rayon={32} panneau style={[styles.panneau, { bottom: basPanneau }]}>
         <View style={styles.entete}>
           <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styleTitre(20), { color: THEME.texte, flex: 1 }]}>{NOM_ZONE[zone]}</Text>
           {!vide && <Text style={[styleTexte(15, true), { color: THEME.texte }]}>{liste.length} exercice{liste.length > 1 ? 's' : ''}</Text>}
@@ -165,7 +165,7 @@ function ParMuscle({ zone, choisir, chercher: ouvrirRecherche }: { zone: Zone; c
 function Puce({ nom, choisi = false, onPress }: { nom: string; choisi?: boolean; onPress: () => void }) {
   return (
     <Touchable libelle={nom} choisi={choisi} onPress={onPress} style={{ alignSelf: 'flex-start' }}>
-      <Verre theme={THEME} rayon={22} style={styles.puce}>
+      <Verre rayon={22} style={styles.puce}>
         {choisi && <View style={styles.puceChoisie} />}
         <Text style={[styleTexte(16, true), { color: choisi ? THEME.surAccent : THEME.texte }]}>{nom}</Text>
       </Verre>
@@ -174,7 +174,7 @@ function Puce({ nom, choisi = false, onPress }: { nom: string; choisi?: boolean;
 }
 
 function DeDos({ sexe, zone, haut, bas, largeur, ecran }: { sexe: 'homme' | 'femme'; zone: ZoneDeDos; haut: number; bas: number; largeur: number; ecran: number }) {
-  const poses = posesDe(sexe, EXERCICE_DE_DOS[zone]).slice(0, 1);
+  const poses = posesDe(useLot(sexe), EXERCICE_DE_DOS[zone]).slice(0, 1);
   const opacites = useBoucle(1, true);
   const cadre = { haut, hauteur: ecran - haut - bas, largeur, ecran };
   return (
@@ -276,14 +276,14 @@ const styles = StyleSheet.create({
   panneau: { position: 'absolute', left: 10, right: 10, height: PANNEAU, paddingTop: 16 },
   entete: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, marginBottom: 12, minHeight: 26 },
   vide: { color: THEME.texte, paddingHorizontal: 18 },
-  alerte: { position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  alerte: { position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: THEME.carte },
   barre: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 10 },
-  recherche: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, paddingHorizontal: 16, borderRadius: 24, backgroundColor: '#FFFFFF' },
+  recherche: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, paddingHorizontal: 16, borderRadius: 24, backgroundColor: THEME.carte },
   champ: { flex: 1, height: 48, paddingVertical: 0, color: THEME.texte, letterSpacing: 0 }, // letterSpacing : iOS réutilise le champ du code personnel, aux chiffres très espacés
   legende: { color: THEME.texteDoux, marginHorizontal: 4, marginTop: 4 },
   cle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   famille: { color: THEME.texte, marginTop: 22, marginBottom: 10, marginLeft: 4 },
-  ligne: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#FFFFFF' },
+  ligne: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: THEME.carte },
   premiere: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 12 },
   derniere: { borderBottomLeftRadius: 24, borderBottomRightRadius: 24, paddingBottom: 12 },
   recue: { color: THEME.texteDoux, marginTop: 24, textAlign: 'center' },

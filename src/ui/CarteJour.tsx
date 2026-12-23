@@ -7,7 +7,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { PHOTOS_SEMAINE, type DecorDeSeance } from '../apparence/affiches';
 import { styleTexte, styleTitre } from '../apparence/polices';
-import { MENTHE, THEME } from '../apparence/themes';
+import { JOUR, MENTHE, SUR_MENTHE, THEME, usePalette } from '../apparence/themes';
 import { Icone } from './Icone';
 import type { NomIcone } from './icones-tabler';
 import { Touchable } from './Touchable';
@@ -44,8 +44,10 @@ export function CarteJour({ jour, sexe, accueil }: Props) {
   const teinte = possible && { backgroundColor: MENTHE, transform: [{ scale: accueil.vise ? 1.03 : 1 }] };
   // Un jour impossible s'éteint, sauf sa raison, qui doit se lire.
   const non = accueil !== undefined && !possible;
-  const eteinte = non && { backgroundColor: 'rgba(255,255,255,0.55)', boxShadow: 'none' };
-  const encre = non || (jour.efface && !decor) ? THEME.texteDoux : THEME.texte;
+  const eteinte = non && { backgroundColor: THEME.champ, boxShadow: 'none' };
+  const encre = possible ? SUR_MENTHE : non || (jour.efface && !decor) ? THEME.texteDoux : THEME.texte;
+  const encreDouce = possible ? JOUR.texteDoux : THEME.texteDoux;
+  const { carte, carteNulle } = usePalette();
   const vuTitre = possible ? 'Possible ici' : titre;
   const vuDetail = possible ? accueil.raison ?? (decor ? `avec ${titre.charAt(0).toLowerCase()}${titre.slice(1)}` : null) : accueil ? accueil.raison : detail;
   const libelle = [date, vuTitre, vuDetail, faite && 'faite', bout].filter(Boolean).join(', ');
@@ -55,26 +57,26 @@ export function CarteJour({ jour, sexe, accueil }: Props) {
       {!possible && (
         <View style={[StyleSheet.absoluteFill, non && { opacity: 0.3 }]} pointerEvents="none">
           <Image source={PHOTOS_SEMAINE[decor][sexe]} style={[styles.photo, grand ? { width: LARGE, height: HAUT } : { width: 210, height: (210 * HAUT) / LARGE }]} />
-          <LinearGradient colors={['#FFFFFF', '#FFFFFF', 'rgba(255,255,255,0)']} locations={grand ? [0, 0.43, 0.63] : [0, 0.54, 0.8]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={[carte, carte, carteNulle]} locations={grand ? [0, 0.43, 0.63] : [0, 0.54, 0.8]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
         </View>
       )}
-      {faite && <View style={[styles.coche, styles.cocheHaut]}><Icone nom="check" couleur={THEME.texte} taille={18} epaisseur={3} /></View>}
+      {faite && <View style={[styles.coche, styles.cocheHaut]}><Icone nom="check" couleur={SUR_MENTHE} taille={18} epaisseur={3} /></View>}
       <View style={[styles.dit, { right: grand ? 172 : non ? 100 : 124 }]}>
-        <Text style={[styleTexte(13, true), { color: THEME.texteDoux }]} numberOfLines={1}>{date}</Text>
+        <Text style={[styleTexte(13, true), { color: encreDouce }]} numberOfLines={1}>{date}</Text>
         <Text style={[styleTitre(grand ? tailleTitre(vuTitre) : 19), { color: encre, marginTop: 3 }]} numberOfLines={grand ? 4 : accueil ? 1 : 2}>{vuTitre}</Text>
-        {vuDetail && <Text style={[styleTexte(13), { color: THEME.texteDoux, marginTop: 3 }]} numberOfLines={grand || accueil ? 3 : 1}>{vuDetail}</Text>}
+        {vuDetail && <Text style={[styleTexte(13), { color: encreDouce, marginTop: 3 }]} numberOfLines={grand || accueil ? 3 : 1}>{vuDetail}</Text>}
       </View>
     </View>
   ) : (
     <View style={[styles.carte, styles.ligne, teinte, eteinte]}>
-      <Text style={[styleTexte(13, true), { color: THEME.texteDoux, width: 58 }]} numberOfLines={1}>{date}</Text>
+      <Text style={[styleTexte(13, true), { color: encreDouce, width: 58 }]} numberOfLines={1}>{date}</Text>
       <View style={{ flex: 1 }}>
         <Text style={[styleTexte(16, true), { color: encre }]} numberOfLines={2}>{vuTitre}</Text>
-        {vuDetail && <Text style={[styleTexte(13), { color: THEME.texteDoux }]} numberOfLines={3}>{vuDetail}</Text>}
+        {vuDetail && <Text style={[styleTexte(13), { color: encreDouce }]} numberOfLines={3}>{vuDetail}</Text>}
       </View>
       {bout && !accueil && <Text style={[styleTexte(13, true), { color: THEME.texteDoux }]}>{bout}</Text>}
       {faite ? (
-        <View style={styles.coche}><Icone nom="check" couleur={THEME.texte} taille={16} epaisseur={3} /></View>
+        <View style={styles.coche}><Icone nom="check" couleur={SUR_MENTHE} taille={16} epaisseur={3} /></View>
       ) : (
         icone && !possible && <Icone nom={icone} couleur={THEME.texteDoux} taille={22} />
       )}
@@ -86,7 +88,7 @@ export function CarteJour({ jour, sexe, accueil }: Props) {
 }
 
 const styles = StyleSheet.create({
-  carte: { borderRadius: 26, overflow: 'hidden', backgroundColor: '#FFFFFF', boxShadow: '0px 1px 2px rgba(12, 13, 16, 0.04), 0px 8px 24px rgba(12, 13, 16, 0.06)' },
+  carte: { borderRadius: 26, overflow: 'hidden', backgroundColor: THEME.carte, boxShadow: '0px 1px 2px rgba(12, 13, 16, 0.04), 0px 8px 24px rgba(12, 13, 16, 0.06)' },
   photo: { position: 'absolute', right: 0, top: 0 },
   dit: { position: 'absolute', left: 18, bottom: 14 },
   ligne: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 8 },

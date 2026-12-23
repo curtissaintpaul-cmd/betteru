@@ -14,7 +14,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { styleTexte, styleTitre } from '../apparence/polices';
-import { MENTHE, THEME } from '../apparence/themes';
+import { encre, MENTHE, SUR_MENTHE, THEME } from '../apparence/themes';
 import { hautDeLaBarre, useRemontee } from './BarreOnglets';
 import { Bille } from './Bille';
 import { Carte } from './Carte';
@@ -92,7 +92,7 @@ export function EcranFeuille({ defilement, rafraichir, accueil, children }: Prop
             </Animated.View>
             <Animated.View style={[styles.croix, { top: marges.top + 4 + RECUL, opacity: recul([0, 1]) }]} pointerEvents={suite ? 'auto' : 'none'}>
               <Touchable libelle="Refermer ta journée" desactive={!suite} onPress={remonter}>
-                <Verre theme={THEME} rayon={22} style={styles.rond44Verre}>
+                <Verre rayon={22} style={styles.rond44Verre}>
                   <Icone nom="x" couleur={THEME.texte} taille={20} epaisseur={2.2} />
                 </Verre>
               </Touchable>
@@ -171,7 +171,7 @@ function Panneau({ jour, forme, autre }: { jour: JourScene } & Pick<PropsAccueil
   const allerALaSuite = useContext(AllerALaSuite);
   const { action } = jour;
   return (
-    <Verre theme={THEME} rayon={36} panneau style={[styles.panneau, { bottom: hautDeLaBarre(marges) + 10 }]}>
+    <Verre rayon={36} panneau style={[styles.panneau, { bottom: hautDeLaBarre(marges) + 10 }]}>
       <Text style={[styleTitre(37), styles.titreSeance]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{jour.titre}</Text>
       {jour.detail && <Text style={[styleTexte(15, true), styles.detailSeance]} numberOfLines={2}>{jour.detail}</Text>}
       {(action || jour.aujourdhui) && (
@@ -198,7 +198,7 @@ function Panneau({ jour, forme, autre }: { jour: JourScene } & Pick<PropsAccueil
                     <Image source={autre.image} style={styles.rond44} />
                     {autre.faite && (
                       <View style={styles.coche}>
-                        <Icone nom="check" couleur={THEME.texte} taille={14} epaisseur={3.2} />
+                        <Icone nom="check" couleur={SUR_MENTHE} taille={14} epaisseur={3.2} />
                       </View>
                     )}
                   </View>
@@ -244,7 +244,7 @@ export function CarteAutre({ prenom, image, titre, detail, phrases, onPhrase, on
         <View style={styles.puces}>
           {phrases.map((p, i) => (
             <Touchable key={p} libelle={`Envoyer « ${p} » à ${prenom}`} onPress={() => onPhrase(p)} style={[styles.puce, i === 0 && { backgroundColor: MENTHE }]}>
-              <Text style={[styleTexte(15, true), { color: THEME.texte }]} numberOfLines={1}>{p}</Text>
+              <Text style={[styleTexte(15, true), { color: i === 0 ? SUR_MENTHE : THEME.texte }]} numberOfLines={1}>{p}</Text>
             </Touchable>
           ))}
         </View>
@@ -268,7 +268,7 @@ export type ExerciceVu = { cle: string; numero: number | null; nom: string };
 
 // Un entraînement du jour, avec ses exercices en images. Toute la carte ouvre la séance, sauf la rangée, qui glisse.
 export function CarteSeance({ titre, detail, faite, exercices, onPress }: { titre: string; detail: string | null; faite: boolean; exercices: readonly ExerciceVu[]; onPress?: () => void }) {
-  const coche = <View style={styles.faite}><Icone nom="check" couleur={THEME.texte} taille={18} epaisseur={3} /></View>;
+  const coche = <View style={styles.faite}><Icone nom="check" couleur={SUR_MENTHE} taille={18} epaisseur={3} /></View>;
   const ligne = <LigneCarte titre={titre} detail={detail} bout={faite ? coche : onPress && <Suite />} />;
   return (
     <Carte style={[styles.carte, { paddingHorizontal: 0 }]}>
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: -18 },
     elevation: 12,
   },
-  poignee: { width: 38, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 14, backgroundColor: 'rgba(12,13,16,0.18)' },
+  poignee: { width: 38, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 14, backgroundColor: encre(0.18) },
   entete: { position: 'absolute', left: 20, right: 18, flexDirection: 'row', alignItems: 'flex-start' },
   profil: { width: 46, height: 46, borderRadius: 23 },
   points: { flexDirection: 'row', gap: 5, marginTop: 7 },
@@ -313,7 +313,7 @@ const styles = StyleSheet.create({
   detailSeance: { color: THEME.texte, opacity: 0.72, paddingHorizontal: 8, marginTop: 4 },
   boutons: { flexDirection: 'row', gap: 8, marginTop: 14 },
   grand: { flex: 1, height: 58, borderRadius: 29, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, backgroundColor: THEME.accent },
-  rond: { width: 58, height: 58, borderRadius: 29, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: 'rgba(255,255,255,0.78)' },
+  rond: { width: 58, height: 58, borderRadius: 29, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: THEME.surVerre },
   rondLarge: { flex: 1, width: undefined },
   rond44: { width: 44, height: 44, borderRadius: 22 },
   coche: { position: 'absolute', right: -3, bottom: -3, width: 21, height: 21, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: MENTHE },

@@ -89,7 +89,7 @@ export function BarreOnglets({ state, navigateToTab, navigation, onglets }: Prop
       ]}
     >
       <View style={styles.pousse} onLayout={(e) => setLargeur(e.nativeEvent.layout.width)}>
-        <Verre theme={THEME} rayon={HAUTEUR / 2} intensite={80} style={styles.barre}>
+        <Verre rayon={HAUTEUR / 2} intensite={80} style={styles.barre}>
           <Animated.View
             style={[
               styles.pastille,
@@ -113,7 +113,7 @@ export function BarreOnglets({ state, navigateToTab, navigation, onglets }: Prop
       </View>
       {aPart && (
         <Touchable libelle={aPart.libelle} choisi={aPart.nom === ouvert} onPress={() => ouvrir(aPart)}>
-          <Verre theme={THEME} rayon={HAUTEUR / 2} intensite={80} style={styles.rond}>
+          <Verre rayon={HAUTEUR / 2} intensite={80} style={styles.rond}>
             {aPart.nom === ouvert && <View style={styles.rondOuvert} />}
             <Icone nom={aPart.icone} couleur={aPart.nom === ouvert ? THEME.surAccent : THEME.texte} taille={24} epaisseur={2} />
           </Verre>
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   conteneur: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', gap: 9 },
   pousse: { flex: 1 },
   barre: { height: HAUTEUR, padding: BORD, flexDirection: 'row' },
-  pastille: { position: 'absolute', left: BORD, top: BORD, bottom: BORD, borderRadius: HAUTEUR / 2 - BORD, backgroundColor: 'rgba(255,255,255,0.72)', boxShadow: '0px 2px 8px rgba(12, 13, 16, 0.10)' },
+  pastille: { position: 'absolute', left: BORD, top: BORD, bottom: BORD, borderRadius: HAUTEUR / 2 - BORD, backgroundColor: THEME.surVerre, boxShadow: '0px 2px 8px rgba(12, 13, 16, 0.10)' },
   onglet: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
   rond: { width: HAUTEUR, height: HAUTEUR, alignItems: 'center', justifyContent: 'center' },
   rondOuvert: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: HAUTEUR / 2, backgroundColor: THEME.accent },

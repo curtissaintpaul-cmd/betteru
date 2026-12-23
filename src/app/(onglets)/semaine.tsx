@@ -9,7 +9,6 @@
 // Un proche note ici les cours qu'il a réservés à la box (feuille /cours) ; il voit aussi ceux des autres proches de
 // son groupe, pour y aller ensemble (choix de Curtis, 18/12).
 import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Platform, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
@@ -48,6 +47,7 @@ import { Carte } from '../../ui/Carte';
 import { CarteJour, type Accueil, type JourVu } from '../../ui/CarteJour';
 import { Chemin } from '../../ui/Chemin';
 import { useMouvementReduit } from '../../ui/Defilement';
+import { Fondu } from '../../ui/Fondu';
 import { Icone } from '../../ui/Icone';
 import { dire } from '../../ui/MotBref';
 import { GLISSEMENT, RESSORT } from '../../ui/mouvement';
@@ -129,12 +129,12 @@ export default function OngletSemaine() {
         <Text accessibilityRole="header" style={[styleTitre(enTri ? 34 : 40), { color: THEME.texte, flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>{enTri ? 'Pose-la où ?' : 'Semaine'}</Text>
         {enTri ? (
           <Touchable libelle="Laisser la séance à sa place" onPress={() => setLevee(null)}>
-            <Verre theme={THEME} rayon={22} style={[styles.pilule, { paddingHorizontal: 17 }]}>
+            <Verre rayon={22} style={[styles.pilule, { paddingHorizontal: 17 }]}>
               <Text style={[styleTexte(15, true), { color: THEME.texte }]}>Laisser là</Text>
             </Verre>
           </Touchable>
         ) : affichee && (
-          <Verre theme={THEME} rayon={22} style={styles.pilule}>
+          <Verre rayon={22} style={styles.pilule}>
             <Touchable libelle="Semaine d’avant" desactive={pageAffichee === 0} onPress={() => allerA(pageAffichee - 1)} style={[styles.fleche, pageAffichee === 0 && { opacity: 0.25 }]}>
               <View style={{ transform: [{ rotate: '180deg' }] }}><Icone nom="chevron-right" couleur={THEME.texte} taille={18} epaisseur={2.4} /></View>
             </Touchable>
@@ -211,7 +211,7 @@ export default function OngletSemaine() {
       )}
       {/* Les cartes s'effacent sous l'en-tête (la pilule, 44 de haut) au lieu d'être coupées net. */}
       <View pointerEvents="none" style={[styles.fondu, { top: marges.top + 8 + 44 }]}>
-        <LinearGradient colors={[THEME.fond, 'rgba(238,240,243,0)']} style={StyleSheet.absoluteFill} />
+        <Fondu versLeHaut style={StyleSheet.absoluteFill} />
       </View>
     </GestureHandlerRootView>
   );
@@ -482,7 +482,7 @@ const styles = StyleSheet.create({
   aide: { color: THEME.texteDoux, marginTop: 14, marginHorizontal: 6 },
   carte: { marginTop: 14, padding: 18 },
   rang: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  reserver: { marginTop: 14, height: 56, borderRadius: 28, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  reserver: { marginTop: 14, height: 56, borderRadius: 28, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: THEME.carte },
   portable: { borderRadius: 26 },
   levee: { zIndex: 5, boxShadow: '0px 26px 50px rgba(12, 13, 16, 0.42)' },
 });

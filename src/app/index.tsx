@@ -17,7 +17,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { AVATARS, useFond, type Profil } from '../apparence/images';
 import { styleTexte, styleTitre } from '../apparence/polices';
-import { THEME } from '../apparence/themes';
+import { THEME, useNuit } from '../apparence/themes';
 import { useEtat } from '../donnees/etat';
 import { ContourIrise } from '../ui/ContourIrise';
 import { Masque } from '../ui/Masque';
@@ -36,6 +36,7 @@ export default function Accueil() {
   const { pret, profil: connecte, compte, moi, deuxProfils } = useEtat();
   const { connexion } = useLocalSearchParams<{ connexion?: string }>();
   const [choisi, setChoisi] = useState<Profil | null>(null);
+  const nuit = useNuit();
   const hauteurAffichee = Math.round(ecran.width * fond.proportion);
 
   // Personne de connecté → le parcours d'accueil ; un proche → son accueil s'il n'est pas fini, sinon Aujourd'hui.
@@ -77,7 +78,7 @@ export default function Accueil() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={[styles.vitre, FORME_VITRE, { paddingBottom: marges.bottom + 40 }]}>
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, FORME_VITRE, styles.coupe]}>
-            <BlurView intensity={40} tint="systemUltraThinMaterialLight" style={StyleSheet.absoluteFill} />
+            <BlurView intensity={40} tint={nuit ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'} style={StyleSheet.absoluteFill} />
             <View style={[StyleSheet.absoluteFill, { backgroundColor: THEME.voile, opacity: 0.8 }]} />
           </View>
           <ContourIrise forme={FORME_VITRE} bordBas={false} />

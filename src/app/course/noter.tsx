@@ -8,7 +8,7 @@ import { Keyboard, ScrollView, StyleSheet, Text, TextInput, View, type ScrollVie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { MENTHE, THEME } from '../../apparence/themes';
+import { encre, MENTHE, THEME } from '../../apparence/themes';
 import { useEtat } from '../../donnees/etat';
 import { useProgramme } from '../../donnees/programme';
 import { lirePoids as lireNombre } from '../../regles/charges';
@@ -89,7 +89,7 @@ export default function NoterCourse() {
         keyboardType={clavier}
         maxLength={clavier === 'decimal-pad' ? 6 : 3}
         placeholder="0"
-        placeholderTextColor="rgba(12,13,16,0.22)"
+        placeholderTextColor={encre(0.22)}
         accessibilityLabel={libelle}
         allowFontScaling={false}
         style={[{ ...styleTitre(44), lineHeight: undefined }, styles.nombre]}
@@ -201,11 +201,11 @@ const styles = StyleSheet.create({
   saisie: { flex: 1, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 4 },
   nombre: { padding: 0, minWidth: 30, maxWidth: 92, textAlign: 'right', color: THEME.texte, fontVariant: ['tabular-nums'] },
   unite: { color: THEME.texteDoux },
-  trait: { width: 1, height: 34, backgroundColor: 'rgba(12,13,16,0.10)' },
-  allure: { height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginTop: 10, backgroundColor: 'rgba(12,13,16,0.05)' },
+  trait: { width: 1, height: 34, backgroundColor: encre(0.1) },
+  allure: { height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginTop: 10, backgroundColor: encre(0.05) },
   question: { color: THEME.texte, marginTop: 22, marginBottom: 10 },
   puces: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  puce: { height: 46, paddingHorizontal: 18, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  puce: { height: 46, paddingHorizontal: 18, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: THEME.carte },
   notes: { paddingHorizontal: 18, paddingVertical: 14 },
   texteNotes: { color: THEME.texte, minHeight: 72, padding: 0, textAlignVertical: 'top' },
   bouton: { height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', marginTop: 20, backgroundColor: THEME.accent },

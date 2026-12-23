@@ -1,5 +1,5 @@
 // Le verre : uniquement pour ce qui flotte au-dessus de l'écran (barre d'onglets, panneau de la scène, boutons ronds),
-// jamais pour le contenu, qui est posé sur des cartes blanches (Carte.tsx). Trois cas :
+// jamais pour le contenu, qui est posé sur des cartes (Carte.tsx). Trois cas :
 // - iOS 26 et plus : le vrai verre liquide d'Apple ;
 // - ailleurs : un verre dépoli (flou + voile clair) ;
 // - « Réduire la transparence » activé dans l'iPhone : une surface pleine, toujours lisible.
@@ -8,7 +8,7 @@ import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'ex
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import type { Theme } from '../apparence/themes';
+import { THEME, useNuit } from '../apparence/themes';
 
 function useTransparenceReduite(): boolean {
   const [reduite, setReduite] = useState(false);
@@ -26,7 +26,6 @@ const VERRE_LIQUIDE_DISPONIBLE =
   Platform.OS === 'ios' && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
 
 type Props = {
-  theme: Theme;
   rayon: number;
   panneau?: boolean; // grande surface avec du texte : plus claire, et elle ne se déforme pas sous le doigt
   intensite?: number;
@@ -34,20 +33,21 @@ type Props = {
   children?: ReactNode;
 };
 
-export function Verre({ theme, rayon, panneau = false, intensite = 55, style, children }: Props) {
+export function Verre({ rayon, panneau = false, intensite = 55, style, children }: Props) {
   const transparenceReduite = useTransparenceReduite();
+  const nuit = useNuit();
   const forme: ViewStyle = { borderRadius: rayon };
 
   if (transparenceReduite) {
-    return <View style={[forme, styles.ombre, { backgroundColor: theme.surfaceOpaque }, style]}>{children}</View>;
+    return <View style={[forme, styles.ombre, { backgroundColor: THEME.carte }, style]}>{children}</View>;
   }
 
   if (VERRE_LIQUIDE_DISPONIBLE) {
     return (
       <GlassView
         glassEffectStyle="regular"
-        colorScheme={theme.sombre ? 'dark' : 'light'}
-        tintColor={panneau ? 'rgba(255,255,255,0.28)' : undefined}
+        colorScheme={nuit ? 'dark' : 'light'}
+        tintColor={panneau ? (nuit ? 'rgba(16,18,22,0.40)' : 'rgba(255,255,255,0.28)') : undefined}
         isInteractive={!panneau}
         style={[forme, style]}
       >
@@ -59,13 +59,13 @@ export function Verre({ theme, rayon, panneau = false, intensite = 55, style, ch
   return (
     // L'ombre est posée sur une vue qui ne coupe pas ce qui dépasse, sinon elle serait rognée.
     <View style={[forme, styles.ombre, style]}>
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, forme, styles.coupe, { borderColor: theme.bordure }]}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, forme, styles.coupe, { borderColor: THEME.bordure }]}>
         <BlurView
           intensity={intensite}
-          tint={theme.sombre ? 'systemThinMaterialDark' : 'systemThinMaterialLight'}
+          tint={nuit ? 'systemThinMaterialDark' : 'systemThinMaterialLight'}
           style={StyleSheet.absoluteFill}
         />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.voileCarte }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: THEME.voileCarte }]} />
       </View>
       {children}
     </View>

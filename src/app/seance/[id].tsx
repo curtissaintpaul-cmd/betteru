@@ -8,14 +8,13 @@ import { StatusBar } from 'expo-status-bar';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { decorDeSalle } from '../../apparence/affiches';
 import { MUSCLES_EXERCICE } from '../../apparence/muscles';
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { FORME_DE_COULEUR, FORMES, MENTHE, THEME } from '../../apparence/themes';
+import { encre, FORME_DE_COULEUR, FORMES, MENTHE, SUR_MENTHE, THEME } from '../../apparence/themes';
 import { useBibliotheque } from '../../donnees/bibliotheque';
 import { lireBrouillonEnMemoire, rienFait } from '../../donnees/brouillon';
 import { useEtat } from '../../donnees/etat';
@@ -28,6 +27,7 @@ import { deplacable, jourEnClair } from '../../regles/programme';
 import { RAISONS } from '../../regles/validation';
 import { afficheDeSeance } from '../../regles/zones';
 import { Carte } from '../../ui/Carte';
+import { Fondu } from '../../ui/Fondu';
 import { Icone } from '../../ui/Icone';
 import { Vignette } from '../../ui/Illustration';
 import { dire } from '../../ui/MotBref';
@@ -36,7 +36,7 @@ import { SceneFixe } from '../../ui/SceneRelief';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 
-const ALERTE = '#A8480C';
+const ALERTE = THEME.alerte;
 const HAUT = 330; // la scène, pour un écran de 393 de large
 // De combien la scène remonte pour que le visage reste au-dessus du titre (mêmes unités).
 const REMONTE = { salle: { homme: 78, femme: 78 }, hyrox: { homme: 60, femme: 130 } };
@@ -128,7 +128,7 @@ export default function EcranSeance() {
         <View style={{ minHeight: HAUT * (w / 393), justifyContent: 'flex-end' }}>
           <View style={[styles.scene, { height: HAUT * (w / 393) }]}>
             <SceneFixe sexe={sexe} scene={{ cle: seance.id, decor, mot, libelle: `Ton avatar. ${seance.titre}` }} remonte={REMONTE[decor as 'salle' | 'hyrox'][sexe]} />
-            <LinearGradient colors={['rgba(238,240,243,0)', THEME.fond]} style={styles.fondu} />
+            <Fondu style={styles.fondu} />
           </View>
           <View style={styles.titre}>
             <Text accessibilityRole="header" style={[styleTitre(40), { color: THEME.texte }]}>{seance.titre}</Text>
@@ -146,7 +146,7 @@ export default function EcranSeance() {
           {/* La part de chaque bloc dans la séance, seulement si toutes les durées sont connues */}
           {minutes.length > 1 && minutes.every((m) => m > 0) && (
             <View style={styles.temps} accessible accessibilityLabel={blocs.map(({ bloc }, i) => `${titreDuBloc(bloc)} ${minutes[i]} minutes`).join(', ')}>
-              {blocs.map(({ bloc }, i) => <View key={i} style={{ flex: minutes[i], height: 6, borderRadius: 3, backgroundColor: estBlocDeTravail(bloc) ? THEME.texte : 'rgba(12,13,16,0.28)' }} />)}
+              {blocs.map(({ bloc }, i) => <View key={i} style={{ flex: minutes[i], height: 6, borderRadius: 3, backgroundColor: estBlocDeTravail(bloc) ? THEME.texte : encre(0.28) }} />)}
             </View>
           )}
           {(muscles.length > 0 || difficulte) && !enCours && (
@@ -213,7 +213,7 @@ export default function EcranSeance() {
 
       <View style={[styles.haut, { top: Math.max(marges.top, 14) + 2 }]} pointerEvents="box-none">
         {complete?.bureau && !faite ? (
-          <Verre theme={THEME} rayon={22} style={[styles.lieux, !rien && { opacity: 0.6 }]}>
+          <Verre rayon={22} style={[styles.lieux, !rien && { opacity: 0.6 }]}>
             {([['Salle', false], ['Bureau', true]] as const).map(([nom, bureau]) => {
               const choisi = brouillon.bureau === bureau;
               return (
@@ -232,7 +232,7 @@ export default function EcranSeance() {
           </Verre>
         ) : <View />}
         <Touchable libelle="Fermer la séance" onPress={() => router.back()}>
-          <Verre theme={THEME} rayon={22} style={styles.rond}>
+          <Verre rayon={22} style={styles.rond}>
             <Icone nom="x" couleur={THEME.texte} epaisseur={2.2} />
           </Verre>
         </Touchable>
@@ -240,13 +240,13 @@ export default function EcranSeance() {
 
       {/* Le bouton principal, toujours au même endroit ; le contenu s'efface dessous */}
       <View style={[styles.voile, { height: marges.bottom + 104 }]} pointerEvents="none">
-        <LinearGradient colors={['rgba(238,240,243,0)', THEME.fond]} locations={[0, 0.72]} style={StyleSheet.absoluteFill} />
+        <Fondu plein={0.72} style={StyleSheet.absoluteFill} />
       </View>
       <View style={[styles.pied, { bottom: Math.max(marges.bottom, 16) }]} pointerEvents="box-none">
         {faite ? (
           <View style={[styles.principal, { backgroundColor: MENTHE }]}>
-            <Icone nom="check" couleur={THEME.texte} taille={22} epaisseur={2.4} />
-            <Text style={[styleTexte(18, true), { color: THEME.texte }]}>Faite aujourd’hui</Text>
+            <Icone nom="check" couleur={SUR_MENTHE} taille={22} epaisseur={2.4} />
+            <Text style={[styleTexte(18, true), { color: SUR_MENTHE }]}>Faite aujourd’hui</Text>
           </View>
         ) : !visible || total === 0 ? null : (
           <>
@@ -260,7 +260,7 @@ export default function EcranSeance() {
             )}
             {enCours && (
               <Touchable libelle={`Terminer la séance, exercices faits : ${nombreFaits(brouillon)} sur ${total}`} onPress={terminer} style={!reste && { flex: 1 }}>
-                <Verre theme={THEME} rayon={30} style={styles.second}>
+                <Verre rayon={30} style={styles.second}>
                   <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Terminer</Text>
                 </Verre>
               </Touchable>
@@ -348,8 +348,8 @@ function CarteBloc({ vu: { bloc, exercices }, cochees, douleurs, charges, enCour
               >
                 <View style={faite && { opacity: 0.45 }}><Vignette numero={e.exercice.numero} nom={e.exercice.nom} /></View>
                 {faite && (
-                  <View style={[styles.coche, douleur && { backgroundColor: '#FFFFFF' }]}>
-                    <Icone nom={douleur ? 'alert-triangle' : 'check'} couleur={douleur ? ALERTE : THEME.texte} taille={14} epaisseur={2.8} />
+                  <View style={[styles.coche, douleur && { backgroundColor: THEME.carte }]}>
+                    <Icone nom={douleur ? 'alert-triangle' : 'check'} couleur={douleur ? ALERTE : SUR_MENTHE} taille={14} epaisseur={2.8} />
                   </View>
                 )}
               </Touchable>
@@ -396,10 +396,10 @@ const styles = StyleSheet.create({
   vignettes: { gap: 8, paddingHorizontal: 18, paddingTop: 14 },
   coche: { position: 'absolute', right: 6, bottom: 6, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: MENTHE },
   lignes: { paddingHorizontal: 18, paddingTop: 8 },
-  trait: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(12,13,16,0.14)' },
+  trait: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: encre(0.14) },
   exercice: { flexDirection: 'row', gap: 14, paddingVertical: 12 },
   apres: { marginTop: 14 },
-  discret: { flexGrow: 1, height: 50, paddingHorizontal: 16, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(12,13,16,0.065)' },
+  discret: { flexGrow: 1, height: 50, paddingHorizontal: 16, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: encre(0.065) },
   lien: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   haut: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
   lieux: { flexDirection: 'row', height: 44, padding: 4 },

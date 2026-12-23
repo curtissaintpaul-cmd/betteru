@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { cubicBezier } from 'react-native-reanimated';
 
 import { styleTexte } from '../apparence/polices';
-import { THEME } from '../apparence/themes';
+import { encre, THEME } from '../apparence/themes';
 import { useMouvementReduit } from './Defilement';
 import { Touchable } from './Touchable';
 
@@ -58,7 +58,7 @@ export function Choix<T>({ options, valeur, onChoisir, question }: Props<T>) {
 }
 
 const styles = StyleSheet.create({
-  rail: { height: 50, padding: BORD, borderRadius: 25, flexDirection: 'row', backgroundColor: 'rgba(12,13,16,0.065)' },
-  pastille: { position: 'absolute', left: BORD, top: BORD, bottom: BORD, borderRadius: 21, backgroundColor: '#FFFFFF', boxShadow: '0px 1px 2px rgba(12, 13, 16, 0.10), 0px 4px 12px rgba(12, 13, 16, 0.12)' },
+  rail: { height: 50, padding: BORD, borderRadius: 25, flexDirection: 'row', backgroundColor: encre(0.065) },
+  pastille: { position: 'absolute', left: BORD, top: BORD, bottom: BORD, borderRadius: 21, backgroundColor: THEME.relief, boxShadow: '0px 1px 2px rgba(12, 13, 16, 0.10), 0px 4px 12px rgba(12, 13, 16, 0.12)' },
   reponse: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
 });

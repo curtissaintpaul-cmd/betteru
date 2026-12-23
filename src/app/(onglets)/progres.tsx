@@ -13,7 +13,7 @@ import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 
 import { STATUES_FIN } from '../../apparence/images';
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { THEME, VERT } from '../../apparence/themes';
+import { encre, THEME, VERT } from '../../apparence/themes';
 import { useEtat } from '../../donnees/etat';
 import { useHistoriqueOpenGym } from '../../donnees/progres';
 import { jourEnClair } from '../../regles/programme';
@@ -84,7 +84,7 @@ export default function OngletProgres() {
             <View accessible accessibilityLabel={`${bilan.faits} open gym sur ${bilan.prevus}`}>
               <Text style={[styleTitre(128), styles.geant]} numberOfLines={1} adjustsFontSizeToFit>
                 {bilan.faits}
-                <Text style={{ fontSize: 54, color: 'rgba(12,13,16,0.32)' }}> /{bilan.prevus}</Text>
+                <Text style={{ fontSize: 54, color: encre(0.32) }}> /{bilan.prevus}</Text>
               </Text>
               <Text style={[styleTexte(16, true), styles.legende]}>
                 open gym {bilan.depuis ? `tenu${bilan.faits > 1 ? 's' : ''} depuis le ${jourEnClair(bilan.depuis, null).split(' ').slice(1).join(' ')}` : 'cette semaine'}
@@ -225,8 +225,8 @@ const styles = StyleSheet.create({
   legende: { color: THEME.texte, maxWidth: 176 },
   semaines: { marginTop: 20, gap: 5 },
   semaine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  point: { width: 12, height: 12, borderRadius: 6, backgroundColor: 'rgba(12,13,16,0.1)' },
-  recherche: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingHorizontal: 18, borderRadius: 26, backgroundColor: '#FFFFFF', marginTop: 10 },
+  point: { width: 12, height: 12, borderRadius: 6, backgroundColor: encre(0.1) },
+  recherche: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingHorizontal: 18, borderRadius: 26, backgroundColor: THEME.carte, marginTop: 10 },
   champ: { flex: 1, height: '100%', color: THEME.texte },
   vide: { padding: 20, marginTop: 10 },
   groupe: { marginTop: 18, gap: 8 },

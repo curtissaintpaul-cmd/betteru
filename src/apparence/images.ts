@@ -83,6 +83,30 @@ export const CORPS = {
       mollets: require('../../assets/images/exercices/corps/femme-mollets.webp'),
     },
   },
+  'homme-nuit': {
+    source: require('../../assets/images/exercices/corps/homme-nuit.webp'),
+    ratio: 409 / 1548,
+    muscles: {
+      epaules: require('../../assets/images/exercices/corps/homme-epaules-nuit.webp'),
+      pectoraux: require('../../assets/images/exercices/corps/homme-pectoraux-nuit.webp'),
+      bras: require('../../assets/images/exercices/corps/homme-bras-nuit.webp'),
+      abdos: require('../../assets/images/exercices/corps/homme-abdos-nuit.webp'),
+      cuisses: require('../../assets/images/exercices/corps/homme-cuisses-nuit.webp'),
+      mollets: require('../../assets/images/exercices/corps/homme-mollets-nuit.webp'),
+    },
+  },
+  'femme-nuit': {
+    source: require('../../assets/images/exercices/corps/femme-nuit.webp'),
+    ratio: 385 / 1548,
+    muscles: {
+      epaules: require('../../assets/images/exercices/corps/femme-epaules-nuit.webp'),
+      pectoraux: require('../../assets/images/exercices/corps/femme-pectoraux-nuit.webp'),
+      bras: require('../../assets/images/exercices/corps/femme-bras-nuit.webp'),
+      abdos: require('../../assets/images/exercices/corps/femme-abdos-nuit.webp'),
+      cuisses: require('../../assets/images/exercices/corps/femme-cuisses-nuit.webp'),
+      mollets: require('../../assets/images/exercices/corps/femme-mollets-nuit.webp'),
+    },
+  },
 };
 export const EXERCICE_DE_DOS = { dos: 147, fessiers: 123 };
 

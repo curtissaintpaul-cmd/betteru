@@ -18,9 +18,11 @@ import '../plateforme/nomAdresse';
 
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 
 import { useChargerPolices } from '../apparence/polices';
 import { THEME } from '../apparence/themes';
+import { retrouverApparence } from '../donnees/apparence';
 import { BibliothequeProvider } from '../donnees/bibliotheque';
 import { DuoProvider } from '../donnees/duo';
 import { EnsembleProvider } from '../donnees/ensemble';
@@ -32,6 +34,7 @@ import { MotBref } from '../ui/MotBref';
 
 export default function Racine() {
   const policesChargees = useChargerPolices();
+  useEffect(() => void retrouverApparence(), []);
   if (!policesChargees) return null; // une fraction de seconde au lancement (2,5 s au plus)
 
   return (
@@ -42,8 +45,8 @@ export default function Racine() {
       <FormeProvider>
       <RappelProvider>
       <DuoProvider>
-      <StatusBar style="dark" />
-      {/* Le fond de tous les écrans : un gris clair uni (refonte du 22/12) */}
+      <StatusBar style="auto" />
+      {/* Le fond de tous les écrans : un gris clair uni, ou un noir doux la nuit */}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME.fond } }}>
         <Stack.Screen name="index" options={{ animation: 'fade' }} />
         <Stack.Screen name="(onglets)" options={{ animation: 'fade' }} />

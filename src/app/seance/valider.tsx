@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { STATUES_FIN } from '../../apparence/images';
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { MENTHE, THEME } from '../../apparence/themes';
+import { JOUR, MENTHE } from '../../apparence/themes';
 import { useDuo } from '../../donnees/duo';
 import { useEtat } from '../../donnees/etat';
 import { nombreFaits, useSeanceEnCours, useValider } from '../../donnees/seanceEnCours';
@@ -70,7 +70,7 @@ export default function FinDeSeance() {
 
       <View style={[styles.croix, { top: haut }]}>
         <Touchable libelle="Revenir à la séance" onPress={() => router.back()} style={styles.rond}>
-          <Icone nom="x" couleur={THEME.texte} epaisseur={2.2} />
+          <Icone nom="x" couleur={JOUR.texte} epaisseur={2.2} />
         </Touchable>
       </View>
 
@@ -88,8 +88,8 @@ export default function FinDeSeance() {
               {PROBLEMES.map((p) => {
                 const choisi = problemes.includes(p.valeur);
                 return (
-                  <Touchable key={p.valeur} libelle={p.libelle} choisi={choisi} onPress={() => setProblemes((avant) => basculerProbleme(avant, p.valeur))} style={[styles.probleme, choisi && { backgroundColor: THEME.accent }]}>
-                    <Text style={[styleTexte(15, true), { color: choisi ? THEME.surAccent : THEME.texte }]}>{p.libelle}</Text>
+                  <Touchable key={p.valeur} libelle={p.libelle} choisi={choisi} onPress={() => setProblemes((avant) => basculerProbleme(avant, p.valeur))} style={[styles.probleme, choisi && { backgroundColor: JOUR.accent }]}>
+                    <Text style={[styleTexte(15, true), { color: choisi ? JOUR.surAccent : JOUR.texte }]}>{p.libelle}</Text>
                   </Touchable>
                 );
               })}
@@ -101,13 +101,13 @@ export default function FinDeSeance() {
         <View style={styles.reponses}>
           {RESSENTIS.map((r) => (
             <Touchable key={r.valeur} libelle={`${r.libelle}, enregistrer la séance`} desactive={!complet} onPress={() => void repondre(r.valeur)} style={[styles.reponse, !complet && { opacity: 0.45 }]}>
-              <Text style={[styleTexte(18, true), { color: THEME.texte }]}>{r.libelle}</Text>
+              <Text style={[styleTexte(18, true), { color: JOUR.texte }]}>{r.libelle}</Text>
             </Touchable>
           ))}
         </View>
         {erreur && <Text accessibilityLiveRegion="polite" style={[styleTexte(15, true), styles.centre, { marginTop: 10 }]}>Pas réussi à l’enregistrer sur l’iPhone. Réessaie.</Text>}
         <Touchable libelle={souci ? 'Finalement, tout allait bien' : 'Quelque chose n’a pas été'} onPress={() => setSouci(!souci)} style={styles.lien}>
-          <Text style={[styleTexte(15, true), { color: THEME.texte }]}>{souci ? 'Finalement, tout allait bien' : 'Quelque chose n’a pas été'}</Text>
+          <Text style={[styleTexte(15, true), { color: JOUR.texte }]}>{souci ? 'Finalement, tout allait bien' : 'Quelque chose n’a pas été'}</Text>
         </Touchable>
       </View>
     </View>
@@ -115,16 +115,16 @@ export default function FinDeSeance() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, overflow: 'hidden', backgroundColor: THEME.fond },
-  mot: { position: 'absolute', left: 0, right: 0, textAlign: 'center', color: THEME.texte },
+  page: { flex: 1, overflow: 'hidden', backgroundColor: JOUR.fond },
+  mot: { position: 'absolute', left: 0, right: 0, textAlign: 'center', color: JOUR.texte },
   socle: { position: 'absolute', alignSelf: 'center', width: 120, height: 0, boxShadow: '0 0 18px 9px rgba(12,60,34,0.22)' },
   croix: { position: 'absolute', right: 16 },
-  rond: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.6)' },
+  rond: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: JOUR.champ },
   bas: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16 },
-  centre: { textAlign: 'center', color: THEME.texte },
+  centre: { textAlign: 'center', color: JOUR.texte },
   problemes: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 12 },
   probleme: { height: 44, paddingHorizontal: 16, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.7)' },
   reponses: { flexDirection: 'row', gap: 8 },
-  reponse: { flex: 1, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  reponse: { flex: 1, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: JOUR.carte },
   lien: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
 });

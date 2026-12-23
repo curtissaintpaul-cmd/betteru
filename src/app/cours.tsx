@@ -4,7 +4,6 @@
 // qu'on ne l'a pas touché, et on demande à chaque fois si le cours revient toutes les semaines.
 // Avec `id` : le cours déjà noté, à enlever (cette semaine seulement, ou celle-ci et les suivantes).
 import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -12,13 +11,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { decorDeSalle } from '../apparence/affiches';
 import { styleTexte, styleTitre } from '../apparence/polices';
-import { MENTHE, THEME } from '../apparence/themes';
+import { MENTHE, SUR_MENTHE, THEME } from '../apparence/themes';
 import { useEtat } from '../donnees/etat';
 import { useProgramme } from '../donnees/programme';
 import { heureEnClair } from '../regles/base';
 import { ajouterJours, jourEnClair } from '../regles/programme';
 import { jourLocal } from '../regles/validation';
 import { Fermer } from '../ui/Fermer';
+import { Fondu } from '../ui/Fondu';
 import { Icone } from '../ui/Icone';
 import { dire } from '../ui/MotBref';
 import { SceneFixe } from '../ui/SceneRelief';
@@ -55,7 +55,7 @@ function SceneDuCours() {
   return (
     <View pointerEvents="none" style={[styles.scene, { height: Math.min(520 * (w / 393), h - 330) }]}>
       <SceneFixe sexe={sexe} scene={{ cle: 'cours', decor: decorDeSalle(moi?.sport), miroir: true, mot: 'COURS', libelle: 'Ton avatar, en cours' }} remonte={40} />
-      <LinearGradient colors={['rgba(238,240,243,0)', THEME.fond]} style={styles.fondu} />
+      <Fondu style={styles.fondu} />
     </View>
   );
 }
@@ -105,8 +105,8 @@ function Ajouter({ semaine, fermer }: { semaine?: string; fermer: () => void }) 
   const mot = (cle: Mot, valeur: string | undefined, vide: string, apres = '', avant = '') => (
     <View style={styles.motEtPoint}>
       {avant ? <Text style={[styleTitre(36), { color: THEME.texte, marginRight: 9 }]}>{avant}</Text> : null}
-      <Touchable libelle={`${QUESTIONS[cle]} ${valeur ?? 'Pas encore choisi'}`} choisi={ouvert === cle} onPress={() => setOuvert(cle)} style={[styles.mot, { backgroundColor: ouvert === cle ? THEME.accent : valeur ? MENTHE : '#FFFFFF' }]}>
-        <Text style={[styleTitre(36), { color: ouvert === cle ? THEME.surAccent : valeur ? THEME.texte : THEME.texteDoux }]} numberOfLines={1} adjustsFontSizeToFit>{valeur ?? vide}</Text>
+      <Touchable libelle={`${QUESTIONS[cle]} ${valeur ?? 'Pas encore choisi'}`} choisi={ouvert === cle} onPress={() => setOuvert(cle)} style={[styles.mot, { backgroundColor: ouvert === cle ? THEME.accent : valeur ? MENTHE : THEME.carte }]}>
+        <Text style={[styleTitre(36), { color: ouvert === cle ? THEME.surAccent : valeur ? SUR_MENTHE : THEME.texteDoux }]} numberOfLines={1} adjustsFontSizeToFit>{valeur ?? vide}</Text>
       </Touchable>
       {apres ? <Text style={[styleTitre(36), { color: THEME.texte }]}>{apres}</Text> : null}
     </View>
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
   motEtPoint: { flexDirection: 'row', alignItems: 'center', maxWidth: '100%' },
   mot: { flexShrink: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 5 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, minHeight: 160, alignContent: 'flex-start' },
-  pastille: { height: 48, borderRadius: 24, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  pastille: { height: 48, borderRadius: 24, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: THEME.carte },
   principal: { marginTop: 16, height: 58, borderRadius: 29, backgroundColor: THEME.accent, alignItems: 'center', justifyContent: 'center' },
-  secondaire: { flexDirection: 'row', gap: 8, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  secondaire: { flexDirection: 'row', gap: 8, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: THEME.carte },
 });

@@ -9,7 +9,7 @@ import { Verre } from './Verre';
 export function Fermer({ onPress, libelle = 'Fermer' }: { onPress: () => void; libelle?: string }) {
   return (
     <Touchable libelle={libelle} onPress={onPress}>
-      <Verre theme={THEME} rayon={22} style={styles.rond}>
+      <Verre rayon={22} style={styles.rond}>
         <Icone nom="x" couleur={THEME.texte} taille={20} epaisseur={2.2} />
       </Verre>
     </Touchable>

@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { imageDuo, tenueDe, type Profil } from '../../apparence/images';
 import { MUSCLES_EXERCICE } from '../../apparence/muscles';
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { MENTHE, THEME, VERT } from '../../apparence/themes';
+import { encre, JOUR, MENTHE, SUR_MENTHE, THEME, VERT } from '../../apparence/themes';
 import { useDuo } from '../../donnees/duo';
 import { useEtat } from '../../donnees/etat';
 import { useProgramme } from '../../donnees/programme';
@@ -95,7 +95,7 @@ export default function OngletDuo() {
 
         <View style={[styles.bulles, { top: marges.top + 22 }]} pointerEvents="box-none">
           {duo.statut === 'hors-ligne' && (
-            <Verre theme={THEME} rayon={18} style={styles.horsLigne}>
+            <Verre rayon={18} style={styles.horsLigne}>
               <Icone nom="cloud-off" couleur={THEME.texte} taille={16} />
               <Text style={[styleTexte(13, true), { color: THEME.texte }]}>Pas de réseau</Text>
             </Verre>
@@ -104,8 +104,8 @@ export default function OngletDuo() {
           <View style={styles.dialogue} pointerEvents="box-none">
             {envoye && (
               <Animated.View key={envoye.id} entering={SURGIT} style={[styles.bulle, styles.mienne, recu && styles.moitie]}>
-                <Text style={[styleTexte(16, true), { color: THEME.texte }]} numberOfLines={3}>{envoye.texte}</Text>
-                <Text style={[styleTexte(12), { color: THEME.texteDoux }]}>{envoye.enAttente ? 'part dès que le réseau revient' : quandEnClair(envoye.envoyeLe, maintenant)}</Text>
+                <Text style={[styleTexte(16, true), { color: SUR_MENTHE }]} numberOfLines={3}>{envoye.texte}</Text>
+                <Text style={[styleTexte(12), { color: JOUR.texteDoux }]}>{envoye.enAttente ? 'part dès que le réseau revient' : quandEnClair(envoye.envoyeLe, maintenant)}</Text>
               </Animated.View>
             )}
             {recu && (
@@ -146,8 +146,8 @@ export default function OngletDuo() {
               const mien = m.de === compte;
               return (
                 <View key={m.id} style={[styles.mot, { alignSelf: mien ? 'flex-start' : 'flex-end', alignItems: mien ? 'flex-start' : 'flex-end' }]} accessible accessibilityLabel={`${nomDe(m.de)} : ${m.texte}`}>
-                  <View style={[styles.motBulle, { backgroundColor: mien ? MENTHE : '#FFFFFF' }]}>
-                    <Text style={[styleTexte(16, true), { color: THEME.texte }]}>{m.texte}</Text>
+                  <View style={[styles.motBulle, { backgroundColor: mien ? MENTHE : THEME.carte }]}>
+                    <Text style={[styleTexte(16, true), { color: mien ? SUR_MENTHE : THEME.texte }]}>{m.texte}</Text>
                   </View>
                   <Text style={[styleTexte(12), { color: THEME.texteDoux, marginHorizontal: 12 }]}>
                     {nomDe(m.de)} · {m.enAttente ? 'part dès que le réseau revient' : quandEnClair(m.envoyeLe, maintenant)}
@@ -199,7 +199,7 @@ export default function OngletDuo() {
 function Recu({ message, prenom, quand }: { message: Encouragement; prenom: string; quand: string }) {
   return (
     <Touchable libelle={`${prenom}, ${quand} : ${message.texte}. Répondre`} onPress={() => router.push('/ecrire')}>
-      <Verre theme={THEME} rayon={26} style={styles.bulle}>
+      <Verre rayon={26} style={styles.bulle}>
         <Text style={[styleTexte(16, true), { color: THEME.texte }]} numberOfLines={3}>{message.texte}</Text>
         <Text style={[styleTexte(12), { color: THEME.texteDoux }]}>{quand}</Text>
       </Verre>
@@ -226,7 +226,7 @@ function Colonne({ nom, detail, semaine }: { nom: string; detail: string; semain
 function Puce({ texte, icone, libelle, onPress }: { texte: string; icone?: NomIcone; libelle: string; onPress: () => void }) {
   return (
     <Touchable libelle={libelle} onPress={onPress}>
-      <Verre theme={THEME} rayon={22} style={styles.puce}>
+      <Verre rayon={22} style={styles.puce}>
         {icone && <Icone nom={icone} couleur={THEME.texte} taille={20} />}
         <Text style={[styleTexte(15, true), { color: THEME.texte }]}>{texte}</Text>
       </Verre>
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
   pied: { position: 'absolute', left: 0, right: 0, bottom: 0, height: PIED },
   colonnes: { flexDirection: 'row', gap: 14, paddingHorizontal: 20 },
   points: { flexDirection: 'row', gap: 5, marginTop: 10 },
-  point: { width: 12, height: 12, borderRadius: 6, backgroundColor: 'rgba(12,13,16,0.1)' },
+  point: { width: 12, height: 12, borderRadius: 6, backgroundColor: encre(0.1) },
   pointJour: { backgroundColor: 'transparent', borderWidth: 2.5, borderColor: THEME.texte },
   rail: { position: 'absolute', left: 0, right: 0, bottom: 22, flexGrow: 0, overflow: 'visible' },
   phrases: { gap: 8, paddingHorizontal: 16 },
@@ -269,6 +269,6 @@ const styles = StyleSheet.create({
   motBulle: { borderRadius: 24, paddingHorizontal: 18, paddingVertical: 11 },
   liste: { paddingHorizontal: 18, paddingVertical: 6 },
   seance: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
-  trait: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(12,13,16,0.14)' },
+  trait: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: encre(0.14) },
   avatar: { width: 40, height: 40, borderRadius: 20 },
 });

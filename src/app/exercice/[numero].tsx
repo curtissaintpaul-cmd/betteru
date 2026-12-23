@@ -10,7 +10,7 @@ import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { THEME } from '../../apparence/themes';
+import { encre, THEME } from '../../apparence/themes';
 import { useBibliotheque } from '../../donnees/bibliotheque';
 import { useEtat } from '../../donnees/etat';
 import { avecAvertissement, estPrudent, FAMILLES, pourUnProfilPrudent, sourcesFiche } from '../../regles/bibliotheque';
@@ -19,11 +19,11 @@ import { useMouvementReduit } from '../../ui/Defilement';
 import { Fermer } from '../../ui/Fermer';
 import { Icone } from '../../ui/Icone';
 import { EtapesExercice, Vignette } from '../../ui/Illustration';
-import { FondPose, PoseGrande, posesDe, useBoucle } from '../../ui/PoseGrande';
+import { FondPose, PoseGrande, posesDe, useBoucle, useLot } from '../../ui/PoseGrande';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 
-const AVERTISSEMENT = '#A8480C';
+const AVERTISSEMENT = THEME.alerte;
 const APERCU = 34; // ce qui dépasse de la suite, en bas : on voit qu'on peut descendre
 
 export default function FicheExercice() {
@@ -37,7 +37,8 @@ export default function FicheExercice() {
   const [contenu, setContenu] = useState(0);
   const [bas, setBas] = useState(300);
   const reduit = useMouvementReduit();
-  const poses = exercice ? posesDe(moi?.sexe ?? 'homme', exercice.numero) : [];
+  const lot = useLot(moi?.sexe ?? 'homme');
+  const poses = exercice ? posesDe(lot, exercice.numero) : [];
   const opacites = useBoucle(poses.length, reduit);
 
   const fermer = <View style={styles.fermer}><Fermer libelle="Fermer la fiche" onPress={() => (router.canGoBack() ? router.back() : router.replace('/aujourdhui'))} /></View>;
@@ -70,20 +71,20 @@ export default function FicheExercice() {
   const cadre = { haut: 58, hauteur: Math.max(160, premierEcran - bas - 58), largeur: page.l, ecran: Math.max(contenu, page.h) };
 
   return (
-    <View style={[styles.page, { backgroundColor: poses[0]?.fond[0] ?? '#EDF3FD' }]} onLayout={(e) => setPage({ l: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+    <View style={[styles.page, { backgroundColor: poses[0]?.fond[0] ?? THEME.fond }]} onLayout={(e) => setPage({ l: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {page.h > 0 && (
         <ScrollView ref={defilement} showsVerticalScrollIndicator={false} onContentSizeChange={(_, t) => setContenu(t)}>
           <FondPose poses={poses} opacites={opacites} cadre={cadre} />
           <View style={{ height: premierEcran }}>
             <PoseGrande poses={poses} opacites={opacites} cadre={cadre} />
             {muscles !== '' && (
-              <Verre theme={THEME} rayon={22} panneau style={styles.muscles}>
+              <Verre rayon={22} panneau style={styles.muscles}>
                 <Text style={[styleTexte(16, true), { color: THEME.texte }]} numberOfLines={1}>{muscles[0].toUpperCase() + muscles.slice(1)}</Text>
               </Verre>
             )}
             <View style={[styles.fermer, { top: 70 }]}>
               <Touchable libelle="D’où viennent ces conseils" onPress={() => defilement.current?.scrollToEnd({ animated: !reduit })}>
-                <Verre theme={THEME} rayon={22} style={styles.rond}>
+                <Verre rayon={22} style={styles.rond}>
                   <Icone nom="info-circle" couleur={THEME.texte} taille={21} epaisseur={2} />
                 </Verre>
               </Touchable>
@@ -101,10 +102,10 @@ export default function FicheExercice() {
               )}
               <ScrollView horizontal style={{ overflow: 'visible' }} showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={largeurEtape + 10} contentContainerStyle={styles.etapes}>
                 {fiche.etapes.map((etape, i) => (
-                  <Verre key={i} theme={THEME} rayon={30} panneau style={[styles.etape, { width: largeurEtape }]}>
+                  <Verre key={i} rayon={30} panneau style={[styles.etape, { width: largeurEtape }]}>
                     <Text style={[styleTitre(21), { color: THEME.texte }]}>
                       {i + 1}
-                      <Text style={{ color: 'rgba(12,13,16,0.5)' }}> sur {fiche.etapes.length}</Text>
+                      <Text style={{ color: encre(0.5) }}> sur {fiche.etapes.length}</Text>
                     </Text>
                     <Text style={[styleTexte(17, true), { color: THEME.texte, marginTop: 8 }]}>{etape.texte}</Text>
                   </Verre>
@@ -201,7 +202,7 @@ const styles = StyleSheet.create({
   etapes: { gap: 10, paddingHorizontal: 20 },
   etape: { padding: 20, minHeight: 128 },
   conseil: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, marginBottom: 14 },
-  separe: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(12,13,16,0.12)' },
+  separe: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: encre(0.12) },
   pastilles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pastille: { borderRadius: 16, paddingHorizontal: 13, paddingVertical: 6, backgroundColor: THEME.fond },
   variante: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, minHeight: 56 },

@@ -7,18 +7,17 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 
 import { styleTexte } from '../apparence/polices';
-import { THEME, VERT } from '../apparence/themes';
+import { encre, THEME, usePalette, VERT, VERT_TEXTE } from '../apparence/themes';
 import { poidsEnClair, POIDS_MAX } from '../regles/charges';
 
 const KILO = 14; // points par kilo
 const CRAN = KILO / 2;
 const ORANGE = '#FF6A2B';
-const VERT_TEXTE = '#14804A';
-const BORDS = ['#EEF0F3', 'rgba(238,240,243,0)', 'rgba(238,240,243,0)', '#EEF0F3'] as const; // THEME.fond, qui se fond
 
 type Props = { valeur: number; repere: number | null | undefined; onChange: (kilos: number) => void };
 
 export function ReglePoids({ valeur, repere, onChange }: Props) {
+  const { fond, fondNul } = usePalette();
   const [largeur, setLargeur] = useState(0);
   const defile = useRef<ScrollViewInstance>(null);
   const auDoigt = useRef(false); // un déplacement demandé par l'app (clavier, tour choisi) ne change pas la valeur
@@ -76,7 +75,7 @@ export function ReglePoids({ valeur, repere, onChange }: Props) {
       )}
       {/* Sur iPhone, un dégradé garde le doigt pour lui même avec pointerEvents="none" : c'est la vue autour qui le laisse passer */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <LinearGradient colors={BORDS} locations={[0, 0.16, 0.84, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={[fond, fondNul, fondNul, fond]} locations={[0, 0.16, 0.84, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
         <View style={styles.curseur} />
       </View>
     </View>
@@ -100,7 +99,7 @@ const Graduations = memo(function Graduations() {
 const styles = StyleSheet.create({
   cadre: { height: 104, marginHorizontal: -24 },
   rail: { width: POIDS_MAX * KILO, height: 104 },
-  trait: { position: 'absolute', top: 6, width: 2, height: 26, borderRadius: 1, backgroundColor: 'rgba(12,13,16,0.22)' },
+  trait: { position: 'absolute', top: 6, width: 2, height: 26, borderRadius: 1, backgroundColor: encre(0.22) },
   grand: { height: 44, backgroundColor: THEME.texte },
   nombre: { position: 'absolute', top: 56, width: 40, textAlign: 'center', color: THEME.texteDoux, fontVariant: ['tabular-nums'] },
   repere: { position: 'absolute', top: 6, width: 0, alignItems: 'center' },

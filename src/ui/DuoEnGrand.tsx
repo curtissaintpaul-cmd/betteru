@@ -1,12 +1,12 @@
 // Vous deux, en pied, devant le mot DUO : le haut de l'onglet Duo et de la page « Écrire » (refonte du 22/12).
 // Chacun porte la tenue de son portrait. Les jambes se fondent dans le gris de l'app, sous les prénoms.
-import { LinearGradient } from 'expo-linear-gradient';
 import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { SILHOUETTES, type Portrait } from '../apparence/images';
 import { styleTitre } from '../apparence/polices';
 import { MENTHE, THEME } from '../apparence/themes';
+import { Fondu } from './Fondu';
 import { arrivee } from './mouvement';
 
 const SERRE = -0.05; // lettres serrées ; rendu en marge à droite, sinon l'iPhone rogne la dernière lettre
@@ -42,7 +42,7 @@ export function DuoEnGrand({ toi, autre, haut, bas }: Props) {
       <Animated.View entering={arrivee(3)} style={StyleSheet.absoluteFill}>
         <Image source={SILHOUETTES[autre].source} style={[styles.perso, place(autre, AXE.autre)]} />
       </Animated.View>
-      <LinearGradient colors={['rgba(238,240,243,0)', THEME.fond]} style={[styles.fondu, { top: haut + 282 * k, height: bas - haut - 282 * k }]} />
+      <Fondu style={[styles.fondu, { top: haut + 282 * k, height: bas - haut - 282 * k }]} />
       <View style={[styles.fondu, { top: bas - 1, bottom: 0, backgroundColor: THEME.fond }]} />
     </View>
   );

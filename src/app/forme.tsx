@@ -77,7 +77,7 @@ export default function FeuilleForme() {
         <View style={styles.haut}>
           <Text style={[styleTexte(15, true), { color: THEME.texteDoux }]}>Gardé pour toi</Text>
           <Touchable libelle="Fermer la forme du jour" onPress={fermer}>
-            <Verre theme={THEME} rayon={22} style={styles.rond}>
+            <Verre rayon={22} style={styles.rond}>
               <Icone nom="x" couleur={THEME.texte} taille={20} epaisseur={2.2} />
             </Verre>
           </Touchable>
@@ -155,6 +155,6 @@ const styles = StyleSheet.create({
   reglage: { flexDirection: 'row', alignItems: 'center', marginBottom: 9 },
   zones: { marginHorizontal: -16, marginBottom: 9, flexGrow: 0 },
   zonesContenu: { gap: 8, paddingHorizontal: 16 },
-  zone: { height: 44, paddingHorizontal: 17, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  zone: { height: 44, paddingHorizontal: 17, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: THEME.carte },
   bouton: { height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', marginTop: 12, backgroundColor: THEME.accent },
 });

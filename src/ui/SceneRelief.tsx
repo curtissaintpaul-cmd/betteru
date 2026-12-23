@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FORMAT_SCENE, SCENES, type Decor } from '../apparence/affiches';
 import { styleTitre } from '../apparence/polices';
-import { THEME } from '../apparence/themes';
+import { THEME, usePalette } from '../apparence/themes';
 import { useMouvementReduit } from './Defilement';
 
 export type Scene = {
@@ -24,7 +24,6 @@ export type Scene = {
   libelle: string; // pour VoiceOver
 };
 
-const FOND_TRANSPARENT = 'rgba(238,240,243,0)'; // THEME.fond, invisible
 const SERRE = -0.045; // lettres serrées ; rendu en marge à droite, sinon l'iPhone rogne la dernière lettre
 const TRAINE = { mot: 0.38, decor: 0.23 }; // part de la largeur dont un plan reste en arrière quand on change de jour
 
@@ -192,6 +191,7 @@ function Plans({ sexe, scene, i, w, defilX, inclinaison, reduit }: PropsPlans) {
   ];
 
   // Le mot tient toujours sur la largeur (« 12 KM » est plus long que « DOS ») : ~0,66 em par lettre en Aileron.
+  const { fond, fondNul } = usePalette();
   const tailleMot = Math.min(200 * echelle, (w - 28) / (0.66 * Math.max(1, scene.mot.length)));
 
   return (
@@ -199,9 +199,9 @@ function Plans({ sexe, scene, i, w, defilX, inclinaison, reduit }: PropsPlans) {
       {/* Un peu plus grand que l'écran : il bouge sans montrer ses bords */}
       <Animated.Image source={decor} style={[taille, { transform: [...bouge(TRAINE.decor, -8), { scale: 1.05 }, ...miroir] }]} />
       <LinearGradient colors={['rgba(12,13,16,0.42)', 'rgba(12,13,16,0)']} style={[styles.ombreHaut, { height: 150 * echelle }]} />
-      {/* Le bas du décor se fond dans le gris de l'app */}
+      {/* Le bas du décor se fond dans la couleur de l'app */}
       <LinearGradient
-        colors={[FOND_TRANSPARENT, THEME.fond, THEME.fond]}
+        colors={[fondNul, fond, fond]}
         locations={[0, 0.9, 1]}
         style={[styles.fondu, { top: taille.height * 0.5, height: taille.height * 0.56 }]}
       />

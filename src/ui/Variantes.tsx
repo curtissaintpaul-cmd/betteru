@@ -17,7 +17,7 @@ import {
 } from "react-native";
 
 import { styleTexte, styleTitre } from "../apparence/polices";
-import { THEME } from "../apparence/themes";
+import { encre, THEME } from "../apparence/themes";
 import {
   avecVariante,
   type ExercicePrevu,
@@ -147,7 +147,6 @@ function Pacte({
     >
       <View style={styles.fondFenetre}>
         <Verre
-          theme={THEME}
           rayon={34}
           intensite={80}
           style={styles.fenetre}
@@ -356,7 +355,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     paddingHorizontal: 18,
     paddingVertical: 14,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: THEME.carte,
   },
   texteOption: { flex: 1, gap: 2 },
   // Voile léger : la séance reste visible derrière le verre, qui la réfracte.
@@ -364,7 +363,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     padding: 20,
-    backgroundColor: "rgba(12,13,16,0.2)",
+    backgroundColor: encre(0.2),
   },
   fenetre: { padding: 22 },
   plusTard: {
@@ -379,7 +378,7 @@ const styles = StyleSheet.create({
     borderRadius: (POUCE + 2 * MARGE) / 2,
     justifyContent: "center",
     overflow: "hidden",
-    backgroundColor: "rgba(12,13,16,0.10)",
+    backgroundColor: encre(0.1),
     boxShadow: "inset 0px 1px 3px rgba(12, 13, 16, 0.18)",
   },
   remplissage: {
@@ -388,7 +387,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     borderRadius: (POUCE + 2 * MARGE) / 2,
-    backgroundColor: "rgba(255,255,255,0.55)",
+    backgroundColor: THEME.champ,
   },
   consigne: { textAlign: "center", paddingLeft: POUCE },
   pouce: {
@@ -399,7 +398,7 @@ const styles = StyleSheet.create({
     borderRadius: POUCE / 2,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: THEME.carte,
     boxShadow: "0px 2px 8px rgba(12, 13, 16, 0.22)",
   },
   bouton: {

@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { MENTHE, THEME } from '../../apparence/themes';
+import { encre, MENTHE, THEME } from '../../apparence/themes';
 import { useEtat } from '../../donnees/etat';
 import { jourEnClair } from '../../regles/programme';
 import { detailMouvement, evolution, jourCourt, kgEnClair, mouvements, type Mouvement, type PointCharge } from '../../regles/progres';
@@ -107,7 +107,7 @@ function Parcours({ mouvement: m, points }: { mouvement: Mouvement; points: read
               </Defs>
               <Path d={`${trait} L${l} ${xy[xy.length - 1].y - 6} V${h} H0 Z`} fill="url(#pente)" />
               <Path d={trait} fill="none" stroke={THEME.texte} strokeWidth={5} strokeLinecap="round" />
-              {xy.map((p, k) => <Circle key={points[k].jour + k} cx={p.x} cy={p.y} r={6} fill={points[k].toutFait ? THEME.texte : '#FFFFFF'} stroke={THEME.texte} strokeWidth={3} />)}
+              {xy.map((p, k) => <Circle key={points[k].jour + k} cx={p.x} cy={p.y} r={6} fill={points[k].toutFait ? THEME.texte : THEME.carte} stroke={THEME.texte} strokeWidth={3} />)}
             </Svg>
             <Animated.View style={[styles.repere, { transform: [{ translateX: xy[i].x }], transitionProperty: 'transform', transitionDuration: reduit ? 0 : 320, transitionTimingFunction: cubicBezier(0.22, 0.8, 0.24, 1) }]}>
               <View style={styles.filet} />
@@ -145,10 +145,10 @@ const styles = StyleSheet.create({
   phrase: { color: THEME.texteDoux, minHeight: 46 }, // toujours la place de deux lignes : la courbe ne saute pas
   courbe: { flex: 1, minHeight: 200, marginTop: 14 },
   repere: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 0 },
-  filet: { position: 'absolute', top: 0, bottom: 0, left: -1, width: 2, backgroundColor: 'rgba(12,13,16,0.16)' },
-  rond: { position: 'absolute', left: -17, width: 34, height: 34, borderRadius: 17, borderWidth: 5, borderColor: THEME.texte, backgroundColor: '#FFFFFF' },
+  filet: { position: 'absolute', top: 0, bottom: 0, left: -1, width: 2, backgroundColor: encre(0.16) },
+  rond: { position: 'absolute', left: -17, width: 34, height: 34, borderRadius: 17, borderWidth: 5, borderColor: THEME.texte, backgroundColor: THEME.carte },
   date: { position: 'absolute', bottom: 12, width: 80, textAlign: 'center', color: THEME.texte, opacity: 0.6 },
   aide: { color: THEME.texteDoux, textAlign: 'center', marginTop: 10 },
   records: { flexDirection: 'row', gap: 8, marginTop: 16, paddingHorizontal: 16 },
-  record: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 22, paddingHorizontal: 16, paddingVertical: 13 },
+  record: { flex: 1, backgroundColor: THEME.carte, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 13 },
 });

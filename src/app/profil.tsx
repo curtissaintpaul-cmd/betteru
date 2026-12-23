@@ -11,7 +11,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Decor } from '../apparence/affiches';
 import { AVATARS, PORTRAITS, portraitParDefaut, tenueDe, type Portrait } from '../apparence/images';
 import { styleTexte, styleTitre } from '../apparence/polices';
-import { THEME, VERT } from '../apparence/themes';
+import { encre, THEME, VERT } from '../apparence/themes';
+import { useApparence, type Apparence } from '../donnees/apparence';
 import { useEtat } from '../donnees/etat';
 import { effacerReglage, lireReglage } from '../donnees/poche';
 import { useProgramme } from '../donnees/programme';
@@ -20,6 +21,7 @@ import { jourEnClair } from '../regles/programme';
 import { decaler, heureEnClair, PAS_MINUTES, rappelsAPlanifier } from '../regles/rappel';
 import { jourLocal } from '../regles/validation';
 import { Carte } from '../ui/Carte';
+import { Choix, type Option } from '../ui/Choix';
 import { confirmer } from '../ui/confirmer';
 import { Fermer } from '../ui/Fermer';
 import { Icone } from '../ui/Icone';
@@ -28,10 +30,15 @@ import { SceneRelief, type Scene } from '../ui/SceneRelief';
 import { Touchable } from '../ui/Touchable';
 import { Verre } from '../ui/Verre';
 
-const TRAIT = 'rgba(12,13,16,0.12)';
+const TRAIT = encre(0.12);
 const STRAVA_PRET = false; // à remettre à true quand la fonction Supabase « strava » sera en ligne : d'ici là, le bouton mène à une erreur
 const LIEU: Record<string, string> = { salle: 'À la salle', piste: 'Sur la piste', trail: 'En trail', hyrox: 'En Hyrox' };
 const ORDRE = Object.keys(LIEU);
+const APPARENCES: readonly Option<Apparence>[] = [
+  { valeur: 'auto', libelle: 'Auto' },
+  { valeur: 'light', libelle: 'Clair' },
+  { valeur: 'dark', libelle: 'Sombre' },
+];
 
 export default function PageProfil() {
   const marges = useSafeAreaInsets();
@@ -40,6 +47,7 @@ export default function PageProfil() {
   const [choix, setChoix] = useState<Portrait | null | undefined>(undefined); // affiché tout de suite, avant la réponse du casier
   const { programme } = useProgramme();
   const { reglage, autorisation, changer } = useRappel();
+  const [apparence, choisirApparence] = useApparence();
 
   const maintenant = new Date();
   const prochain = rappelsAPlanifier(programme, maintenant, { ...reglage, actif: true })[0];
@@ -142,6 +150,20 @@ export default function PageProfil() {
             {STRAVA_PRET && <LienStrava />}
           </Carte>
 
+          <Carte style={[styles.carte, { paddingVertical: 16 }]}>
+            <Text style={[styleTexte(16, true), { color: THEME.texte }]}>Apparence</Text>
+            <Text style={[styleTexte(14), { color: THEME.texteDoux, marginBottom: 12 }]}>Auto suit le réglage de ton iPhone</Text>
+            <Choix
+              question="Apparence"
+              options={APPARENCES}
+              valeur={apparence}
+              onChoisir={(a) => {
+                Haptics.selectionAsync();
+                choisirApparence(a);
+              }}
+            />
+          </Carte>
+
           <Carte style={styles.carte}>
             <Ligne texte="Signaler un bug ou une idée" onPress={() => router.push('/signaler')} />
           </Carte>
@@ -204,7 +226,7 @@ function Tenues({ largeur, prenom, sexe, dessine, depart, actuel, onChoisir }: P
           panneau={() => null}
         />
         <View style={styles.lieu} pointerEvents="none">
-          <Verre theme={THEME} rayon={22} style={styles.puce}>
+          <Verre rayon={22} style={styles.puce}>
             <Text style={[styleTexte(15, true), { color: THEME.texte }]}>{lieu(tenues[vue])}</Text>
           </Verre>
         </View>

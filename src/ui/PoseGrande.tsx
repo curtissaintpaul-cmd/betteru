@@ -5,12 +5,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
 
 import { POSES, type Pose } from '../apparence/poses';
+import { useNuit } from '../apparence/themes';
 
 const PAS = 1300; // ms par pose
 const FONDU = 0.35; // part du pas prise par le passage à la pose suivante
-const SANS_POSE = ['#EDF3FD', '#DCE7FA', '#BAD0F5'] as const;
+export const SANS_POSE = { jour: ['#EDF3FD', '#DCE7FA', '#BAD0F5'], nuit: ['#0B0C0F', '#14161B', '#262930'] } as const;
 
-export const posesDe = (sexe: 'homme' | 'femme', numero: number | null): readonly Pose[] => (numero === null ? [] : (POSES[sexe][numero] ?? []));
+export type Lot = keyof typeof POSES; // le mannequin et son décor : bleu clair le jour, noir la nuit
+export const useLot = (sexe: 'homme' | 'femme'): Lot => (useNuit() ? `${sexe}-nuit` : sexe);
+export const posesDe = (lot: Lot, numero: number | null): readonly Pose[] => (numero === null ? [] : (POSES[lot][numero] ?? []));
 
 // L'opacité de chaque pose : les suivantes passent par-dessus la première, chacune à son tour.
 export function useBoucle(nombre: number, reduit: boolean): Animated.AnimatedInterpolation<number>[] {
@@ -49,7 +52,8 @@ function place(pose: Pose, c: Cadre) {
 }
 
 export function FondPose({ poses, opacites, cadre }: { poses: readonly Pose[]; opacites: readonly Animated.AnimatedInterpolation<number>[]; cadre: Cadre }) {
-  if (!poses.length) return <LinearGradient colors={SANS_POSE} style={StyleSheet.absoluteFill} />;
+  const nuit = useNuit();
+  if (!poses.length) return <LinearGradient colors={SANS_POSE[nuit ? 'nuit' : 'jour']} style={StyleSheet.absoluteFill} />;
   return poses.map((pose, i) => {
     const { top, height } = place(pose, cadre);
     // Chaque couleur à la hauteur où elle est dans l'image ; au-dessus et au-dessous, la première et la dernière continuent.

@@ -2,7 +2,6 @@
 // écrivait à l'aveugle ; refonte du 22/12, d'après la maquette validée). Une page qui monte, le clavier déjà ouvert : le
 // mot s'écrit en direct dans ta bulle, au-dessus de ta tête, et le champ se pose sur le clavier.
 import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -11,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tenueDe } from '../apparence/images';
 import { styleTexte } from '../apparence/polices';
-import { MENTHE, THEME } from '../apparence/themes';
+import { MENTHE, SUR_MENTHE, THEME } from '../apparence/themes';
 import { useDuo } from '../donnees/duo';
 import { useEtat } from '../donnees/etat';
 import { LONGUEUR_MAX, PHRASES_PRETES, texteEnvoyable } from '../regles/duo';
@@ -19,6 +18,7 @@ import { Carte } from '../ui/Carte';
 import { useMouvementReduit } from '../ui/Defilement';
 import { DuoEnGrand } from '../ui/DuoEnGrand';
 import { Fermer } from '../ui/Fermer';
+import { Fondu } from '../ui/Fondu';
 import { Icone } from '../ui/Icone';
 import { Touchable } from '../ui/Touchable';
 import { Verre } from '../ui/Verre';
@@ -64,14 +64,14 @@ export default function Ecrire() {
         <Fermer libelle="Fermer sans envoyer" onPress={fermer} />
       </View>
       <View style={[styles.bulle, { top: 72 }]} accessible={false} importantForAccessibility="no-hide-descendants">
-        <Text style={[styleTexte(16, true), { color: THEME.texte }]}>{texte || '…'}</Text>
+        <Text style={[styleTexte(16, true), { color: SUR_MENTHE }]}>{texte || '…'}</Text>
       </View>
 
       <Animated.View
         style={[styles.bas, { paddingBottom: clavier || Math.max(16, marges.bottom), transitionProperty: 'paddingBottom', transitionDuration: reduit ? 0 : 250, transitionTimingFunction: cubicBezier(0.32, 0.72, 0, 1) }]}
       >
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <LinearGradient colors={['rgba(238,240,243,0)', THEME.fond]} style={{ height: 96 }} />
+          <Fondu style={{ height: 96 }} />
           <View style={{ flex: 1, backgroundColor: THEME.fond }} />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" style={styles.rail} contentContainerStyle={styles.phrases}>
@@ -84,7 +84,7 @@ export default function Ecrire() {
                     <Text style={[styleTexte(15, true), { color: THEME.surAccent }]}>{phrase}</Text>
                   </View>
                 ) : (
-                  <Verre theme={THEME} rayon={22} style={styles.puce}>
+                  <Verre rayon={22} style={styles.puce}>
                     <Text style={[styleTexte(15, true), { color: THEME.texte }]}>{phrase}</Text>
                   </Verre>
                 )}

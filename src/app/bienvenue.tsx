@@ -23,6 +23,7 @@ import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop, SvgXml } from 'r
 
 import { styleTexte, styleTitre } from '../apparence/polices';
 import { THEME } from '../apparence/themes';
+import { useToujoursClair } from '../donnees/apparence';
 import { useBibliotheque } from '../donnees/bibliotheque';
 import { useEtat } from '../donnees/etat';
 import { prenomLibre } from '../donnees/comptes';
@@ -75,6 +76,7 @@ export default function Bienvenue() {
   const marges = useSafeAreaInsets();
   const reduit = useMouvementReduit();
   const { essai, refaire } = useLocalSearchParams<{ essai?: string; refaire?: string }>();
+  useToujoursClair();
   const { profil, moi, compte, rejoindre, finirAccueil } = useEtat();
   const [pos, setPos] = useState(refaire === '1' ? 1 : 0); // sans l'ouverture pour qui la connaît
   const [r, setR] = useState<Reponses>(() => ({ ...reponsesVides(), prenom: refaire === '1' ? moi?.prenom : undefined }));
@@ -415,10 +417,10 @@ function Haut({ pc, onRetour, haut }: { pc: Animated.Value; onRetour: () => void
   }, [pc]);
   return (
     <View style={[styles.haut, { paddingTop: haut }]}>
-      <Verre theme={THEME} rayon={22} style={styles.retour}>
+      <Verre rayon={22} style={styles.retour}>
         <Touchable libelle="Revenir à la question précédente" onPress={onRetour} style={styles.retourZone}><Ico d={I.gauche} taille={20} epaisseur={2.4} /></Touchable>
       </Verre>
-      <Verre theme={THEME} rayon={22} style={{ flex: 1, height: 44 }}>
+      <Verre rayon={22} style={{ flex: 1, height: 44 }}>
         <View style={styles.avance} accessible accessibilityRole="progressbar" accessibilityLabel="Ta version se construit" accessibilityValue={{ min: 0, max: 100, now: texte }}>
           <Text style={[styleTexte(13, true), { color: ENCRE }]}>Ta version se construit</Text>
           <Text style={[styleTexte(13, true), { color: ENCRE, fontVariant: ['tabular-nums'] }]}>{texte} %</Text>
@@ -451,7 +453,7 @@ function Degrade() {
 function Bulle({ texte }: { texte: string }) {
   return (
     <ReAnimated.View key={texte} entering={arrivee(0)} style={styles.bulleCadre} pointerEvents="none">
-      <Verre theme={THEME} rayon={20} style={styles.bulle}>
+      <Verre rayon={20} style={styles.bulle}>
         <View style={[styles.ok, { width: 22, height: 22 }]}><Ico d={I.coche} taille={13} epaisseur={3.2} /></View>
         <Text numberOfLines={1} style={[styleTexte(14, true), { color: ENCRE, lineHeight: 17, flexShrink: 1 }]} accessibilityLabel={`Ta réponse précédente : ${texte}`}>{texte}</Text>
       </Verre>

@@ -1,17 +1,22 @@
 // Illustrations d'un exercice (05/12) : sa vignette, et la grille de ses étapes dans sa fiche.
-// Version femme ou homme selon le profil connecté, toujours claire comme les écrans de la refonte (22/12).
+// Version femme ou homme selon le profil connecté, claire le jour, noire la nuit.
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { ILLUSTRATIONS, PROPORTION_ETAPES } from '../apparence/illustrations';
 import { styleTexte } from '../apparence/polices';
-import { THEME } from '../apparence/themes';
+import { SANS_IMAGE, THEME, useNuit } from '../apparence/themes';
 import { useEtat } from '../donnees/etat';
 import { Icone } from './Icone';
 
+function useIllustrations() {
+  const { moi } = useEtat();
+  return ILLUSTRATIONS[`${moi?.sexe ?? 'homme'}-${useNuit() ? 'nuit' : 'jour'}`];
+}
+
 // La vignette d'un exercice. Sans illustration, son nom.
 export function Vignette({ numero, nom, largeur = 74, hauteur = 92, rayon = 18 }: { numero: number | null; nom: string; largeur?: number; hauteur?: number; rayon?: number }) {
-  const { moi } = useEtat();
-  const image = numero === null ? undefined : ILLUSTRATIONS[`${moi?.sexe ?? 'homme'}-jour`][numero]?.icone;
+  const illustrations = useIllustrations();
+  const image = numero === null ? undefined : illustrations[numero]?.icone;
   const taille = { width: largeur, height: hauteur, borderRadius: rayon };
   // Dans un rond, l'image (4 sur 5) se cale en haut : on garde la tête, on coupe les pieds.
   if (image) {
@@ -33,8 +38,7 @@ export function Vignette({ numero, nom, largeur = 74, hauteur = 92, rayon = 18 }
 }
 
 export function EtapesExercice({ numero, largeur }: { numero: number; largeur: number }) {
-  const { moi } = useEtat();
-  const lot = ILLUSTRATIONS[`${moi?.sexe ?? 'homme'}-jour`][numero];
+  const lot = useIllustrations()[numero];
   if (!lot || largeur <= 0) return null;
   return (
     <Image
@@ -49,5 +53,5 @@ export function EtapesExercice({ numero, largeur }: { numero: number; largeur: n
 const styles = StyleSheet.create({
   coupe: { overflow: 'hidden' },
   etapes: { borderRadius: 18 },
-  sansImage: { padding: 7, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: '#DFE8F7' },
+  sansImage: { padding: 7, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: SANS_IMAGE },
 });

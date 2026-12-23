@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 
 import { styleTexte } from '../apparence/polices';
-import { THEME } from '../apparence/themes';
+import { encre, THEME } from '../apparence/themes';
 import { connecterStrava, deconnecterStrava, stravaRelie } from '../donnees/strava';
 import { messageRetourStrava } from '../regles/strava';
 import { confirmer } from './confirmer';
@@ -82,7 +82,7 @@ export function LienStrava() {
 }
 
 const styles = StyleSheet.create({
-  bloc: { paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(12,13,16,0.12)' },
+  bloc: { paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderColor: encre(0.12) },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   bouton: { height: 48, borderRadius: 24, backgroundColor: THEME.fond, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   strava: { borderRadius: 12, backgroundColor: ORANGE_STRAVA },

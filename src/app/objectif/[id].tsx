@@ -1,7 +1,6 @@
 // Un objectif de course en grand (refonte du 22/12) : les jours qui restent derrière l'avatar, le temps visé et l'allure
 // qu'il demande, où on en est de la préparation, et la course d'après. Ouvert depuis l'onglet Semaine.
 // Privé : seuls ses propres objectifs sont sur l'iPhone.
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +17,7 @@ import { Carte } from '../../ui/Carte';
 import { CarteJour } from '../../ui/CarteJour';
 import { Chemin } from '../../ui/Chemin';
 import { Fermer } from '../../ui/Fermer';
+import { Fondu } from '../../ui/Fondu';
 import { SceneFixe } from '../../ui/SceneRelief';
 import { Verre } from '../../ui/Verre';
 
@@ -61,7 +61,7 @@ export default function EcranObjectif() {
       <ScrollView contentContainerStyle={{ paddingBottom: marges.bottom + 28 }} showsVerticalScrollIndicator={false}>
         <View style={styles.scene}>
           <SceneFixe sexe={moi.sexe} scene={{ cle: objectif.id, decor: decorDeCourse(moi.sport), mot, libelle: `Ton avatar. ${objectif.nom} : ${rebours.toLowerCase()}` }} remonte={45} />
-          <LinearGradient colors={['rgba(238,240,243,0)', THEME.fond]} locations={[0, 0.22]} style={[styles.fondu, { top: 262 * echelle }]} />
+          <Fondu plein={0.22} style={[styles.fondu, { top: 262 * echelle }]} />
         </View>
         <View style={[styles.contenu, { paddingTop: 392 * echelle }]}>
           <Text accessibilityRole="header" style={[styleTitre(40), styles.nom]}>{objectif.nom}</Text>
@@ -101,7 +101,7 @@ export default function EcranObjectif() {
         </View>
       </ScrollView>
       <View style={styles.haut} pointerEvents="box-none">
-        <Verre theme={THEME} rayon={22} style={styles.pilule}>
+        <Verre rayon={22} style={styles.pilule}>
           <Text style={[styleTexte(15, true), { color: THEME.texte }]}>{rebours}</Text>
         </Verre>
         <Fermer onPress={fermer} />

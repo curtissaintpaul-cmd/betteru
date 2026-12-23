@@ -10,7 +10,7 @@ import { Animated, PanResponder, StyleSheet, Text, useWindowDimensions, View } f
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { THEME } from '../../apparence/themes';
+import { encre, THEME } from '../../apparence/themes';
 import type { Brouillon } from '../../donnees/brouillon';
 import { useEtat } from '../../donnees/etat';
 import { useSeanceEnCours } from '../../donnees/seanceEnCours';
@@ -43,13 +43,15 @@ import { Icone } from '../../ui/Icone';
 import { Vignette } from '../../ui/Illustration';
 import { dire } from '../../ui/MotBref';
 import { COURBE_RN } from '../../ui/mouvement';
-import { FondPose, PoseGrande, posesDe, PosesDAvance, useBoucle } from '../../ui/PoseGrande';
+import { FondPose, PoseGrande, posesDe, PosesDAvance, useBoucle, useLot } from '../../ui/PoseGrande';
 import { Touchable } from '../../ui/Touchable';
 import { Variantes } from '../../ui/Variantes';
 import { Verre } from '../../ui/Verre';
 
 const ORANGE = '#FF6A2B';
-const ALERTE = '#A8480C'; // l'orange de vigilance, assez foncé pour se lire sur le bleu clair
+// Le nom tient sur deux lignes ; les plus longs en prennent trois, toujours lisibles à bout de bras.
+const tailleNom = (nom: string) => Math.max(19, Math.min(28, Math.floor(1150 / nom.length)));
+const ALERTE = THEME.alerte; // l'orange de vigilance, assez foncé pour se lire sur le bleu clair
 
 // Deux appuis trop proches ne comptent qu'une fois : sinon un double appui sur « Fait » validerait aussi l'exercice suivant.
 function creerAppui() {
@@ -77,8 +79,8 @@ export default function EnCours() {
   const etape = gardee && ouEstOn(deroule, gardee) ? gardee : depart(deroule, cochees, faites);
   const ou = etape && ouEstOn(deroule, etape);
   const vu = etape && blocs.flatMap((b) => b.exercices).find((e) => e.exercice.id === etape.exercice);
-  const sexe = moi?.sexe ?? 'homme';
-  const poses = useMemo(() => posesDe(sexe, vu?.exercice.numero ?? null), [sexe, vu?.exercice.numero]);
+  const lot = useLot(moi?.sexe ?? 'homme');
+  const poses = useMemo(() => posesDe(lot, vu?.exercice.numero ?? null), [lot, vu?.exercice.numero]);
   const opacites = useBoucle(poses.length, reduit);
 
   const suite = etape && suivante(deroule, etape, faites);
@@ -200,7 +202,7 @@ export default function EnCours() {
         <PoseGrande poses={poses} opacites={opacites} cadre={cadre} />
         {/* Sans illustration : les étapes, écrites */}
         {poses.length === 0 && (
-          <View style={[styles.etapes, { top: cadre.haut + 50, height: cadre.hauteur - 70 }]}>
+          <View style={[styles.etapes, { top: cadre.haut + 74, height: cadre.hauteur - 94 }]}>
             {(fiche?.fiche.etapes ?? []).slice(0, 5).map((e, i) => (
               <View key={i} style={styles.ligne}>
                 <Text style={[styleTitre(20), { color: THEME.texteDoux, width: 22 }]}>{i + 1}</Text>
@@ -210,17 +212,17 @@ export default function EnCours() {
           </View>
         )}
       </Animated.View>
-      {suite && suite.exercice !== exercice.id && <PosesDAvance poses={posesDe(sexe, vuDe(suite)?.exercice.numero ?? null)} />}
+      {suite && suite.exercice !== exercice.id && <PosesDAvance poses={posesDe(lot, vuDe(suite)?.exercice.numero ?? null)} />}
 
       <View style={[styles.haut, { top: haut }]}>
         <Touchable libelle={`${titreDuBloc(bloc)}${rang ? `, ${rang}` : ''}. Voir toute la séance`} onPress={() => router.dismissTo(`/seance/${id}`)} style={{ flexShrink: 1 }}>
-          <Verre theme={THEME} rayon={22} style={styles.puce}>
+          <Verre rayon={22} style={styles.puce}>
             <Text numberOfLines={1} style={[styleTexte(16, true), { color: THEME.texte, flexShrink: 1 }]}>{titreDuBloc(bloc)}</Text>
             {rang ? <Text style={[styleTexte(16, true), { color: THEME.texte }]}>· {rang}</Text> : null}
           </Verre>
         </Touchable>
         <Touchable libelle="Mettre en pause et sortir" onPress={() => router.back()}>
-          <Verre theme={THEME} rayon={22} style={styles.rond}>
+          <Verre rayon={22} style={styles.rond}>
             <Icone nom="chevron-down" couleur={THEME.texte} epaisseur={2.2} />
           </Verre>
         </Touchable>
@@ -231,7 +233,7 @@ export default function EnCours() {
       <View style={[styles.haut, { top: hautSegments + 20, alignItems: 'flex-start' }]} pointerEvents="box-none">
         {peutFinir(enBloc, etape.tour) ? (
           <Touchable libelle="J’ai fini ce bloc" onPress={finirBloc}>
-            <Verre theme={THEME} rayon={22} style={styles.puce}>
+            <Verre rayon={22} style={styles.puce}>
               <Icone nom="check" couleur={THEME.texte} taille={18} epaisseur={2.4} />
               <Text style={[styleTexte(15, true), { color: THEME.texte }]}>Bloc fini</Text>
             </Verre>
@@ -241,14 +243,14 @@ export default function EnCours() {
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {vu.niveau === 'dure' && !fait && (
               <Touchable libelle={`J’ai mal : arrêter ${exercice.nom}`} onPress={() => void arreterPourDouleur()}>
-                <Verre theme={THEME} rayon={22} style={styles.puce}>
+                <Verre rayon={22} style={styles.puce}>
                   <Text style={[styleTexte(15, true), { color: ALERTE }]}>J’ai mal</Text>
                 </Verre>
               </Touchable>
             )}
             {fiche && (
               <Touchable libelle={`Comment faire : ${exercice.nom}`} onPress={() => router.push(`/exercice/${fiche.numero}`)}>
-                <Verre theme={THEME} rayon={22} style={styles.rond}>
+                <Verre rayon={22} style={styles.rond}>
                   <Icone nom="info-circle" couleur={THEME.texte} />
                 </Verre>
               </Touchable>
@@ -256,7 +258,7 @@ export default function EnCours() {
           </View>
           {changeable && (
             <Touchable libelle={`Choisir une variante de ${vu.prevuTel.nom}`} onPress={() => setChoixOuvert(true)}>
-              <Verre theme={THEME} rayon={22} style={styles.rond}>
+              <Verre rayon={22} style={styles.rond}>
                 <Icone nom="arrows-exchange" couleur={THEME.texte} />
               </Verre>
             </Touchable>
@@ -267,7 +269,7 @@ export default function EnCours() {
       <View style={[styles.bas, { paddingBottom: Math.max(marges.bottom, 16) }]} onLayout={(e) => setBas(Math.round(e.nativeEvent.layout.height))}>
         <Animated.View style={mouvement}>
           {vu.niveau && <Text style={[styleTexte(14, true), { color: THEME.texteDoux }]}>{vu.niveau === 'dure' ? 'Variante dure, pacte signé' : 'Variante plus facile'}</Text>}
-          <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75} style={[styleTitre(28), { color: THEME.texte, maxWidth: 320 }]}>{exercice.nom}</Text>
+          <Text numberOfLines={3} style={[styleTitre(tailleNom(exercice.nom)), { color: THEME.texte }]}>{exercice.nom}</Text>
           {vu.avertir && <Text style={[styleTexte(15, true), { color: ALERTE, marginTop: 4 }]}>Si ça tire, on arrête.</Text>}
           {exercice.note ? <Text numberOfLines={3} style={[styleTexte(15), { color: THEME.texte, marginTop: 4 }]}>{exercice.note}</Text> : null}
           <View style={styles.mesure}>
@@ -286,7 +288,7 @@ export default function EnCours() {
                 libelle={`Poids : ${poids === undefined ? 'à noter' : poidsEnClair(poids)}. Changer`}
                 onPress={() => router.push({ pathname: '/seance/noter', params: { id, etape: cle } })}
               >
-                <Verre theme={THEME} rayon={25} style={styles.poids}>
+                <Verre rayon={25} style={styles.poids}>
                   <Text style={[styleTexte(poids === null ? 15 : 18, true), { color: THEME.texte }]}>{poids === undefined ? 'Poids' : poidsEnClair(poids)}</Text>
                   <Icone nom="chevron-right" couleur={THEME.texte} taille={18} epaisseur={2.4} />
                 </Verre>
@@ -303,13 +305,13 @@ export default function EnCours() {
           </Touchable>
           {fait ? (
             <Touchable libelle="Pas fait : annuler ce tour" onPress={annuler}>
-              <Verre theme={THEME} rayon={32} style={[styles.passer, { justifyContent: 'center' }]}>
+              <Verre rayon={32} style={[styles.passer, { justifyContent: 'center' }]}>
                 <Text style={[styleTexte(14, true), { color: THEME.texte }]}>Pas fait</Text>
               </Verre>
             </Touchable>
           ) : (
             <Touchable libelle={autre ? `Passer à : ${vuDe(autre)?.exercice.nom}` : 'Passer et finir la séance'} onPress={() => !appui.tropProche() && passer()}>
-              <Verre theme={THEME} rayon={32} style={styles.passer}>
+              <Verre rayon={32} style={styles.passer}>
                 {autre && <Vignette numero={vuDe(autre)?.exercice.numero ?? null} nom="" largeur={52} hauteur={52} rayon={26} />}
                 <Text style={[styleTexte(14, true), { color: THEME.texte, flex: 1, textAlign: 'center' }]}>Passer</Text>
               </Verre>
@@ -352,7 +354,7 @@ function Segments({ top, blocs, ici, cochees, faites }: PropsSegments) {
           <View key={i} style={[styles.groupe, { flex: b.exercices.length }]}>
             {b.exercices.map((e) => {
               const passe = duTour ? faites.includes(cleEtape({ exercice: e.id, tour: ici.tour })) : cochees.includes(e.id);
-              return <View key={e.id} style={[styles.segment, { backgroundColor: e.id === ici.exercice ? ORANGE : passe ? THEME.texte : 'rgba(12,13,16,0.16)' }]} />;
+              return <View key={e.id} style={[styles.segment, { backgroundColor: e.id === ici.exercice ? ORANGE : passe ? THEME.texte : encre(0.16) }]} />;
             })}
           </View>
         );
