@@ -12,6 +12,7 @@
 //   ecrire             écrire un mot à l'autre, page qui monte, depuis Duo et Aujourd'hui
 //   bienvenue          parcours d'accueil (onboarding V4) : un proche qui arrive, ou refait depuis Profil
 //   code               le code perso d'un proche, page qui monte, depuis Profil et Aujourd'hui
+//   signaler           un bug ou une idée, page qui monte, depuis Profil
 // En tout premier : complète le nom d'adresse avant que la navigation démarre (voir le fichier).
 import '../plateforme/nomAdresse';
 
@@ -81,6 +82,7 @@ export default function Racine() {
         {/* Plein écran, sans geste de retour : le parcours a son propre bouton retour */}
         <Stack.Screen name="bienvenue" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="code" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="signaler" options={{ presentation: 'modal' }} />
         <Stack.Screen name="profil" options={{ presentation: 'modal' }} />
       </Stack>
       <MotBref />

@@ -143,6 +143,10 @@ export default function PageProfil() {
           </Carte>
 
           <Carte style={styles.carte}>
+            <Ligne texte="Signaler un bug ou une idée" onPress={() => router.push('/signaler')} />
+          </Carte>
+
+          <Carte style={styles.carte}>
             {!profil && <Ligne texte={moi?.code ? 'Changer mon code perso' : 'Choisir mon code perso'} onPress={() => router.push('/code')} />}
             {profil !== 'Curtis' && <Ligne texte="Refaire mon parcours" onPress={() => ouvrirAccueil('refaire')} trait={!profil} />}
             {deuxProfils && <Ligne texte="Essayer l’accueil des proches" onPress={() => ouvrirAccueil('essai')} trait={profil !== 'Curtis'} />}

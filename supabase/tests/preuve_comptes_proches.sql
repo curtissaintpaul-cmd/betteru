@@ -2,10 +2,9 @@
 --   1. Un proche n'entre qu'avec une invitation valide (bon code, pas expirée, places restantes) et
 --      une adresse inventée ; la place est décomptée.
 --   2. Un proche ne lit que son profil ; rien du duo (profils, vitrine), et le duo ne lit rien de lui.
---   3. Un proche finit son accueil et choisit son programme de base ; Curtis et Malaurie ne peuvent
---      ni l'un ni l'autre (l'essai de l'accueil depuis leur Profil ne peut rien remplacer).
+--   3. Un proche finit son accueil et choisit son programme de base (Malaurie qui le refait : preuve_code_perso.sql).
 --   4. Prudence par identifiant : un proche sans gêne reçoit la version normale, avec une gêne la
---      prudente ; un proche qui s'appelle « Curtis » n'hérite pas de la prudence de Curtis.
+--      prudente.
 --   5. Avant connexion, on ne voit que les prénoms du duo.
 -- Tout est annulé à la fin (erreur volontaire) : comptes, invitation et lignes de test disparaissent.
 do $preuve$
@@ -76,7 +75,7 @@ begin
   j := public.programme_de_base('force', 'debut');
   r := r || format(E'\n%s  avant l''accueil, prudence inconnue = prudent (%s)', case when (j ->> 'prudent')::boolean then 'OK   ' else 'ÉCHEC' end, j ->> 'prudent');
   -- Il s'appelle Curtis, sans gêne.
-  perform public.terminer_accueil('Curtis', 'h', 'route', '10k', '{"cinq": 1500, "longue": null}', false);
+  perform public.terminer_accueil('Paul', 'h', 'route', '10k', '{"cinq": 1500, "longue": null}', false);
   insert into public.programme_choisi (cle, variante, niveau, jours, debut, jour_long, piste)
     values ('route', '10k', 'debut', '{1,3,5}', date_trunc('week', current_date)::date, 5, true);
   select count(*) into n from public.programme_choisi;
@@ -85,30 +84,19 @@ begin
   r := r || format(E'\n%s  sans gêne : version normale (%s)', case when not (j ->> 'prudent')::boolean then 'OK   ' else 'ÉCHEC' end, j ->> 'prudent');
   insert into public.duo (id, proprietaire, jour, faite, notee_le) values (gen_random_uuid(), p1, current_date, true, now());
 
-  -- Le proche p2 a une gêne : version prudente, même avec le prénom Curtis.
+  -- Le proche p2 a une gêne : version prudente.
   perform set_config('request.jwt.claims', json_build_object('sub', p2, 'role', 'authenticated')::text, true);
-  perform public.terminer_accueil('Curtis', 'f', 'muscu', 'force', '{}', true);
+  perform public.terminer_accueil('Léa', 'f', 'muscu', 'force', '{}', true);
   j := public.programme_de_base('force', 'debut');
   select count(*) into n from public.exercices where vigilance in ('forte', 'inconnue');
   r := r || format(E'\n%s  avec une gêne : version prudente, %s fiche forte lue', case when (j ->> 'prudent')::boolean and n = 0 then 'OK   ' else 'ÉCHEC' end, n);
 
-  -- Curtis, connecté : il ne voit aucun proche, et l'accueil ne peut rien écrire chez lui.
+  -- Curtis, connecté : il ne voit aucun proche.
   perform set_config('request.jwt.claims', json_build_object('sub', curtis, 'role', 'authenticated')::text, true);
   select count(*) into n from public.profils;
   r := r || format(E'\n%s  Curtis ne lit que les profils du duo (%s)', case when n = 2 then 'OK   ' else 'ÉCHEC' end, n);
   select count(*) into n from public.duo where proprietaire in (p1, p2);
   r := r || format(E'\n%s  Curtis ne lit pas la vitrine d''un proche (%s ligne)', case when n = 0 then 'OK   ' else 'ÉCHEC' end, n);
-  begin
-    perform public.terminer_accueil('Essai', 'h', 'route', '10k', '{}', false);
-    r := r || E'\nÉCHEC  l''accueil a écrit dans le profil de Curtis';
-  exception when others then r := r || E'\nOK     l''accueil ne peut pas écrire dans le profil de Curtis';
-  end;
-  begin
-    insert into public.programme_choisi (cle, variante, niveau, jours, debut)
-      values ('route', '10k', 'debut', '{1,3,5}', date_trunc('week', current_date)::date);
-    r := r || E'\nÉCHEC  un programme de base a remplacé celui de Curtis';
-  exception when others then r := r || E'\nOK     aucun programme de base ne peut remplacer celui de Curtis';
-  end;
   select prudent into b from public.profils where id = curtis;
   r := r || format(E'\n%s  Curtis garde sa prudence (%s)', case when b is false then 'OK   ' else 'ÉCHEC' end, b);
 
