@@ -12,6 +12,7 @@
 // - des versions EXACTES de bibliothèques (sinon « Unable to fetch module »), vérifiées
 //   une à une avant publication par verifierSnack().
 
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, normalize, relative } from 'node:path';
@@ -137,8 +138,49 @@ function remplacerSousChemins(nom, contenu) {
   });
 }
 
+// Avant d'ouvrir l'app, Snack interroge une par une toutes les images prises par require() : 2 minutes pour 1 267 images
+// (mesuré le 23/12), et à chaque ouverture il les relit. On écrit donc l'adresse et la taille de chaque image dans une
+// table : Expo Go ne va chercher une image que pour l'afficher.
+const TABLE_IMAGES = 'snack/images.js';
+const rangs = new Map(); // chemin de l'image → sa ligne dans la table
+
+function imagesDirectes(nom, contenu) {
+  let trouve = false;
+  const code = contenu.replace(/require\(\s*(['"])(\.[^'"]+\.(?:webp|jpe?g|png))\1\s*\)/gi, (_tout, _guillemet, cible) => {
+    trouve = true;
+    const chemin = normalize(join(dirname(nom), cible));
+    if (!rangs.has(chemin)) rangs.set(chemin, rangs.size);
+    return `imageSnack(${rangs.get(chemin)})`;
+  });
+  if (!trouve) return contenu;
+  const vers = relative(dirname(nom), TABLE_IMAGES).replace(/\.js$/, '');
+  return `import { image as imageSnack } from '${vers.startsWith('.') ? vers : `./${vers}`}';\n${code}`;
+}
+
+// Une seule longue chaîne : le Babel d'Expo Go la lit d'un coup, une table de 2 500 objets le ralentirait à chaque ouverture.
+function tableDesImages(envoyes) {
+  const chemins = [...rangs.keys()];
+  const adresse = envoyes[chemins[0]].contents;
+  const debut = adresse.slice(0, adresse.lastIndexOf('/') + 1);
+  // `sips` est fourni avec macOS : la publication part toujours de ce Mac.
+  const lues = execFileSync('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', ...chemins], { cwd: RACINE, encoding: 'utf8', maxBuffer: 1e8 });
+  const tailles = [...lues.matchAll(/pixelWidth: (\d+)\s+pixelHeight: (\d+)/g)];
+  if (tailles.length !== chemins.length) arreter(`Taille lue pour ${tailles.length} images sur ${chemins.length}.`);
+  const lignes = chemins.map((chemin, i) => {
+    const url = envoyes[chemin].contents;
+    if (!url.startsWith(debut)) arreter(`${chemin} n'est pas rangé avec les autres images : ${url}`);
+    return `${url.slice(debut.length)} ${tailles[i][1]} ${tailles[i][2]}`;
+  });
+  return `const IMAGES = ${JSON.stringify(lignes.join('\n'))}.split('\\n');
+export function image(rang) {
+  const [nom, width, height] = IMAGES[rang].split(' ');
+  return { uri: ${JSON.stringify(debut)} + nom, width: Number(width), height: Number(height) };
+}
+`;
+}
+
 function preparerFichiers() {
-  const fichiers = { 'App.js': { type: 'CODE', contents: "import 'expo-router/entry';\n" } };
+  const fichiers = { 'App.js': { type: 'CODE', contents: "import 'expo-router/entry';\n" }, [TABLE_IMAGES]: { type: 'CODE', contents: '' } };
   for (const { fichier, contenu } of Object.values(REMPLACANTS)) fichiers[fichier] = { type: 'CODE', contents: contenu };
   for (const chemin of listerFichiers(join(RACINE, 'src'))) {
     const contenu = readFileSync(chemin, 'utf8').replace(/process\.env\.(EXPO_PUBLIC_[A-Z_]+)/g, (tout, nom) => {
@@ -151,7 +193,7 @@ function preparerFichiers() {
     if (contenu.includes('assets/prive')) refus.push(`${nom} utilise des photos privées (assets/prive), qui ne doivent pas partir sur Snack.`);
     if (refus.length && !A_BLANC) arreter(`${refus[0]} Publication annulée.`);
     const place = placerPourSnack(nom, contenu);
-    fichiers[place.nom] = { type: 'CODE', contents: remplacerSousChemins(place.nom, sansTypes(place.nom, place.contenu)) };
+    fichiers[place.nom] = { type: 'CODE', contents: imagesDirectes(place.nom, remplacerSousChemins(place.nom, sansTypes(place.nom, place.contenu))) };
   }
   return fichiers;
 }
@@ -199,8 +241,12 @@ const snack = new Snack({
 
 // Envoi des polices et images (publiques), puis ajout au Snack sous leur chemin d'origine.
 const envoyes = {};
-for (const chemin of fichiersAEnvoyer) envoyes[chemin] = await televerser(snack, chemin);
-snack.updateFiles(envoyes);
+const file = [...fichiersAEnvoyer];
+await Promise.all(Array.from({ length: 6 }, async () => {
+  for (let chemin = file.pop(); chemin; chemin = file.pop()) envoyes[chemin] = await televerser(snack, chemin);
+}));
+files[TABLE_IMAGES].contents = tableDesImages(envoyes);
+snack.updateFiles({ ...envoyes, [TABLE_IMAGES]: files[TABLE_IMAGES] });
 console.log(`   ✓ ${fichiersAEnvoyer.length} polices et images envoyées`);
 
 if (BANC) {
