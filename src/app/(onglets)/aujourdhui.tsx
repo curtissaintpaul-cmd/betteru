@@ -113,7 +113,7 @@ export default function Aujourdhui() {
         scene: { cle: s.id, decor: decorDeCourse(moi?.sport), mot: faite ? 'FAIT' : motDeSortie(s), libelle: `Ton avatar, en course : ${s.titre}` },
       };
     }
-    const { mot, zones } = afficheDeSeance(s.blocs, MUSCLES_EXERCICE);
+    const { mot, zones } = afficheDeSeance(s.blocs, MUSCLES_EXERCICE, s.titre);
     // Le même compte que la page de la séance : sans les exercices retirés par prudence.
     const connu = (numero: number) => !bibliotheque.prudent || bibliotheque.trouver(numero) !== undefined;
     const exercices = s.blocs.flatMap((b) => exercicesVisibles(b, bibliotheque.prudent, connu).visibles.map((e) => ({ cle: e.id, numero: e.numero, nom: e.nom })));

@@ -372,7 +372,7 @@ function PageSemaine({ semaine, aujourdhui, validations, objectif, portee, jours
 
       {(peutChanger || (deplacables && !portee)) && (
         <Text style={[styleTexte(13), styles.aide]}>
-          {[peutChanger && 'Peut encore changer à la prochaine préparation.', deplacables && 'Garde le doigt sur un open gym pour le changer de jour.'].filter(Boolean).join(' ')}
+          {[peutChanger && 'Peut encore changer à la prochaine préparation.', deplacables && (estDeBase(programme.id) ? 'Garde le doigt sur une séance de salle pour la changer de jour.' : 'Garde le doigt sur un open gym pour le changer de jour.')].filter(Boolean).join(' ')}
         </Text>
       )}
       <Suivi objectif={objectif} aujourdhui={aujourdhui} faits={faits} prevus={prevus} aVenir={!enCours && !passee} proche={estDeBase(programme.id)} />

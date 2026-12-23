@@ -40,7 +40,7 @@ const PIED = 172; // les prénoms, les points et les phrases
 function ceQuiAttend(s: SeancePrevue): string {
   if (s.nature === 'course') return 'Course';
   if (s.nature === 'cours') return 'Cours';
-  const zones = afficheDeSeance(s.blocs, MUSCLES_EXERCICE).zones.join(' et ');
+  const zones = afficheDeSeance(s.blocs, MUSCLES_EXERCICE, s.titre).zones.join(' et ');
   return zones ? zones.charAt(0) + zones.slice(1).toLowerCase() : 'Séance';
 }
 

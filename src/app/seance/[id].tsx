@@ -80,7 +80,7 @@ export default function EcranSeance() {
   const reste = depart(deroule, brouillon.cochees, brouillon.faites) !== null;
   const sexe = moi?.sexe ?? 'homme';
   const decor = decorDeSalle(moi?.sport);
-  const { mot } = afficheDeSeance(seance.blocs, MUSCLES_EXERCICE);
+  const { mot } = afficheDeSeance(seance.blocs, MUSCLES_EXERCICE, seance.titre);
   const visible = !prudentSansBibliotheque;
 
   // Bureau ou salle (Curtis, 18/12) : tous les exercices changent d'un coup, tant que rien n'est fait. Les variantes

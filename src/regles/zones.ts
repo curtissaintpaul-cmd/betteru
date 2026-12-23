@@ -95,7 +95,13 @@ export function exercicesPrincipaux<E>(blocs: readonly Bloc<E>[]): E[] {
 }
 
 // Ce que la séance travaille, et le mot géant de son affiche : la zone au nom le plus court (« DOS »).
-export function afficheDeSeance(blocs: readonly Bloc<{ numero: number | null }>[], muscles: Record<number, readonly string[]>): { mot: string; zones: string[] } {
-  const zones = zonesDeSeance(exercicesPrincipaux(blocs).map((e) => e.numero), muscles).map((z) => NOM_ZONE[z]);
-  return { mot: ([...zones].sort((a, b) => a.length - b.length)[0] ?? 'Gym').toUpperCase(), zones };
+// Le titre commande : le dos force autant que les cuisses au squat, mais « Bas du corps » ne s'affiche pas « DOS ».
+const BAS: readonly Zone[] = ['cuisses', 'fessiers', 'mollets'];
+export function afficheDeSeance(blocs: readonly Bloc<{ numero: number | null }>[], muscles: Record<number, readonly string[]>, titre: string): { mot: string; zones: string[] } {
+  const toutes = zonesDeSeance(exercicesPrincipaux(blocs).map((e) => e.numero), muscles, Infinity);
+  const bas = /^(bas du corps|jambes|genoux)/i.test(titre);
+  const annoncees = bas || /^haut du corps/i.test(titre) ? toutes.filter((z) => BAS.includes(z) === bas) : toutes;
+  const zones = (annoncees.length ? annoncees : toutes).slice(0, 2).map((z) => NOM_ZONE[z]);
+  const mot = /^corps entier/i.test(titre) ? 'Corps' : [...zones].sort((a, b) => a.length - b.length)[0];
+  return { mot: (mot ?? (bas ? 'Cuisses' : 'Gym')).toUpperCase(), zones };
 }
