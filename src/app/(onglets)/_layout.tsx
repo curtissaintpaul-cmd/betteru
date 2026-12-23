@@ -1,12 +1,13 @@
 // Les onglets du bas. Un onglet n'apparaît que lorsqu'il fonctionne (PRD, P14) :
-// Semaine arrive en marche 2 (29/11) et remplace la feuille « Mes 4 semaines » ; Duo en marche 3 (30/11) ;
-// Progrès en marche 4 (04/12), entre Semaine et Duo comme dans le PRD (section 10) ;
+// Semaine arrive en marche 2 (29/11) et remplace la feuille « Mes 4 semaines » ; Duo en marche 3 (30/11), devenu Équipe le 23/12 (#42) ;
+// Progrès en marche 4 (04/12), entre Semaine et Équipe comme dans le PRD (section 10) ;
 // Exercices (la bibliothèque) quitte Aujourd'hui pour son propre onglet le 06/12 (choix de Curtis), puis devient un
 // bouton rond à côté de la barre le 22/12 (refonte, voir ui/BarreOnglets.tsx).
-import { Tabs } from 'expo-router';
+import { Tabs, router, usePathname } from 'expo-router';
+import { useEffect } from 'react';
 
-import { useEtat } from '../../donnees/etat';
-import { useNotificationsDuo } from '../../donnees/notificationsDuo';
+import { useEquipe } from '../../donnees/equipe';
+import { useNotificationsEquipe } from '../../donnees/notificationsEquipe';
 import { BarreOnglets, type Onglet } from '../../ui/BarreOnglets';
 
 const ONGLETS: readonly Onglet[] = [
@@ -14,23 +15,38 @@ const ONGLETS: readonly Onglet[] = [
   { nom: 'semaine', libelle: 'Semaine', icone: 'calendar-week' },
   { nom: 'exercices', libelle: 'Exercices', icone: 'barbell' },
   { nom: 'progres', libelle: 'Progrès', icone: 'chart-line' },
-  { nom: 'duo', libelle: 'Duo', icone: 'users' },
+  { nom: 'equipe', libelle: 'Équipe', icone: 'users' },
 ];
 
 export default function Onglets() {
-  useNotificationsDuo(); // connecté : adresse de notification inscrite, notification touchée → Duo
-  const { profil } = useEtat();
-  const onglets = profil ? ONGLETS : ONGLETS.filter((o) => o.nom !== 'duo'); // un proche n'a pas Duo (en attendant #42)
+  useNotificationsEquipe(); // connecté : adresse de notification inscrite, notification touchée → l'écran concerné
+  useFeteStatue();
   return (
     <Tabs
-      tabBar={(props) => <BarreOnglets {...props} onglets={onglets} />}
+      tabBar={(props) => <BarreOnglets {...props} onglets={ONGLETS} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: 'transparent' } }}
     >
       <Tabs.Screen name="aujourdhui" />
       <Tabs.Screen name="semaine" />
       <Tabs.Screen name="exercices" />
       <Tabs.Screen name="progres" />
-      <Tabs.Screen name="duo" />
+      <Tabs.Screen name="equipe" />
     </Tabs>
   );
+}
+
+// Une statue vient d'être gagnée : elle s'ouvre toute seule, une fois revenu sur un onglet (jamais pendant une séance ni
+// par-dessus « BRAVO »).
+function useFeteStatue() {
+  const { aFeter, fetee } = useEquipe();
+  const chemin = usePathname();
+  const surUnOnglet = ONGLETS.some((o) => chemin === `/${o.nom}`);
+  useEffect(() => {
+    if (!aFeter || !surUnOnglet) return;
+    const depart = setTimeout(() => {
+      fetee();
+      router.push({ pathname: '/statue/[cle]', params: { cle: aFeter.cle, fete: '1', autres: String(aFeter.autres) } });
+    }, 900);
+    return () => clearTimeout(depart);
+  }, [aFeter, surUnOnglet, fetee]);
 }

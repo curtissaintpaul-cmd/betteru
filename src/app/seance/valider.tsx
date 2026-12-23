@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { STATUES_FIN } from '../../apparence/images';
 import { styleTexte, styleTitre } from '../../apparence/polices';
 import { JOUR, MENTHE } from '../../apparence/themes';
-import { useDuo } from '../../donnees/duo';
+import { useEquipe } from '../../donnees/equipe';
 import { useEtat } from '../../donnees/etat';
 import { nombreFaits, useSeanceEnCours, useValider } from '../../donnees/seanceEnCours';
 import { basculerProbleme, PROBLEMES, RESSENTIS, type Probleme, type Ressenti } from '../../regles/validation';
@@ -26,7 +26,7 @@ export default function FinDeSeance() {
   const marges = useSafeAreaInsets();
   const reduit = useMouvementReduit();
   const { moi } = useEtat();
-  const { autre } = useDuo();
+  const { autres } = useEquipe();
   const { seance, cle, brouillon } = useSeanceEnCours(id);
   const { valider, envoi, erreur, dureeMin } = useValider(seance, cle, brouillon);
   // Un exercice arrêté pour une douleur (#91) : le détail est déjà ouvert, « Douleur ou gêne » déjà coché.
@@ -77,7 +77,7 @@ export default function FinDeSeance() {
       <View style={[styles.bas, { paddingBottom: Math.max(marges.bottom, 14) }]} onLayout={(e) => setBas(Math.round(e.nativeEvent.layout.height))}>
         <Text accessibilityRole="header" style={[styleTitre(40), styles.centre]}>{arretee ? 'On s’arrête là' : 'Séance bouclée'}</Text>
         <Text style={[styleTexte(16), styles.centre, { marginTop: 5 }]}>
-          {[dureeMin && `${dureeMin} min`, nombre > 0 && `${nombre} exercice${nombre > 1 ? 's' : ''}`, autre && `${autre.prenom} le verra`].filter(Boolean).join(' · ') || seance?.titre}
+          {[dureeMin && `${dureeMin} min`, nombre > 0 && `${nombre} exercice${nombre > 1 ? 's' : ''}`, autres.length > 0 && `${autres.length > 1 ? 'l’équipe' : autres[0].prenom} le verra`].filter(Boolean).join(' · ') || seance?.titre}
         </Text>
 
         {souci && (

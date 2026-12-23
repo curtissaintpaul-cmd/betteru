@@ -233,11 +233,11 @@ function LigneCarte({ image, titre, detail, bout }: { image?: ReactNode; titre: 
 
 const Suite = () => <Icone nom="chevron-right" couleur={THEME.texte} epaisseur={2.2} />;
 
-// L'autre : ce qui est fait, à encourager en un geste. Un appui sur la ligne ouvre le Duo.
+// L'autre : ce qui est fait, à encourager en un geste. Un appui sur la ligne ouvre l'Équipe.
 export function CarteAutre({ prenom, image, titre, detail, phrases, onPhrase, onPress }: { prenom: string; image: ImageSourcePropType; titre: string; detail: string; phrases: readonly string[]; onPhrase: (p: string) => void; onPress: () => void }) {
   return (
     <Carte style={styles.carte}>
-      <Touchable libelle={`${titre}. ${detail}. Ouvrir le Duo avec ${prenom}`} onPress={onPress}>
+      <Touchable libelle={`${titre}. ${detail}. Ouvrir l’Équipe`} onPress={onPress}>
         <LigneCarte image={<Image source={image} style={styles.rond52} />} titre={titre} detail={detail} bout={phrases.length ? undefined : <Suite />} />
       </Touchable>
       {phrases.length > 0 && (

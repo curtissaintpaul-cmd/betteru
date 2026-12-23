@@ -1,10 +1,10 @@
-// Les notifications du Duo sur l'iPhone (marche 3, retour de Curtis du 01/12 : « sans notif, on
+// Les notifications de l'Équipe sur l'iPhone (marche 3, retour de Curtis du 01/12 : « sans notif, on
 // l'oublie vite »). C'est le casier qui envoie (supabase/migrations/…_notifications_duo.sql) ; ici :
 //
 //   1. donner au casier l'adresse de notification de CET iPhone, pour le profil connecté
 //      (à chaque connexion, et à chaque retour dans l'app tant que ça n'a pas marché) ;
-//   2. toucher une notification ouvre l'onglet Duo ;
-//   3. une notification reçue app ouverte relit le Duo tout de suite (sans attendre la relecture).
+//   2. toucher une notification ouvre l'onglet Équipe ;
+//   3. une notification reçue app ouverte relit l'équipe tout de suite (sans attendre la relecture).
 //
 // L'adresse vient d'Expo et demande l'identifiant du projet Expo (app.json › extra.eas.projectId).
 // Sans lui, ou sans autorisation, ou sur le web (banc d'essai) : rien, l'app marche comme avant.
@@ -15,13 +15,13 @@ import { useCallback, useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { adresseValide, ecranDeNotification } from '../regles/notifications';
-import { useDuo } from './duo';
 import { useEnsemble } from './ensemble';
+import { useEquipe } from './equipe';
 import { useEtat } from './etat';
 import { supabase } from './supabase';
 
 const NOTIFICATIONS = Platform.OS !== 'web';
-let derniereOuverte: string | null = null; // une notification touchée n'ouvre le Duo qu'une fois
+let derniereOuverte: string | null = null; // une notification touchée n'ouvre l'Équipe qu'une fois
 
 function identifiantDuProjet(): string | null {
   const eas: unknown = Constants.expoConfig?.extra?.eas;
@@ -32,7 +32,7 @@ function identifiantDuProjet(): string | null {
 async function inscrireAdresse(): Promise<boolean> {
   const projet = identifiantDuProjet();
   if (!projet) {
-    console.warn('Notifications du Duo : identifiant du projet Expo absent de app.json, adresse non inscrite.');
+    console.warn('Notifications : identifiant du projet Expo absent de app.json, adresse non inscrite.');
     return true; // inutile de réessayer avant le prochain lancement
   }
   let permis = await Notifications.getPermissionsAsync();
@@ -56,14 +56,14 @@ function ouvrir(reponse: Notifications.NotificationResponse | null): void {
   if (ecran) router.navigate(ecran);
 }
 
-// À placer sous la barre d'onglets : il faut être connecté, et le Duo chargé.
-export function useNotificationsDuo(): void {
-  const { compte, profil } = useEtat();
-  const { actualiser: actualiserDuo } = useDuo();
+// À placer sous la barre d'onglets : il faut être connecté, et l'équipe chargée.
+export function useNotificationsEquipe(): void {
+  const { compte } = useEtat();
+  const { actualiser: actualiserEquipe } = useEquipe();
   const { actualiser: actualiserEnsemble } = useEnsemble();
   const actualiser = useCallback(async () => {
-    await Promise.all([actualiserDuo(), actualiserEnsemble()]);
-  }, [actualiserDuo, actualiserEnsemble]);
+    await Promise.all([actualiserEquipe(), actualiserEnsemble()]);
+  }, [actualiserEquipe, actualiserEnsemble]);
   const inscrit = useRef<string | null>(null); // profil dont l'adresse est inscrite
   const relire = useRef(actualiser); // la dernière version, sans réabonner les écoutes à chaque rendu
   useEffect(() => {
@@ -71,7 +71,7 @@ export function useNotificationsDuo(): void {
   }, [actualiser]);
 
   useEffect(() => {
-    if (!compte || !profil || !NOTIFICATIONS) return; // le Duo seulement : un proche n'en a pas encore
+    if (!compte || !NOTIFICATIONS) return;
     let actif = true;
     const essayer = () => {
       if (inscrit.current === compte) return;
@@ -89,7 +89,7 @@ export function useNotificationsDuo(): void {
       actif = false;
       abonnement.remove();
     };
-  }, [compte, profil]);
+  }, [compte]);
 
   useEffect(() => {
     if (!NOTIFICATIONS) return;

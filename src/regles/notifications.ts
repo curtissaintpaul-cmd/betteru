@@ -1,4 +1,4 @@
-// Les notifications du Duo (marche 3, choix de Curtis du 01/12) : fonctions pures, testées.
+// Les notifications (marche 3, choix de Curtis du 01/12) : fonctions pures, testées.
 //
 // La notification est envoyée par le casier (voir supabase/migrations/…_notifications_duo.sql).
 // L'iPhone ne fait que deux choses : donner son adresse de notification au casier, et ouvrir le bon
@@ -6,13 +6,14 @@
 
 // Les seuls écrans qu'une notification peut ouvrir. Une notification vient de l'extérieur de l'app :
 // on n'ouvre jamais une adresse qui n'est pas dans cette liste.
-const ECRANS_AUTORISES = ['/duo', '/aujourdhui'] as const;
-export type EcranDeNotification = (typeof ECRANS_AUTORISES)[number];
+// Le casier écrit encore « /duo », l'adresse de l'Équipe avant le 23/12.
+const ECRANS = { '/duo': '/equipe', '/equipe': '/equipe', '/aujourdhui': '/aujourdhui' } as const;
+export type EcranDeNotification = (typeof ECRANS)[keyof typeof ECRANS];
 
 export function ecranDeNotification(donnees: unknown): EcranDeNotification | null {
   if (typeof donnees !== 'object' || donnees === null) return null;
   const lien = (donnees as { lien?: unknown }).lien;
-  return ECRANS_AUTORISES.find((e) => e === lien) ?? null;
+  return typeof lien === 'string' && Object.hasOwn(ECRANS, lien) ? ECRANS[lien as keyof typeof ECRANS] : null;
 }
 
 // Même forme que celle exigée par le casier : on n'envoie rien qu'il refuserait.

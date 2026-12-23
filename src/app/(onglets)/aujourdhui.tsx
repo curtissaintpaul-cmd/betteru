@@ -13,22 +13,22 @@ import Animated, { FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { decorDeCourse, decorDeSalle } from '../../apparence/affiches';
-import { imageDeMoi, imageDuo } from '../../apparence/images';
+import { visageDe } from '../../apparence/images';
 import { MUSCLES_EXERCICE } from '../../apparence/muscles';
 import { styleTexte, styleTitre } from '../../apparence/polices';
 import { FORME_DE_COULEUR, FORMES, THEME } from '../../apparence/themes';
 import { useBibliotheque } from '../../donnees/bibliotheque';
 import { cleBrouillon, lireBrouillonEnMemoire, useBrouillon } from '../../donnees/brouillon';
-import { useDuo } from '../../donnees/duo';
 import { useEnsemble } from '../../donnees/ensemble';
+import { useEquipe } from '../../donnees/equipe';
 import { useEtat } from '../../donnees/etat';
 import { useForme, useSeanceDuJour } from '../../donnees/forme';
 import { useProgramme } from '../../donnees/programme';
 import { SEANCE_EXEMPLE, type Seance } from '../../donnees/seances';
-import { PHRASES_APRES_SEANCE, quandEnClair } from '../../regles/duo';
 import { heureEnClair } from '../../regles/base';
 import { motDeSortie, resumeSortie } from '../../regles/course';
 import { carteEnsemble, listeDePrenoms } from '../../regles/ensemble';
+import { aLaUne, aSaluer, PHRASES_APRES_SEANCE, quandEnClair } from '../../regles/equipe';
 import { couleurForme, phraseVersion } from '../../regles/forme';
 import {
   exercicesVisibles,
@@ -61,12 +61,12 @@ const heure = (iso: string) => {
 type Fiche = JourScene & { faite: boolean | null; exercices?: ExerciceVu[] };
 
 export default function Aujourdhui() {
-  const { pret, profil, moi, compte, validations } = useEtat();
+  const { pret, moi, compte, validations } = useEtat();
   const [defilement] = useState(() => new AnimatedRN.Value(0));
   const { forme } = useForme();
   const bibliotheque = useBibliotheque();
   const programme = useProgramme();
-  const duo = useDuo();
+  const equipe = useEquipe();
   const ensemble = useEnsemble();
   const [actualisation, setActualisation] = useState(false);
   const [actif, setActif] = useState(0);
@@ -155,11 +155,11 @@ export default function Aujourdhui() {
     else fiches.push(ficheSeance(SEANCE_EXEMPLE));
   }
 
-  const autreFaite = duo.fil.some((a) => a.proprietaire === duo.autre?.id && a.jour === aujourdhui);
+  const une = compte ? aLaUne(equipe.autres, equipe.messages, compte, aujourdhui) : null;
 
   const actualiser = async () => {
     setActualisation(true);
-    await Promise.all([programme.actualiser(), bibliotheque.actualiser(), duo.actualiser(), ensemble.actualiser()]);
+    await Promise.all([programme.actualiser(), bibliotheque.actualiser(), equipe.actualiser(), ensemble.actualiser()]);
     setActualisation(false);
   };
   const ouvrirForme = () => router.push('/forme');
@@ -178,16 +178,16 @@ export default function Aujourdhui() {
             jours={fiches}
             actif={Math.min(actif, fiches.length - 1)}
             onActif={setActif}
-            imageProfil={imageDeMoi(profil, moi)}
+            imageProfil={visageDe(moi)}
             onProfil={() => router.push('/profil')}
             forme={{ couleur: formeVue?.couleur ?? null, titre: formeVue?.titre ?? 'Ta forme', onPress: ouvrirForme }}
-            autre={duo.autre && { image: imageDuo(duo.autre.prenom, duo.autre.portrait), prenom: duo.autre.prenom, faite: autreFaite }}
+            autre={une && { image: visageDe(une), prenom: une.prenom, faite: une.seances[0]?.jour === aujourdhui }}
           />
         }
       >
         {/* « On y va ensemble » : proposer, répondre, ou qui vient (choix de Curtis, 01/12) */}
         <CarteEnsemble />
-        <DeLAutre />
+        <DeLEquipe />
         <CarteForme forme={formeVue && { couleur: formeVue.couleur, titre: formeVue.titre, phrase: formeVue.seance }} onPress={ouvrirForme} />
         {fiches.filter((f) => f.aujourdhui).map((f) => (
           <CarteSeance key={f.scene.cle} titre={f.titre} detail={f.detail} faite={f.faite === true} exercices={f.exercices ?? []} onPress={f.action?.onPress} />
@@ -209,55 +209,57 @@ export default function Aujourdhui() {
   );
 }
 
-// L'autre : sa dernière séance faite, à encourager en un geste tant qu'on ne l'a pas fait. Jamais « pas faite » (PRD, Duo).
-function DeLAutre() {
-  const { autre, fil, aEncourager, encourager } = useDuo();
+// L'équipe : qui vient de finir, à saluer d'un geste ; une fois tout le monde salué, la dernière personne à avoir bougé.
+// Jamais « pas faite » (PRD).
+function DeLEquipe() {
+  const { compte } = useEtat();
+  const { autres, messages, encourager } = useEquipe();
   const [envoi, setEnvoi] = useState(false);
-  if (!autre) return null;
+  const jour = jourLocal(new Date());
+  const lui = compte ? aLaUne(autres, messages, compte, jour) : null;
+  if (!compte || !lui) return null;
 
-  const derniere = aEncourager ?? fil.find((a) => a.proprietaire === autre.id);
-  const duJour = derniere?.jour === jourLocal(new Date());
+  const derniere = lui.seances[0];
+  const duJour = derniere?.jour === jour;
+  const aFaire = aSaluer(lui, messages, compte, jour) === 'oui';
   const envoyer = async (texte: string) => {
     if (envoi) return;
     setEnvoi(true);
-    if (await encourager(texte)) {
+    if (await encourager(texte, [lui.id])) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      dire(`« ${texte} », envoyé`);
+      dire(`Envoyé à ${lui.prenom}`);
     }
     setEnvoi(false);
   };
 
   return (
     <CarteAutre
-      prenom={autre.prenom}
-      image={imageDuo(autre.prenom, autre.portrait)}
-      titre={duJour || aEncourager ? `${autre.prenom} a fini` : autre.prenom}
-      detail={
-        derniere
-          ? [derniere.type ?? 'Séance', derniere.dureeMin && `${derniere.dureeMin} min`, duJour ? `à ${heure(derniere.noteeLe)}` : quandEnClair(derniere.noteeLe, new Date())].filter(Boolean).join(' · ')
-          : 'Pas encore de séance'
-      }
-      phrases={aEncourager ? [...PHRASES_APRES_SEANCE].sort((a, b) => a.length - b.length).slice(0, 2) : []} // les plus courtes : elles tiennent sur une ligne
+      prenom={lui.prenom}
+      image={visageDe(lui)}
+      titre={duJour || aFaire ? `${lui.prenom} a fini` : lui.prenom}
+      detail={derniere ? `${derniere.type ?? 'Séance'} · ${duJour ? `à ${heure(derniere.le)}` : quandEnClair(derniere.le, new Date())}` : 'Rien pour l’instant'}
+      phrases={aFaire ? [...PHRASES_APRES_SEANCE].sort((a, b) => a.length - b.length).slice(0, 2) : []} // les plus courtes : elles tiennent sur une ligne
       onPhrase={(p) => void envoyer(p)}
-      onPress={() => router.navigate('/duo')}
+      onPress={() => router.navigate('/equipe')}
     />
   );
 }
 
-// Un encouragement reçu (le plus récent pas encore vu), en haut de l'écran : on l'ouvre dans le Duo,
+// Un encouragement reçu (le plus récent pas encore vu), en haut de l'écran : on l'ouvre dans l'Équipe,
 // on répond « Merci » d'un geste, ou on le ferme.
 function BulleMot() {
   const marges = useSafeAreaInsets(); // sous l'heure et la batterie : sinon elles cachent le message
-  const { autre, aVoir, marquerVu, encourager } = useDuo();
+  const { autres, aVoir, marquerVu, encourager } = useEquipe();
   const dernier = aVoir[0];
-  if (!autre || !dernier) return null;
+  const autre = autres.find((m) => m.id === dernier?.de);
+  if (!autre) return null;
 
   const ouvrir = () => {
     void marquerVu();
-    router.navigate('/duo');
+    router.navigate('/equipe');
   };
   const merci = async () => {
-    if (await encourager('Merci')) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (await encourager('Merci', [autre.id])) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     void marquerVu();
   };
 
@@ -265,9 +267,9 @@ function BulleMot() {
     <Animated.View key={`mot-${dernier.id}`} entering={ARRIVEE_TARDIVE} exiting={FadeOut.duration(DUREE.rapide)} style={[styles.bulle, { top: marges.top + 6 }]}>
       {/* Deux boutons côte à côte, pas l'un dans l'autre : un bouton ne peut pas en contenir un autre. */}
       <View style={{ flex: 1 }}>
-        <Touchable libelle={`Ouvrir le Duo : message de ${autre.prenom}`} onPress={ouvrir}>
+        <Touchable libelle={`Ouvrir l’Équipe : message de ${autre.prenom}`} onPress={ouvrir}>
           <View style={styles.ligne}>
-            <Image source={imageDuo(autre.prenom, autre.portrait)} style={styles.avatarBulle} />
+            <Image source={visageDe(autre)} style={styles.avatarBulle} />
             <View style={{ flex: 1 }}>
               <Text style={[styleTexte(12), { color: 'rgba(255,255,255,0.62)' }]} numberOfLines={1}>
                 {`${autre.prenom} t’encourage${aVoir.length > 1 ? ` · ${aVoir.length - 1} autre${aVoir.length > 2 ? 's' : ''}` : ''}`}

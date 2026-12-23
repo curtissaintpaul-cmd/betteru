@@ -1,7 +1,7 @@
 // Structure de navigation de BetterU (Expo Router : chaque fichier de src/app est un écran).
 //
 //   index              l'entrée : le profil de cet iPhone, ou son prénom et son code
-//   (onglets)/         la barre d'onglets : Aujourd'hui, Semaine, Duo
+//   (onglets)/         la barre d'onglets : Aujourd'hui, Semaine, Exercices, Progrès, Équipe
 //   seance/[id]        la page de la séance : tout ce qui est prévu, et « Commencer »
 //   seance/encours     pendant l'effort : un exercice à la fois, en grand ; la flèche referme
 //   seance/noter       le poids d'un tour, en feuille par-dessus l'exercice
@@ -9,7 +9,11 @@
 //   exercice/[numero]  une fiche exercice, en feuille, depuis la séance ou la liste
 //   deplacer           déplacer un open gym sans le porter au doigt, en feuille, depuis la séance
 //   cours              noter ou enlever un cours réservé (proche), page qui monte, depuis Semaine
-//   ecrire             écrire un mot à l'autre, page qui monte, depuis Duo et Aujourd'hui
+//   ecrire             écrire un mot à quelqu'un ou à toute l'équipe, page qui monte
+//   membre/[id]        quelqu'un de l'équipe en grand, page qui monte, depuis Équipe
+//   vitrine            mes statues, page qui monte, depuis Équipe
+//   statue/[cle]       une statue en grand ; s'ouvre seule quand on vient de la gagner
+//   inviter            le nom de l'équipe et le code à donner, page qui monte, depuis Équipe
 //   bienvenue          parcours d'accueil (onboarding V4) : un proche qui arrive, ou refait depuis Profil
 //   code               le code perso d'un proche, page qui monte, depuis Profil et Aujourd'hui
 //   signaler           un bug ou une idée, page qui monte, depuis Profil
@@ -24,8 +28,8 @@ import { useChargerPolices } from '../apparence/polices';
 import { THEME } from '../apparence/themes';
 import { retrouverApparence } from '../donnees/apparence';
 import { BibliothequeProvider } from '../donnees/bibliotheque';
-import { DuoProvider } from '../donnees/duo';
 import { EnsembleProvider } from '../donnees/ensemble';
+import { EquipeProvider } from '../donnees/equipe';
 import { EtatProvider } from '../donnees/etat';
 import { FormeProvider } from '../donnees/forme';
 import { RappelProvider } from '../donnees/rappel';
@@ -44,7 +48,7 @@ export default function Racine() {
       <ProgrammeProvider>
       <FormeProvider>
       <RappelProvider>
-      <DuoProvider>
+      <EquipeProvider>
       <StatusBar style="auto" />
       {/* Le fond de tous les écrans : un gris clair uni, ou un noir doux la nuit */}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: THEME.fond } }}>
@@ -82,6 +86,10 @@ export default function Racine() {
         <Stack.Screen name="mouvement/[cle]" options={{ presentation: 'modal' }} />
         {/* Page qui monte, champ posé sur le clavier : il ne cache jamais ce qu'on écrit */}
         <Stack.Screen name="ecrire" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="membre/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="vitrine" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="statue/[cle]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="inviter" options={{ presentation: 'modal' }} />
         {/* Plein écran, sans geste de retour : le parcours a son propre bouton retour */}
         <Stack.Screen name="bienvenue" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="code" options={{ presentation: 'modal' }} />
@@ -89,7 +97,7 @@ export default function Racine() {
         <Stack.Screen name="profil" options={{ presentation: 'modal' }} />
       </Stack>
       <MotBref />
-      </DuoProvider>
+      </EquipeProvider>
       </RappelProvider>
       </FormeProvider>
       </ProgrammeProvider>

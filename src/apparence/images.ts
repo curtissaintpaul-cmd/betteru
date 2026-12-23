@@ -5,6 +5,7 @@
 import { useColorScheme, type ImageSourcePropType } from 'react-native';
 
 import type { Sport } from '../regles/onboarding';
+import type { CleStatue } from '../regles/statues';
 
 export type Moment = 'jour' | 'nuit';
 
@@ -129,11 +130,22 @@ export const estPortrait = (valeur: unknown): valeur is Portrait => typeof valeu
 const DECOR_PORTRAIT: Record<Sport, string> = { route: 'piste', trail: 'trail', muscu: 'salle', hybride: 'hyrox' };
 export const portraitParDefaut = (sport: Sport | undefined, sexe: 'homme' | 'femme') => `${DECOR_PORTRAIT[sport ?? 'route']}-${sexe}` as Portrait;
 
-// La tenue de chacun en grand (Duo, Profil) : celle du portrait choisi, sinon celle de la maquette validée le 22/12.
-export const tenueDe = (prenom: Profil, portrait?: Portrait | null): Portrait => portrait ?? (prenom === 'Curtis' ? 'salle-homme' : 'hyrox-femme');
+// Quelqu'un de l'app, tel qu'on le montre. Curtis et Malaurie (proche : false) ont en plus leur avatar dessiné.
+type Personne = { prenom: string; proche: boolean; sexe: 'homme' | 'femme'; sport?: Sport; portrait?: string | null };
+
+// Sa tenue en grand (Équipe, Profil) : celle du portrait choisi, sinon celle de son sport ; pour Curtis et Malaurie, celle
+// de la maquette validée le 22/12.
+export function tenueDe(p: Personne): Portrait {
+  if (estPortrait(p.portrait)) return p.portrait;
+  if (p.proche) return portraitParDefaut(p.sport, p.sexe);
+  return p.prenom === 'Curtis' ? 'salle-homme' : 'hyrox-femme';
+}
+
+// Son visage en petit : le portrait choisi, sinon l'avatar dessiné de Curtis et Malaurie (choix du 18/12), sinon sa tenue.
+export const visageDe = (p: Personne): ImageSourcePropType => (p.proche || estPortrait(p.portrait) ? PORTRAITS[tenueDe(p)] : AVATARS[p.prenom as Profil]);
 
 // Les mêmes mannequins en pied, détourés (betteru-avatars/duo_silhouettes.py). En points, sur un écran de 393 de large :
-// hauteur de l'image, haut de l'image sous le haut du mot DUO, et place du corps dans l'image (0 à gauche, 1 à droite).
+// hauteur de l'image, haut de l'image sous le haut du grand mot, et place du corps dans l'image (0 à gauche, 1 à droite).
 export const SILHOUETTES: Record<Portrait, { source: ImageSourcePropType; ratio: number; hauteur: number; haut: number; axe: number }> = {
   'piste-homme': { source: require('../../assets/images/duo/piste-homme.webp'), ratio: 468 / 1310, hauteur: 500, haut: 48, axe: 0.5 },
   'piste-femme': { source: require('../../assets/images/duo/piste-femme.webp'), ratio: 462 / 1441, hauteur: 500, haut: 62, axe: 0.5 },
@@ -145,14 +157,39 @@ export const SILHOUETTES: Record<Portrait, { source: ImageSourcePropType; ratio:
   'hyrox-femme': { source: require('../../assets/images/duo/hyrox-femme.webp'), ratio: 676 / 1413, hauteur: 478, haut: 20, axe: 0.5 },
 };
 
-// Curtis ou Malaurie : le portrait choisi, sinon leur avatar dessiné (choix de Curtis, 18/12).
-export const imageDuo = (prenom: Profil, portrait?: Portrait | null): ImageSourcePropType => (portrait ? PORTRAITS[portrait] : AVATARS[prenom]);
-
-// Soi : le portrait choisi, sinon l'avatar dessiné du duo, sinon celui de son sport et de son sexe.
-export function imageDeMoi(profil: Profil | null, moi: { sexe: 'homme' | 'femme'; sport?: Sport; portrait?: Portrait | null }): ImageSourcePropType {
-  if (profil) return imageDuo(profil, moi.portrait);
-  return PORTRAITS[moi.portrait ?? portraitParDefaut(moi.sport, moi.sexe)];
-}
+// Les statues à gagner (regles/statues.ts) : les poses des exercices en statue grise, et la même en menthe
+// (betteru-maquettes/equipe-23-12/statuettes.py). hauteur : sur la tablette de la vitrine, en points ; une position
+// accroupie est plus basse qu'une debout.
+export const STATUES_A_GAGNER: Record<'homme' | 'femme', Record<CleStatue, { source: ImageSourcePropType; menthe: ImageSourcePropType; ratio: number; hauteur: number }>> = {
+  homme: {
+    'premier-pas': { source: require('../../assets/images/statues/homme-premier-pas.webp'), menthe: require('../../assets/images/statues/homme-premier-pas-menthe.webp'), ratio: 408 / 1290, hauteur: 150 },
+    'premiere-foulee': { source: require('../../assets/images/statues/homme-premiere-foulee.webp'), menthe: require('../../assets/images/statues/homme-premiere-foulee-menthe.webp'), ratio: 501 / 1290, hauteur: 152 },
+    'semaine-pleine': { source: require('../../assets/images/statues/homme-semaine-pleine.webp'), menthe: require('../../assets/images/statues/homme-semaine-pleine-menthe.webp'), ratio: 956 / 1242, hauteur: 146 },
+    'plus-lourd': { source: require('../../assets/images/statues/homme-plus-lourd.webp'), menthe: require('../../assets/images/statues/homme-plus-lourd-menthe.webp'), ratio: 997 / 752, hauteur: 96 },
+    'leve-tot': { source: require('../../assets/images/statues/homme-leve-tot.webp'), menthe: require('../../assets/images/statues/homme-leve-tot-menthe.webp'), ratio: 554 / 1261, hauteur: 156 },
+    'solide': { source: require('../../assets/images/statues/homme-solide.webp'), menthe: require('../../assets/images/statues/homme-solide-menthe.webp'), ratio: 518 / 1290, hauteur: 150 },
+    'cinquante': { source: require('../../assets/images/statues/homme-cinquante.webp'), menthe: require('../../assets/images/statues/homme-cinquante-menthe.webp'), ratio: 746 / 1089, hauteur: 158 },
+    'ecoute': { source: require('../../assets/images/statues/homme-ecoute.webp'), menthe: require('../../assets/images/statues/homme-ecoute-menthe.webp'), ratio: 1061 / 1119, hauteur: 116 },
+    'dix-bornes': { source: require('../../assets/images/statues/homme-dix-bornes.webp'), menthe: require('../../assets/images/statues/homme-dix-bornes-menthe.webp'), ratio: 613 / 1168, hauteur: 152 },
+    'au-sommet': { source: require('../../assets/images/statues/homme-au-sommet.webp'), menthe: require('../../assets/images/statues/homme-au-sommet-menthe.webp'), ratio: 284 / 1121, hauteur: 162 },
+    'supporter': { source: require('../../assets/images/statues/homme-supporter.webp'), menthe: require('../../assets/images/statues/homme-supporter-menthe.webp'), ratio: 692 / 1181, hauteur: 142 },
+    'centenaire': { source: require('../../assets/images/statues/homme-centenaire.webp'), menthe: require('../../assets/images/statues/homme-centenaire-menthe.webp'), ratio: 996 / 885, hauteur: 112 },
+  },
+  femme: {
+    'premier-pas': { source: require('../../assets/images/statues/femme-premier-pas.webp'), menthe: require('../../assets/images/statues/femme-premier-pas-menthe.webp'), ratio: 383 / 1290, hauteur: 150 },
+    'premiere-foulee': { source: require('../../assets/images/statues/femme-premiere-foulee.webp'), menthe: require('../../assets/images/statues/femme-premiere-foulee-menthe.webp'), ratio: 492 / 1287, hauteur: 152 },
+    'semaine-pleine': { source: require('../../assets/images/statues/femme-semaine-pleine.webp'), menthe: require('../../assets/images/statues/femme-semaine-pleine-menthe.webp'), ratio: 952 / 1245, hauteur: 146 },
+    'plus-lourd': { source: require('../../assets/images/statues/femme-plus-lourd.webp'), menthe: require('../../assets/images/statues/femme-plus-lourd-menthe.webp'), ratio: 996 / 754, hauteur: 96 },
+    'leve-tot': { source: require('../../assets/images/statues/femme-leve-tot.webp'), menthe: require('../../assets/images/statues/femme-leve-tot-menthe.webp'), ratio: 550 / 1260, hauteur: 156 },
+    'solide': { source: require('../../assets/images/statues/femme-solide.webp'), menthe: require('../../assets/images/statues/femme-solide-menthe.webp'), ratio: 518 / 1290, hauteur: 150 },
+    'cinquante': { source: require('../../assets/images/statues/femme-cinquante.webp'), menthe: require('../../assets/images/statues/femme-cinquante-menthe.webp'), ratio: 934 / 1089, hauteur: 158 },
+    'ecoute': { source: require('../../assets/images/statues/femme-ecoute.webp'), menthe: require('../../assets/images/statues/femme-ecoute-menthe.webp'), ratio: 1065 / 1122, hauteur: 116 },
+    'dix-bornes': { source: require('../../assets/images/statues/femme-dix-bornes.webp'), menthe: require('../../assets/images/statues/femme-dix-bornes-menthe.webp'), ratio: 608 / 1168, hauteur: 152 },
+    'au-sommet': { source: require('../../assets/images/statues/femme-au-sommet.webp'), menthe: require('../../assets/images/statues/femme-au-sommet-menthe.webp'), ratio: 256 / 1119, hauteur: 162 },
+    'supporter': { source: require('../../assets/images/statues/femme-supporter.webp'), menthe: require('../../assets/images/statues/femme-supporter-menthe.webp'), ratio: 692 / 1174, hauteur: 142 },
+    'centenaire': { source: require('../../assets/images/statues/femme-centenaire.webp'), menthe: require('../../assets/images/statues/femme-centenaire-menthe.webp'), ratio: 950 / 858, hauteur: 112 },
+  },
+};
 
 // Le moment suit le mode sombre de l'iPhone (réglage « Auto » validé le 27/11).
 export function useMoment(): Moment {

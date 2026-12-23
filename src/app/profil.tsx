@@ -103,7 +103,7 @@ export default function PageProfil() {
             prenom={moi.prenom}
             sexe={moi.sexe}
             dessine={profil ? AVATARS[profil] : null}
-            depart={profil ? tenueDe(profil, moi.portrait) : (moi.portrait ?? portraitParDefaut(moi.sport, moi.sexe))}
+            depart={tenueDe(moi)}
             // Le duo garde son avatar dessiné par défaut (null) ; un proche a par défaut le portrait de son sport.
             actuel={choix !== undefined ? choix : (moi.portrait ?? (profil ? null : portraitParDefaut(moi.sport, moi.sexe)))}
             onChoisir={async (portrait) => {

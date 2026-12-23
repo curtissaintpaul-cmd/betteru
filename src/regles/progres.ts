@@ -234,6 +234,20 @@ export function mouvements(seances: readonly SeanceAvecCharges[]): Mouvement[] {
     .sort((a, b) => b.dernierJour.localeCompare(a.dernierJour) || a.nom.localeCompare(b.nom, 'fr'));
 }
 
+// Combien de fois un poids a dépassé tous les précédents, tous mouvements confondus (statues de l'Équipe).
+export function nombreDeRecords(liste: readonly Pick<Mouvement, 'points'>[]): number {
+  let n = 0;
+  for (const { points } of liste) {
+    let mieux: number | null = null;
+    for (const { plusLourd } of points) {
+      if (plusLourd === null) continue;
+      if (mieux !== null && plusLourd > mieux) n++;
+      mieux = Math.max(mieux ?? 0, plusLourd);
+    }
+  }
+  return n;
+}
+
 // Le premier poids noté, quand le record l'a dépassé depuis : « 10 kg le 22 nov. », puis 16 kg. Sinon null.
 export function departBattu(m: Pick<Mouvement, 'points' | 'plusLourd'>): Meilleur | null {
   const premier = m.points.find((p) => p.plusLourd !== null);

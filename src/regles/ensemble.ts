@@ -9,7 +9,6 @@
 //   ouverte.
 // - On peut revenir sur « Chacun la sienne » ou « Finalement chacun la sienne » tant que son open gym du
 //   jour n'est pas commencé : la carte repropose, ou invite à rejoindre (choix de Curtis, 04/12).
-import type { Activite } from './duo';
 import type { Programme, SeancePrevue } from './programme';
 
 // Les règles n'importent que des types (elles tournent aussi telles quelles dans les tests du Mac).
@@ -220,17 +219,6 @@ export function carteEnsemble(e: EntreeCarte): CarteEnsemble {
     if (commune && e.raison(commune, mien) === null) return { type: 'proposer', lettre: e.lettre, remplace: mien.id };
   }
   return { type: 'rien' };
-}
-
-// Compteur « faits ensemble » (P13) : les jours où j'ai fait la séance à plusieurs avec au moins une
-// autre personne du groupe. Jamais de « raté ».
-export function faitsEnsemble(fil: readonly Activite[], moi: string): number {
-  const parJour = new Map<string, Set<string>>();
-  for (const a of fil) {
-    if (!a.faite || a.type !== TYPE_A_PLUSIEURS) continue;
-    parJour.set(a.jour, (parJour.get(a.jour) ?? new Set()).add(a.proprietaire));
-  }
-  return [...parJour.values()].filter((qui) => qui.has(moi) && qui.size >= 2).length;
 }
 
 // « Malaurie », « Malaurie et Curtis », « Malaurie, Curtis et Léa ».

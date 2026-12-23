@@ -604,7 +604,53 @@ export const ICONES = {
         "d": "M6 9l6 6l6 -6"
       }
     ]
-  ]
+  ],
+  "user-plus": [
+    [
+      "path",
+      {
+        "d": "M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M16 19h6"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M19 16v6"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M6 21v-2a4 4 0 0 1 4 -4h4"
+      }
+    ]
+  ],
+  "share-2": [
+    [
+      "path",
+      {
+        "d": "M8 9h-1a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-8a2 2 0 0 0 -2 -2h-1"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M12 14v-11"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M9 6l3 -3l3 3"
+      }
+    ]
+  ],
 } as const satisfies Record<string, readonly ElementIcone[]>;
 
 export type NomIcone = keyof typeof ICONES;

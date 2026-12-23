@@ -1,6 +1,6 @@
-// Écrire un mot à l'autre (marche 3, retour de Curtis du 01/12 : dans l'onglet Duo, le clavier cachait le champ et on
-// écrivait à l'aveugle ; refonte du 22/12, d'après la maquette validée). Une page qui monte, le clavier déjà ouvert : le
-// mot s'écrit en direct dans ta bulle, au-dessus de ta tête, et le champ se pose sur le clavier.
+// Écrire un mot à quelqu'un de l'équipe (pour), ou à tout le monde (refonte du 22/12, Équipe du 23/12, d'après les
+// maquettes validées). Une page qui monte, le clavier déjà ouvert : le mot s'écrit en direct dans ta bulle, au-dessus de
+// ta tête, et le champ se pose sur le clavier.
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -11,12 +11,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tenueDe } from '../apparence/images';
 import { styleTexte } from '../apparence/polices';
 import { MENTHE, SUR_MENTHE, THEME } from '../apparence/themes';
-import { useDuo } from '../donnees/duo';
-import { useEtat } from '../donnees/etat';
-import { LONGUEUR_MAX, PHRASES_PRETES, texteEnvoyable } from '../regles/duo';
+import { useEquipe } from '../donnees/equipe';
+import { LONGUEUR_MAX, PHRASES_A_TOUS, PHRASES_PRETES, texteEnvoyable } from '../regles/equipe';
 import { Carte } from '../ui/Carte';
 import { useMouvementReduit } from '../ui/Defilement';
-import { DuoEnGrand } from '../ui/DuoEnGrand';
+import { EquipeEnGrand } from '../ui/EquipeEnGrand';
 import { Fermer } from '../ui/Fermer';
 import { Fondu } from '../ui/Fondu';
 import { Icone } from '../ui/Icone';
@@ -30,22 +29,24 @@ export default function Ecrire() {
   const marges = useSafeAreaInsets();
   const reduit = useMouvementReduit();
   const clavier = useClavier();
-  const { profil, moi } = useEtat();
-  const { autre, encourager } = useDuo();
-  const { texte: depart } = useLocalSearchParams<{ texte?: string }>();
+  const { equipe, autres, encourager } = useEquipe();
+  const { texte: depart, pour } = useLocalSearchParams<{ texte?: string; pour?: string }>();
   const [texte, setTexte] = useState(typeof depart === 'string' ? depart.slice(0, LONGUEUR_MAX) : '');
   const [envoi, setEnvoi] = useState(false);
   const [hauteur, setHauteur] = useState(0);
 
-  const fermer = () => (router.canGoBack() ? router.back() : router.replace('/duo'));
-  const prenom = autre?.prenom ?? '…';
-  const peutEnvoyer = Boolean(texteEnvoyable(texte)) && Boolean(autre?.id) && !envoi;
+  const fermer = () => (router.canGoBack() ? router.back() : router.replace('/equipe'));
+  const lui = autres.find((m) => m.id === pour);
+  const destinataires = lui ? [lui] : pour ? [] : autres;
+  const moi = equipe?.membres.find((m) => !autres.includes(m));
+  const aQui = destinataires.length === 1 ? destinataires[0].prenom : destinataires.length > 1 ? 'toute l’équipe' : '…';
+  const peutEnvoyer = Boolean(texteEnvoyable(texte)) && destinataires.length > 0 && !envoi;
   const reste = LONGUEUR_MAX - texte.length;
 
   const envoyer = async () => {
     if (!peutEnvoyer) return;
     setEnvoi(true);
-    if (await encourager(texte)) {
+    if (await encourager(texte, destinataires.map((m) => m.id))) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       fermer();
     } else {
@@ -55,17 +56,25 @@ export default function Ecrire() {
 
   return (
     <View style={{ flex: 1 }} onLayout={(e) => setHauteur(e.nativeEvent.layout.height)}>
-      {hauteur > 0 && profil && autre && (
-        <DuoEnGrand toi={tenueDe(profil, moi?.portrait)} autre={tenueDe(autre.prenom, autre.portrait)} haut={110} bas={hauteur - marges.bottom - PANNEAU} />
+      {/* Deux au plus : au-delà, le clavier et les phrases cacheraient les visages */}
+      {hauteur > 0 && moi && equipe && (
+        <EquipeEnGrand
+          personnes={[moi, ...destinataires.slice(0, 1)].map((m) => ({ id: m.id, tenue: tenueDe(m), libelle: m === moi ? 'Toi' : m.prenom }))}
+          nom={lui ? lui.prenom : equipe.nom}
+          haut={134}
+          bas={hauteur - marges.bottom - PANNEAU}
+        />
       )}
 
       <View style={[styles.haut, { top: 16 }]}>
-        <Text accessibilityRole="header" style={[styleTexte(17, true), styles.pour]}>Pour {prenom}</Text>
+        <Text accessibilityRole="header" style={[styleTexte(17, true), styles.pour]}>Pour {aQui}</Text>
         <Fermer libelle="Fermer sans envoyer" onPress={fermer} />
       </View>
-      <View style={[styles.bulle, { top: 72 }]} accessible={false} importantForAccessibility="no-hide-descendants">
-        <Text style={[styleTexte(16, true), { color: SUR_MENTHE }]}>{texte || '…'}</Text>
-      </View>
+      {texte !== '' && (
+        <View style={[styles.bulle, { top: 68 }]} accessible={false} importantForAccessibility="no-hide-descendants">
+          <Text style={[styleTexte(16, true), { color: SUR_MENTHE }]}>{texte}</Text>
+        </View>
+      )}
 
       <Animated.View
         style={[styles.bas, { paddingBottom: clavier || Math.max(16, marges.bottom), transitionProperty: 'paddingBottom', transitionDuration: reduit ? 0 : 250, transitionTimingFunction: cubicBezier(0.32, 0.72, 0, 1) }]}
@@ -75,7 +84,7 @@ export default function Ecrire() {
           <View style={{ flex: 1, backgroundColor: THEME.fond }} />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" style={styles.rail} contentContainerStyle={styles.phrases}>
-          {PHRASES_PRETES.map((phrase) => {
+          {(destinataires.length > 1 ? PHRASES_A_TOUS : PHRASES_PRETES).map((phrase) => {
             const choisie = texte === phrase;
             return (
               <Touchable key={phrase} libelle={`Choisir « ${phrase} »`} choisi={choisie} onPress={() => setTexte(choisie ? '' : phrase)}>
@@ -97,13 +106,13 @@ export default function Ecrire() {
             <TextInput
               value={texte}
               onChangeText={setTexte}
-              placeholder={`Ton mot pour ${prenom}`}
+              placeholder={`Ton mot pour ${aQui}`}
               placeholderTextColor={THEME.texteDoux}
               maxLength={LONGUEUR_MAX}
               multiline
               autoFocus
               style={[styleTexte(17, true), styles.saisie]}
-              accessibilityLabel={`Message pour ${prenom}`}
+              accessibilityLabel={`Message pour ${aQui}`}
             />
             {reste <= PRESQUE_PLEIN && (
               <Text style={[styleTexte(12), { color: THEME.texteDoux }]}>
@@ -111,7 +120,7 @@ export default function Ecrire() {
               </Text>
             )}
           </View>
-          <Touchable libelle={`Envoyer à ${prenom}`} desactive={!peutEnvoyer} onPress={envoyer}>
+          <Touchable libelle={`Envoyer à ${aQui}`} desactive={!peutEnvoyer} onPress={envoyer}>
             <View style={[styles.envoyer, { opacity: peutEnvoyer ? 1 : 0.25 }]}>
               <Icone nom="send" couleur={THEME.surAccent} taille={22} />
             </View>
@@ -138,7 +147,7 @@ function useClavier(): number {
 const styles = StyleSheet.create({
   haut: { position: 'absolute', left: 20, right: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   pour: { color: THEME.texte },
-  bulle: { position: 'absolute', left: 16, maxWidth: 290, borderRadius: 26, paddingHorizontal: 18, paddingVertical: 12, backgroundColor: MENTHE, boxShadow: '0px 10px 26px rgba(12, 13, 16, 0.12)' },
+  bulle: { position: 'absolute', left: 16, maxWidth: 290, borderRadius: 26, paddingHorizontal: 18, paddingVertical: 12, backgroundColor: MENTHE, borderWidth: 3, borderColor: THEME.fond },
   bas: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 24 },
   rail: { flexGrow: 0, overflow: 'visible' },
   phrases: { gap: 8, paddingHorizontal: 16 },
