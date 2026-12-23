@@ -11,7 +11,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { styleTexte, styleTitre } from '../apparence/polices';
 import { encre, MENTHE, SUR_MENTHE, THEME } from '../apparence/themes';
 import { useMouvementReduit } from './Defilement';
-import { cheminPour, CONSIGNES, GESTES, type Chemin, type Geste } from './installation';
+import { cheminPour, CHOIX, CONSIGNES, GESTES, type Chemin, type Depart, type Geste } from './installation';
 import { Touchable } from './Touchable';
 
 const PETIT = 600; // un iPhone SE, barres de Safari comprises
@@ -61,11 +61,18 @@ export function ConseilInstallation() {
   return <Tuto ou={ou} onContinuer={continuer} />;
 }
 
-function Tuto({ ou, onContinuer }: { ou: 'menu' | 'barre' | 'haut'; onContinuer: () => void }) {
-  const gestes = GESTES[ou];
+function Tuto({ ou: devine, onContinuer }: { ou: Depart; onContinuer: () => void }) {
+  const [ou, setOu] = useState(devine);
   const [rang, setRang] = useState(0);
-  const [pourDeVrai, setPourDeVrai] = useState(false);
-  if (pourDeVrai) return <PourDeVrai ou={ou} onRevoir={() => { setRang(0); setPourDeVrai(false); }} onContinuer={onContinuer} />;
+  const [vue, setVue] = useState<'exemple' | 'vrai' | 'choix'>('exemple');
+  const montrer = (depart: Depart) => {
+    setOu(depart);
+    setRang(0);
+    setVue('exemple');
+  };
+  if (vue === 'choix') return <Choix onChoisir={montrer} onContinuer={onContinuer} />;
+  if (vue === 'vrai') return <PourDeVrai ou={ou} onRevoir={() => montrer(ou)} onAutre={() => setVue('choix')} onContinuer={onContinuer} />;
+  const gestes = GESTES[ou];
   const geste = gestes[rang];
   const fini = geste === 'fini';
   return (
@@ -74,8 +81,11 @@ function Tuto({ ou, onContinuer }: { ou: 'menu' | 'barre' | 'haut'; onContinuer:
       sous={fini ? 'Maintenant, refais-le pour de vrai. Tu entreras ton code dans l’app.' : 'Entraîne-toi ici : touche là où ça clignote.'}
       bas={
         <>
-          {fini ? <Bouton titre="À moi, pour de vrai" onPress={() => setPourDeVrai(true)} /> : <Bouton titre="Suivant" discret onPress={() => setRang(rang + 1)} />}
-          <Lien titre="Continuer dans Safari" onPress={onContinuer} />
+          {fini ? <Bouton titre="À moi, pour de vrai" onPress={() => setVue('vrai')} /> : <Bouton titre="Suivant" discret onPress={() => setRang(rang + 1)} />}
+          <View style={styles.liens}>
+            {rang === 0 && <Lien titre="Je ne vois pas ce bouton" onPress={() => setVue('choix')} />}
+            <Lien titre="Continuer dans Safari" onPress={onContinuer} />
+          </View>
         </>
       }
     >
@@ -88,8 +98,24 @@ function Tuto({ ou, onContinuer }: { ou: 'menu' | 'barre' | 'haut'; onContinuer:
   );
 }
 
+// Le bouton annoncé n'est pas là (réglage de Safari, version pas encore connue) : on demande ce qui est à l'écran.
+function Choix({ onChoisir, onContinuer }: { onChoisir: (depart: Depart) => void; onContinuer: () => void }) {
+  return (
+    <Page titre="Que vois-tu en bas de Safari ?" sous="Touche ce qui ressemble à ton écran." bas={<Lien titre="Continuer dans Safari" onPress={onContinuer} />}>
+      <View style={styles.choix}>
+        {CHOIX.map(({ depart, texte }) => (
+          <Touchable key={depart} libelle={texte} onPress={() => onChoisir(depart)} style={styles.unChoix}>
+            <View style={[styles.cible, { backgroundColor: MENTHE }]}>{SIGNES[depart]}</View>
+            <Text style={[styleTexte(16, true), { color: THEME.texte, flex: 1 }]}>{texte}</Text>
+          </Touchable>
+        ))}
+      </View>
+    </Page>
+  );
+}
+
 // Le faux téléphone. Seul le bon bouton porte un nom : les autres restent gris, pour ne pas chercher.
-function Telephone({ ou, geste, onTouche }: { ou: 'menu' | 'barre' | 'haut'; geste: Geste; onTouche: () => void }) {
+function Telephone({ ou, geste, onTouche }: { ou: Depart; geste: Geste; onTouche: () => void }) {
   const { height } = useWindowDimensions();
   const h = Math.max(262, Math.min(440, height - (height < PETIT ? 290 : 336)));
   const reduit = useMouvementReduit();
@@ -115,6 +141,17 @@ function Telephone({ ou, geste, onTouche }: { ou: 'menu' | 'barre' | 'haut'; ges
         <Image source={LOGO} style={{ width: 62, height: 62 }} />
         <Text style={[styleTitre(24), { color: THEME.texte, marginTop: 10 }]}>BetterU</Text>
       </View>
+      {ou === 'traits' && (
+        <View style={styles.basSafari}>
+          <View style={styles.rond} />
+          <View style={[styles.adresse, styles.adresseTraits]}>
+            <Cible actif={geste === 'traits'} libelle="Les trois traits" onPress={onTouche} reduit={reduit}><Traits /></Cible>
+            <Text style={[styleTexte(11), { color: THEME.texteDoux }]}>betteru</Text>
+            <View style={styles.petitCarre} />
+          </View>
+          <View style={styles.rond} />
+        </View>
+      )}
       {ou === 'menu' && (
         <View style={styles.basSafari}>
           <View style={styles.rond} />
@@ -131,7 +168,7 @@ function Telephone({ ou, geste, onTouche }: { ou: 'menu' | 'barre' | 'haut'; ges
       )}
 
       {geste === 'partager' && (
-        <View style={[styles.menu, anime(ANIME.pousse)]}>
+        <View style={[styles.menu, ou === 'traits' && styles.menuTraits, anime(ANIME.pousse)]}>
           <Rangee actif libelle="Partager" onPress={onTouche} reduit={reduit} icone={<Partager />} />
           <Rangee /><Rangee />
         </View>
@@ -139,7 +176,7 @@ function Telephone({ ou, geste, onTouche }: { ou: 'menu' | 'barre' | 'haut'; ges
       {feuille && (
         <View style={[styles.feuille, anime(ANIME.monte)]}>
           <View style={styles.enTete}><Image source={LOGO} style={{ width: 30, height: 30 }} /><Text style={[styleTexte(13, true), { color: THEME.texte }]}>BetterU</Text></View>
-          {ou === 'menu' && (
+          {(ou === 'menu' || ou === 'traits') && (
             <View style={styles.ronds}>
               <View style={styles.rond} /><View style={styles.rond} /><View style={styles.rond} />
               <Cible actif={geste === 'plus'} libelle="Voir toute la liste" onPress={onTouche} reduit={reduit}><Chevron /></Cible>
@@ -191,12 +228,19 @@ function Rangee({ actif = false, libelle, icone, onPress, reduit = true }: { act
   );
 }
 
+// Là où la vraie consigne en dit plus que l'exemple.
+const VRAIES: Partial<Record<Geste, string>> = {
+  traits: 'Touche les trois traits, à gauche de l’adresse. Ou reste appuyé sur l’adresse.',
+  plus: 'Si tu ne vois pas « Sur l’écran d’accueil », touche le dernier rond.',
+};
+
 // La vraie page : la liste en haut (la feuille de l'iPhone couvre le bas) et une flèche vers le vrai bouton.
-function PourDeVrai({ ou, onRevoir, onContinuer }: { ou: 'menu' | 'barre' | 'haut'; onRevoir: () => void; onContinuer: () => void }) {
+function PourDeVrai({ ou, onRevoir, onAutre, onContinuer }: { ou: Depart; onRevoir: () => void; onAutre: () => void; onContinuer: () => void }) {
+  const { width } = useWindowDimensions();
   const marges = useSafeAreaInsets();
   const reduit = useMouvementReduit();
   const fleche = (
-    <View pointerEvents="none" style={[styles.fleche, ou === 'menu' && { alignSelf: 'flex-end', marginRight: 22 }, ou === 'haut' && { alignSelf: 'flex-end', marginRight: 14, transform: [{ rotate: '180deg' }] }]}>
+    <View pointerEvents="none" style={[styles.fleche, ou === 'traits' && { alignSelf: 'flex-start', marginLeft: width * 0.285 - 27 }, ou === 'menu' && { alignSelf: 'flex-end', marginRight: 22 }, ou === 'haut' && { alignSelf: 'flex-end', marginRight: 14, transform: [{ rotate: '180deg' }] }]}>
       <View style={!reduit && ANIME.saute}><Svg width={54} height={54} viewBox="0 0 24 24" fill="none" stroke={SUR_MENTHE} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={12} fill={MENTHE} stroke="none" /><Path d="M12 6v12M7 13l5 5 5-5" /></Svg></View>
     </View>
   );
@@ -206,15 +250,15 @@ function PourDeVrai({ ou, onRevoir, onContinuer }: { ou: 'menu' | 'barre' | 'hau
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 10 }}>
         <Text accessibilityRole="header" style={[styleTitre(30), { color: THEME.texte }]}>À toi, pour de vrai</Text>
         <View style={{ gap: 12, marginTop: 18 }}>
-          {[...GESTES[ou].slice(0, -1).map((g) => (g === 'plus' ? 'Si tu ne vois pas « Sur l’écran d’accueil », touche le dernier rond.' : CONSIGNES[g])), 'Ouvre BetterU avec sa nouvelle icône, et entre ton code là-bas.'].map((texte, i) => (
+          {[...GESTES[ou].slice(0, -1).map((g) => VRAIES[g] ?? CONSIGNES[g]), 'Ouvre BetterU avec sa nouvelle icône, et entre ton code là-bas.'].map((texte, i) => (
             <View key={texte} style={styles.ligne}>
               <View style={styles.numero}><Text style={[styleTexte(14, true), { color: THEME.surAccent }]}>{i + 1}</Text></View>
               <Text style={[styleTexte(16, true), { color: THEME.texte, flex: 1 }]}>{texte}</Text>
             </View>
           ))}
         </View>
-        {ou === 'menu' && <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 16 }]}>Pas de trois points ? Touche directement le bouton Partager (un carré avec une flèche vers le haut).</Text>}
-        <View style={{ flexDirection: 'row', gap: 22, marginTop: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 22, marginTop: 8 }}>
+          {ou !== 'haut' && <Lien titre="Je ne vois pas ce bouton" onPress={onAutre} />}
           <Lien titre="Revoir l’exemple" onPress={onRevoir} />
           <Lien titre="Continuer dans Safari" onPress={onContinuer} />
         </View>
@@ -291,7 +335,10 @@ const TRAIT = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', strok
 const Partager = () => <Svg {...TRAIT}><Path d="M12 3v12M8 7l4-4 4 4M7 11H5v10h14V11h-2" /></Svg>;
 const PlusCarre = () => <Svg {...TRAIT}><Rect x={4} y={4} width={16} height={16} rx={4} /><Path d="M12 9v6M9 12h6" /></Svg>;
 const Chevron = () => <Svg {...TRAIT}><Path d="M6 9l6 6 6-6" /></Svg>;
+const Traits = () => <Svg {...TRAIT}><Path d="M5 7h14M5 12h14M5 17h9" /></Svg>;
 const Points = () => <Svg {...TRAIT} stroke="none" fill={SUR_MENTHE}><Circle cx={5} cy={12} r={2.2} /><Circle cx={12} cy={12} r={2.2} /><Circle cx={19} cy={12} r={2.2} /></Svg>;
+
+const SIGNES: Record<Depart, ReactNode> = { traits: <Traits />, menu: <Points />, barre: <Partager />, haut: <Partager /> };
 
 // Animations du navigateur (react-native-web), inconnues des types de React Native.
 const mouvement = (images: Record<string, object>, duree: string, plus: object = {}): ViewStyle =>
@@ -316,6 +363,9 @@ const styles = StyleSheet.create({
   consigne: { color: THEME.texte, textAlign: 'center', maxWidth: 330 },
   bouton: { height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
   lien: { height: 42, alignItems: 'center', justifyContent: 'center' },
+  liens: { flexDirection: 'row', justifyContent: 'center', gap: 22 },
+  choix: { alignSelf: 'stretch', gap: 10, marginTop: 22 },
+  unChoix: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 22, backgroundColor: THEME.carte },
   logoSeul: { width: 112, height: 112, marginTop: 28, marginBottom: 14 },
   telephone: { width: 250, borderRadius: 38, borderWidth: 6, borderColor: '#0C0D10', backgroundColor: THEME.carte, overflow: 'hidden' },
   accueil: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', paddingTop: 26, paddingHorizontal: 9, rowGap: 16, backgroundColor: '#33415C' },
@@ -326,11 +376,13 @@ const styles = StyleSheet.create({
   pageWeb: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   basSafari: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 14, paddingBottom: 14, paddingTop: 8 },
   adresse: { flex: 1, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: encre(0.07) },
+  adresseTraits: { flexDirection: 'row', height: 40, borderRadius: 20, justifyContent: 'space-between', paddingRight: 12 },
   rond: { width: 36, height: 36, borderRadius: 18, backgroundColor: encre(0.07) },
   cible: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: encre(0.07) },
   cibleLarge: { width: 88, borderRadius: 20 },
   onde: { position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: MENTHE },
   menu: { position: 'absolute', right: 10, bottom: 62, width: 190, borderRadius: 22, padding: 6, backgroundColor: THEME.fond, boxShadow: '0px 12px 34px rgba(12,13,16,0.28)', transformOrigin: 'bottom right' },
+  menuTraits: { right: 'auto', left: 46, transformOrigin: 'bottom left' },
   feuille: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 12, paddingBottom: 18, backgroundColor: THEME.fond, boxShadow: '0px -10px 34px rgba(12,13,16,0.22)' },
   feuilleHaute: { top: 34 },
   enTete: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 10 },

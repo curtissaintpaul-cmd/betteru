@@ -47,13 +47,14 @@ for (const [quoi, motif] of [
 if (fichiers.length > 20_000) problemes.push(`${fichiers.length} fichiers : trop pour Cloudflare.`);
 for (const { chemin, nom } of fichiers) if (statSync(chemin).size > 25 * 1024 * 1024) problemes.push(`${nom} dépasse 25 Mo.`);
 
-// 3. Rien de privé.
+// 3. Rien de privé, et aucun nom que Cloudflare redirige (voir scripts/noms-web.mjs).
 let casier = false;
 let cle = false;
 for (const { chemin, nom } of fichiers.filter(({ nom: n }) => /\.(js|html|json|css|map)$/.test(n))) {
   const contenu = readFileSync(chemin, 'utf8');
   const mot = mots.find((m) => contenu.toLowerCase().includes(m));
   if (mot) problemes.push(`${nom} contient « ${mot} ».`);
+  if (/"\/(assets|_expo)\/[^"]*[@+][^"]*"/.test(contenu)) problemes.push(`${nom} demande un fichier dont le nom contient « @ » ou « + ».`);
   if (/sb_secret_[\w-]{8}/.test(contenu)) problemes.push(`${nom} contient une clé SECRÈTE Supabase.`);
   for (const [, milieu] of contenu.matchAll(/eyJ[\w-]+\.(eyJ[\w-]+)\.[\w-]+/g)) {
     const role = Buffer.from(milieu, 'base64url').toString();

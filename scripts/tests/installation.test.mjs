@@ -9,7 +9,7 @@ const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.1
 
 test('chaque navigateur reçoit son chemin', () => {
   assert.equal(cheminPour(`${IPHONE} Version/26.2 Mobile/15E148 Safari/604.1`, true), 'menu');
-  assert.equal(cheminPour(`${IPHONE} Version/27.0 Mobile/15E148 Safari/604.1`, true), 'menu');
+  assert.equal(cheminPour(`${IPHONE} Version/27.0 Mobile/15E148 Safari/604.1`, true), 'traits');
   assert.equal(cheminPour(`${IPHONE} Version/18.6 Mobile/15E148 Safari/604.1`, true), 'barre');
   assert.equal(cheminPour(`${IPHONE} CriOS/143.0 Mobile/15E148 Safari/604.1`, true), 'haut');
   assert.equal(cheminPour(MAC, true), 'haut'); // un iPad
