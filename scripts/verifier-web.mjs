@@ -49,17 +49,26 @@ for (const { chemin, nom } of fichiers) if (statSync(chemin).size > 25 * 1024 * 
 
 // 3. Rien de privé.
 let casier = false;
+let cle = false;
 for (const { chemin, nom } of fichiers.filter(({ nom: n }) => /\.(js|html|json|css|map)$/.test(n))) {
   const contenu = readFileSync(chemin, 'utf8');
   const mot = mots.find((m) => contenu.toLowerCase().includes(m));
   if (mot) problemes.push(`${nom} contient « ${mot} ».`);
   if (/sb_secret_[\w-]{8}/.test(contenu)) problemes.push(`${nom} contient une clé SECRÈTE Supabase.`);
   for (const [, milieu] of contenu.matchAll(/eyJ[\w-]+\.(eyJ[\w-]+)\.[\w-]+/g)) {
-    if (Buffer.from(milieu, 'base64url').toString().includes('service_role')) problemes.push(`${nom} contient une clé SECRÈTE Supabase.`);
+    const role = Buffer.from(milieu, 'base64url').toString();
+    if (role.includes('"anon"')) cle = true; // l'ancien format de la clé publique
+    if (role.includes('service_role')) problemes.push(`${nom} contient une clé SECRÈTE Supabase.`);
   }
   if (/https:\/\/[a-z0-9]+\.supabase\.co/.test(contenu)) casier = true;
+  if (/sb_publishable_[\w-]{16}/.test(contenu)) cle = true;
 }
-if (!casier && !process.argv.includes('--sans-casier')) problemes.push("l'adresse du casier (Supabase) est absente : .env.local manque sur cet ordinateur ?");
+// Sans ces deux valeurs, le site s'ouvrirait sur une erreur : mieux vaut ne pas le mettre en ligne.
+if (!process.argv.includes('--sans-casier')) {
+  const ou = 'dans .env.local (ordinateur) ou dans les variables de construction (Cloudflare)';
+  if (!casier) problemes.push(`EXPO_PUBLIC_SUPABASE_URL manque ou n'est pas une adresse Supabase, ${ou}.`);
+  if (!cle) problemes.push(`EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY manque ou n'est pas la clé publique, ${ou}.`);
+}
 if (fichiers.some(({ nom }) => nom.includes('prive'))) problemes.push('un fichier du dossier privé est dans dist/.');
 
 if (problemes.length > 0) {
