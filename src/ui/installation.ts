@@ -1,0 +1,39 @@
+// Quel chemin montrer pour installer BetterU ? Il change d'un téléphone à l'autre (vérifié le 23/12) :
+// - Safari 26 et plus : « Partager » est rangé dans ••• ;
+// - Safari plus ancien : le bouton Partager est en bas, au milieu ;
+// - iPad et Chrome sur iPhone : il est en haut à droite ;
+// - une page ouverte dans Instagram, Messenger… ne sait pas installer : il faut d'abord Safari ;
+// - Android : Chrome installe tout seul, avec un bouton.
+export type Chemin = 'menu' | 'barre' | 'haut' | 'autre' | 'android';
+export type Geste = 'menu' | 'barre' | 'haut' | 'partager' | 'plus' | 'liste' | 'ajouter' | 'fini';
+
+const APPLIS = /FBAN|FBAV|Instagram|Messenger|Snapchat|TikTok|musical_ly|Bytedance|LinkedInApp|GSA\/|FxiOS|EdgiOS|OPiOS|DuckDuckGo/;
+
+export function cheminPour(navigateur: string, tactile: boolean): Chemin | null {
+  if (/Android/.test(navigateur)) return 'android';
+  const ipad = /iPad/.test(navigateur) || (/Macintosh/.test(navigateur) && tactile); // un iPad se présente comme un Mac
+  if (!ipad && !/iPhone|iPod/.test(navigateur)) return null; // un ordinateur
+  if (APPLIS.test(navigateur)) return 'autre';
+  if (/CriOS/.test(navigateur)) return 'haut';
+  const version = /Version\/(\d+)/.exec(navigateur)?.[1]; // « iPhone OS 18_6 » reste figé : seul Version/ dit vrai
+  if (!version) return 'autre';
+  if (ipad) return 'haut';
+  return Number(version) >= 26 ? 'menu' : 'barre';
+}
+
+export const GESTES: Record<'menu' | 'barre' | 'haut', readonly Geste[]> = {
+  menu: ['menu', 'partager', 'plus', 'liste', 'ajouter', 'fini'],
+  barre: ['barre', 'liste', 'ajouter', 'fini'],
+  haut: ['haut', 'liste', 'ajouter', 'fini'],
+};
+
+export const CONSIGNES: Record<Geste, string> = {
+  menu: 'Touche les trois points, en bas à droite.',
+  barre: 'Touche le bouton Partager, en bas au milieu.',
+  haut: 'Touche le bouton Partager, en haut à droite.',
+  partager: 'Puis « Partager ».',
+  plus: 'Touche le dernier rond, pour voir toute la liste.',
+  liste: 'Descends, et touche « Sur l’écran d’accueil ».',
+  ajouter: 'Ne change rien, et touche « Ajouter ».',
+  fini: 'Et voilà, BetterU est une app.',
+};
