@@ -61,7 +61,7 @@ export default function NoterCourse() {
     try {
       await ajouterValidation(
         { ...validation, date: jourCouru(seance.jour, jourLocal(new Date())) },
-        { type: 'Course', dureeMin: temps ?? undefined, distanceKm: km ?? undefined, notes: notes.trim() || undefined },
+        { type: 'Course', ...(reponses.faite && { dureeMin: temps ?? undefined, distanceKm: km ?? undefined }), notes: notes.trim() || undefined },
       );
     } catch (probleme) {
       console.warn(`Course non enregistrée sur l'iPhone : ${probleme instanceof Error ? probleme.message : String(probleme)}`);

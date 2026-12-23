@@ -194,6 +194,7 @@ export default function OngletSemaine() {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                   setLevee(id);
                 }}
+                onLaisser={() => setLevee(null)}
                 onPoser={(jour) => void poser(jour)}
               />
               {semaine.du === semaines[indexCourant].du && (
@@ -225,10 +226,11 @@ type PropsPage = {
   portee?: SeancePrevue; // la séance décollée, si elle est de cette semaine
   jours: ReturnType<typeof joursPossibles> | null;
   onLever: (id: string) => void;
+  onLaisser: () => void;
   onPoser: (jour: string) => void;
 };
 
-function PageSemaine({ semaine, aujourdhui, validations, objectif, portee, jours, onLever, onPoser }: PropsPage) {
+function PageSemaine({ semaine, aujourdhui, validations, objectif, portee, jours, onLever, onLaisser, onPoser }: PropsPage) {
   const { moi } = useEtat();
   const bibliotheque = useBibliotheque();
   const { programme, coursDuGroupe } = useProgramme();
@@ -340,7 +342,8 @@ function PageSemaine({ semaine, aujourdhui, validations, objectif, portee, jours
             >
               {vus.map((v, i) => {
                 const accueil = accueilDe(v, i);
-                const toucher = !portee ? v.onPress : accueil?.possible ? () => onPoser(jour) : undefined;
+                // La carte décollée reste un bouton : l'enlever sous le doigt ferait rater l'appui suivant.
+                const toucher = !portee ? v.onPress : v.cle === portee.id ? onLaisser : accueil?.possible ? () => onPoser(jour) : undefined;
                 const carte = <CarteJour key={v.cle} jour={{ ...v, onPress: toucher }} sexe={moi.sexe} accueil={accueil} />;
                 const s = seances[i];
                 if (!s || !deplacable(s, validations, aujourdhui)) return carte;
