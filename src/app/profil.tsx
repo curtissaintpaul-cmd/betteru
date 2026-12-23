@@ -5,7 +5,7 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Image, Platform, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
+import { Image, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Decor } from '../apparence/affiches';
@@ -151,22 +151,19 @@ export default function PageProfil() {
             {STRAVA_PRET && <LienStrava />}
           </Carte>
 
-          {/* La version web reste claire (voir donnees/apparence.ts) */}
-          {Platform.OS !== 'web' && (
-            <Carte style={[styles.carte, { paddingVertical: 16 }]}>
-              <Text style={[styleTexte(16, true), { color: THEME.texte }]}>Apparence</Text>
-              <Text style={[styleTexte(14), { color: THEME.texteDoux, marginBottom: 12 }]}>Auto suit le réglage de ton iPhone</Text>
-              <Choix
-                question="Apparence"
-                options={APPARENCES}
-                valeur={apparence}
-                onChoisir={(a) => {
-                  Haptics.selectionAsync();
-                  choisirApparence(a);
-                }}
-              />
-            </Carte>
-          )}
+          <Carte style={[styles.carte, { paddingVertical: 16 }]}>
+            <Text style={[styleTexte(16, true), { color: THEME.texte }]}>Apparence</Text>
+            <Text style={[styleTexte(14), { color: THEME.texteDoux, marginBottom: 12 }]}>Auto suit le réglage de ton iPhone</Text>
+            <Choix
+              question="Apparence"
+              options={APPARENCES}
+              valeur={apparence}
+              onChoisir={(a) => {
+                Haptics.selectionAsync();
+                choisirApparence(a);
+              }}
+            />
+          </Carte>
 
           <Carte style={styles.carte}>
             <Ligne texte="Signaler un bug ou une idée" onPress={() => router.push('/signaler')} />

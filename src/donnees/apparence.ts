@@ -1,17 +1,12 @@
 // Clair, sombre, ou comme l'iPhone (23/12) : un choix gardé sur cet iPhone, le même pour tous ses comptes.
 import { useEffect, useState } from 'react';
-import { Appearance, Platform } from 'react-native';
 
+import { appliquerApparence as appliquer, type Apparence } from '../apparence/double';
 import { effacerReglage, lireReglage, rangerReglage } from './poche';
 
-export type Apparence = 'auto' | 'light' | 'dark';
+export type { Apparence };
 const CLE = 'apparence';
 let toujoursClair = false; // une page qui n'existe qu'en clair est ouverte
-
-// Un navigateur n'a pas ce réglage (l'appel arrêtait l'app, vu le 23/12) : la version web reste claire.
-const appliquer = (a: Apparence): void => {
-  if (Platform.OS !== 'web') Appearance.setColorScheme(a);
-};
 
 async function lire(): Promise<Apparence> {
   const garde = await lireReglage(CLE).catch(() => null);

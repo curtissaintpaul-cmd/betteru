@@ -4,7 +4,11 @@
 
 // Chaque couleur existe pour le jour et pour la nuit. Sur l'iPhone, le système choisit lui-même la bonne et change sans rien
 // recharger (thème de nuit, 23/12) : THEME s'emploie donc partout, feuilles de style comprises.
-import { DynamicColorIOS, Platform, useColorScheme, type ColorValue } from 'react-native';
+import type { ColorValue } from 'react-native';
+
+import { double, useNuit } from './double';
+
+export { useNuit };
 
 type Palette<C> = {
   fond: C; // le fond des écrans
@@ -60,8 +64,6 @@ export const NUIT: Palette<string> = {
   alerte: '#FFA66B',
 };
 
-const double = (jour: string, nuit: string): ColorValue => (Platform.OS === 'ios' ? DynamicColorIOS({ light: jour, dark: nuit }) : jour);
-
 export type Theme = Palette<ColorValue>;
 export const THEME = Object.fromEntries((Object.keys(JOUR) as (keyof Theme)[]).map((c) => [c, double(JOUR[c], NUIT[c])])) as Theme;
 
@@ -71,8 +73,6 @@ export const encre = (force: number): ColorValue => double(`rgba(12,13,16,${forc
 export const VERT_TEXTE = double('#14804A', '#5FF0A0'); // un mot en vert : plus foncé le jour, pour rester lisible
 export const SANS_IMAGE = double('#DFE8F7', '#262A32'); // la vignette d'un exercice sans illustration
 
-// Sur le web, THEME n'a que ses couleurs de jour : tout le reste doit donc y rester clair aussi.
-export const useNuit = (): boolean => useColorScheme() === 'dark' && Platform.OS !== 'web';
 // La palette du moment en couleurs simples, pour ce qui ne connaît pas les couleurs doubles (dégradés, dessins).
 export const usePalette = (): Palette<string> => (useNuit() ? NUIT : JOUR);
 

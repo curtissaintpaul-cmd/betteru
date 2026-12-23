@@ -9,9 +9,10 @@
     <title>%WEB_TITLE%</title>
     <!-- Site d'essai entre proches : pas dans les moteurs de recherche -->
     <meta name="robots" content="noindex, nofollow" />
-    <!-- La version web n'a que ses couleurs de jour -->
-    <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#EEF0F3" />
+    <!-- Clair ou sombre, comme le téléphone (la suite est dans src/apparence/double.web.ts) -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#EEF0F3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#101216" media="(prefers-color-scheme: dark)" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/icones/icone-180.png" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -23,6 +24,12 @@
       body {
         height: 100%;
         background: #eef0f3;
+      }
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background: #101216;
+        }
       }
       body {
         overflow: hidden;
