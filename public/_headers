@@ -8,5 +8,7 @@
 # Ces fichiers changent de nom dès que leur contenu change : le téléphone peut les garder longtemps.
 /_expo/static/*
   Cache-Control: public, max-age=31536000, immutable
+/icones/logo.webp
+  Cache-Control: public, max-age=604800
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

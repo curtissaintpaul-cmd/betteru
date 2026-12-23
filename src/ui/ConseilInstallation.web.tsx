@@ -49,8 +49,24 @@ function chemin(): Chemin | null {
   return installee || dejaVu() ? null : cheminPour(navigator.userAgent, navigator.maxTouchPoints > 1);
 }
 
+// Le logo de public/index.html, montré pendant le chargement. Chaque écran arrive dans un fichier à part, après
+// l'app : le logo attend donc qu'il y ait vraiment quelque chose à voir dessous (10 s au plus).
+function retirerLogo() {
+  const logo = document.getElementById('demarrage');
+  const app = document.getElementById('root');
+  if (!logo || !app) return;
+  const debut = Date.now();
+  const guet = setInterval(() => {
+    if (!app.textContent && !app.querySelector('img') && Date.now() - debut < 10_000) return;
+    clearInterval(guet);
+    logo.style.opacity = '0';
+    setTimeout(() => logo.remove(), 400);
+  }, 50);
+}
+
 export function ConseilInstallation() {
   const [ou, setOu] = useState(chemin);
+  useEffect(retirerLogo, []);
   if (!ou) return null;
   const continuer = () => {
     retenir();
@@ -78,7 +94,7 @@ function Tuto({ ou: devine, onContinuer }: { ou: Depart; onContinuer: () => void
   return (
     <Page
       titre={fini ? 'Facile, non ?' : 'Mets BetterU sur ton écran d’accueil'}
-      sous={fini ? 'Maintenant, refais-le pour de vrai. Tu entreras ton code dans l’app.' : 'Entraîne-toi ici : touche là où ça clignote.'}
+      sous={fini ? 'Maintenant, refais-le pour de vrai. Tu entreras ton code dans l’app.' : 'Entraîne-toi d’abord sur ce petit iPhone.'}
       bas={
         <>
           {fini ? <Bouton titre="À moi, pour de vrai" onPress={() => setVue('vrai')} /> : <Bouton titre="Suivant" discret onPress={() => setRang(rang + 1)} />}
@@ -179,8 +195,11 @@ function Telephone({ ou, geste, onTouche }: { ou: Depart; geste: Geste; onTouche
           {(ou === 'menu' || ou === 'traits') && (
             <View style={styles.ronds}>
               <View style={styles.rond} /><View style={styles.rond} /><View style={styles.rond} />
-              <Cible actif={geste === 'plus'} libelle="Voir toute la liste" onPress={onTouche} reduit={reduit}><Chevron /></Cible>
+              <Cible actif={geste === 'plus'} libelle="En voir plus" onPress={onTouche} reduit={reduit}><Chevron /></Cible>
             </View>
+          )}
+          {geste === 'plus' && (
+            <Text style={[styleTexte(11, true), styles.sousRond]}>En voir plus</Text>
           )}
           {geste === 'liste' && (
             <View style={anime(ANIME.monte)}>
@@ -201,6 +220,10 @@ function Telephone({ ou, geste, onTouche }: { ou: Depart; geste: Geste; onTouche
             <Image source={LOGO} style={{ width: 44, height: 44 }} />
             <View style={{ gap: 7 }}><Text style={[styleTexte(15, true), { color: THEME.texte }]}>BetterU</Text><Barre l={92} /></View>
           </View>
+          <View style={[styles.fiche, styles.ficheApp]}>
+            <Text style={[styleTexte(12, true), { color: THEME.texte }]}>Ouvrir comme app web</Text>
+            <View style={styles.inter}><View style={styles.interRond} /></View>
+          </View>
         </View>
       )}
     </View>
@@ -220,10 +243,10 @@ function Cible({ actif, libelle, onPress, reduit, large = false, children }: { a
 }
 
 function Rangee({ actif = false, libelle, icone, onPress, reduit = true }: { actif?: boolean; libelle?: string; icone?: ReactNode; onPress?: () => void; reduit?: boolean }) {
-  if (!actif || !onPress || !libelle) return <View style={styles.rangee}><Barre l={104} /><View style={styles.petitCarre} /></View>;
+  if (!actif || !onPress || !libelle) return <View style={styles.rangee}><View style={styles.petitCarre} /><Barre l={104} /></View>;
   return (
     <Touchable libelle={`${libelle}, dans l’exemple`} onPress={onPress} style={[styles.rangee, styles.rangeeActive, !reduit && ANIME.bat]}>
-      <Text style={[styleTexte(14, true), { color: SUR_MENTHE }]}>{libelle}</Text>{icone}
+      {icone}<Text style={[styleTexte(14, true), { color: SUR_MENTHE }]}>{libelle}</Text>
     </Touchable>
   );
 }
@@ -231,7 +254,6 @@ function Rangee({ actif = false, libelle, icone, onPress, reduit = true }: { act
 // Là où la vraie consigne en dit plus que l'exemple.
 const VRAIES: Partial<Record<Geste, string>> = {
   traits: 'Touche les trois traits, à gauche de l’adresse. Ou reste appuyé sur l’adresse.',
-  plus: 'Si tu ne vois pas « Sur l’écran d’accueil », touche le dernier rond.',
 };
 
 // La vraie page : la liste en haut (la feuille de l'iPhone couvre le bas) et une flèche vers le vrai bouton.
@@ -388,8 +410,12 @@ const styles = StyleSheet.create({
   enTete: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 10 },
   enTeteAjout: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   fiche: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, padding: 12, borderRadius: 18, backgroundColor: THEME.carte },
+  sousRond: { alignSelf: 'flex-end', marginTop: -6, marginRight: -4, color: THEME.texte },
+  ficheApp: { justifyContent: 'space-between', marginTop: 8, paddingVertical: 10 },
+  inter: { width: 38, height: 22, borderRadius: 11, padding: 2, alignItems: 'flex-end', backgroundColor: '#34C759' },
+  interRond: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#fff' },
   ronds: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 6, paddingBottom: 10 },
-  rangee: { height: 42, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 },
+  rangee: { height: 42, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 },
   rangeeActive: { backgroundColor: MENTHE },
   petitCarre: { width: 16, height: 16, borderRadius: 5, backgroundColor: encre(0.12) },
   ligne: { flexDirection: 'row', gap: 12, alignItems: 'center' },

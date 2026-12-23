@@ -1,5 +1,5 @@
 // Quel chemin montrer pour installer BetterU ? Il change d'un téléphone à l'autre (vérifié le 23/12) :
-// - Safari 27 et plus : « Partager » est rangé dans les trois traits, à gauche de l'adresse (vu sur l'iPhone de Curtis) ;
+// - Safari 27 et plus : « Partager » est rangé dans les trois traits, à gauche de l'adresse (filmé sur l'iPhone de Curtis) ;
 // - Safari 26 : dans ••• ;
 // - Safari plus ancien : le bouton Partager est en bas, au milieu ;
 // - iPad et Chrome sur iPhone : il est en haut à droite ;
@@ -44,8 +44,8 @@ export const CONSIGNES: Record<Geste, string> = {
   barre: 'Touche le bouton Partager, en bas au milieu.',
   haut: 'Touche le bouton Partager, en haut à droite.',
   partager: 'Puis « Partager ».',
-  plus: 'Touche le dernier rond, pour voir toute la liste.',
-  liste: 'Descends, et touche « Sur l’écran d’accueil ».',
+  plus: 'Touche « En voir plus », le dernier rond.',
+  liste: 'Touche « Sur l’écran d’accueil », plus bas dans la liste.',
   ajouter: 'Ne change rien, et touche « Ajouter ».',
   fini: 'Et voilà, BetterU est une app.',
 };

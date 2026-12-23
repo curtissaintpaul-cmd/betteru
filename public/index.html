@@ -53,10 +53,31 @@
         height: 100%;
         flex: 1;
       }
+      /* Le logo dès la première image, le temps que l'app se charge (1,5 s d'écran vide sur l'iPhone de Curtis).
+         Même place que sur l'écran d'ouverture (src/app/bienvenue.tsx) ; ConseilInstallation.web.tsx le retire. */
+      #demarrage {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: inherit;
+        pointer-events: none;
+        transition: opacity 0.35s ease-out;
+      }
+      #demarrage img {
+        width: 120px;
+        height: 119px;
+        margin-bottom: 101px;
+      }
     </style>
   </head>
   <body>
     <noscript>BetterU a besoin de JavaScript. Active-le dans les réglages de ton navigateur.</noscript>
     <div id="root"></div>
+    <div id="demarrage" aria-hidden="true"><img src="/icones/logo.webp" alt="" /></div>
   </body>
 </html>
