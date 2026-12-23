@@ -2,7 +2,7 @@
 // Fonctions pures : la règle de confidentialité est écrite ici une seule fois, et testée.
 //
 //   séance faite (privée)  : tout, y compris la raison d'une absence, le ressenti, les problèmes,
-//                            les charges notées et la durée ;
+//                            les charges notées, la durée, la distance et les notes libres ;
 //   vitrine Duo (partagée) : faite ou non, jour, type, durée, bien passée. RIEN d'autre.
 import type { Charge } from './charges';
 import type { Probleme, RaisonNonFaite, Ressenti, Validation } from './validation';
@@ -15,6 +15,8 @@ export type Enregistrement = Validation & {
   type?: string; // type de séance, seulement s'il est connu
   dureeMin?: number; // durée mesurée (« Ouvrir ma séance » → « Terminer »), seulement si elle est connue
   charges?: readonly Charge[]; // charges notées pendant la séance (privées)
+  distanceKm?: number; // distance courue (privée)
+  notes?: string; // notes libres (privées)
 };
 
 // Colonnes de la table privée « seances_faites ». Le propriétaire n'est pas envoyé : la base le
@@ -31,6 +33,8 @@ export type LigneSeance = {
   notee_le: string;
   charges: Charge[];
   duree_min: number | null;
+  distance_km: number | null;
+  notes: string | null;
 };
 
 // Colonnes de la vitrine partagée « duo ».
@@ -58,6 +62,8 @@ export function versLigneSeance(e: Enregistrement): LigneSeance {
     // Pas faite : ni charge ni durée, même si l'écran en avait gardé.
     charges: e.faite ? [...(e.charges ?? [])] : [],
     duree_min: e.faite ? (e.dureeMin ?? null) : null,
+    distance_km: e.faite ? (e.distanceKm ?? null) : null,
+    notes: e.notes ?? null,
   };
 }
 
@@ -76,7 +82,7 @@ export function versLigneDuo(e: Enregistrement): LigneDuo {
 
 // Dans l'autre sens : une ligne reçue du casier (ses propres séances, sur un autre iPhone).
 export function depuisLigneSeance(l: LigneSeance): Enregistrement {
-  const base = { id: l.id, seanceId: l.seance_id, date: l.jour, noteeLe: l.notee_le };
+  const base = { id: l.id, seanceId: l.seance_id, date: l.jour, noteeLe: l.notee_le, ...(l.notes ? { notes: l.notes } : {}) };
   if (!l.faite) return { ...base, faite: false, raison: l.raison ?? undefined };
   return {
     ...base,
@@ -84,6 +90,7 @@ export function depuisLigneSeance(l: LigneSeance): Enregistrement {
     // Seulement si la séance en a : une séance sans charge revient exactement comme elle est partie.
     ...(chargesLues(l.charges).length > 0 ? { charges: chargesLues(l.charges) } : {}),
     ...(l.duree_min ? { dureeMin: l.duree_min } : {}),
+    ...(l.distance_km ? { distanceKm: Number(l.distance_km) } : {}),
     ressenti: l.ressenti ?? undefined,
     bienPassee: l.bien_passee ?? undefined,
     problemes: l.bien_passee === false ? l.problemes : undefined,

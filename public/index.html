@@ -9,6 +9,8 @@
     <title>%WEB_TITLE%</title>
     <!-- Site d'essai entre proches : pas dans les moteurs de recherche -->
     <meta name="robots" content="noindex, nofollow" />
+    <!-- La version web n'a que ses couleurs de jour -->
+    <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#EEF0F3" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/icones/icone-180.png" />
@@ -27,6 +29,17 @@
         overscroll-behavior: none;
         -webkit-text-size-adjust: 100%;
         -webkit-tap-highlight-color: transparent;
+        /* Garder le doigt appuyé (signature du pacte) ne doit pas sélectionner de texte */
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      /* Le navigateur entoure de noir le champ où l'on écrit : le curseur suffit */
+      input,
+      textarea {
+        outline: none;
+        -webkit-user-select: text;
+        user-select: text;
       }
       #root {
         display: flex;

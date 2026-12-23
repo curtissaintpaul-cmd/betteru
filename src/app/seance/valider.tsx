@@ -1,203 +1,131 @@
-// Fin de séance (PRD, section 7, « Après »), dans une feuille qui monte du bas.
-// Faite ou non (et pourquoi, en privé), ressenti, bien passée. Les charges notées pendant la séance
-// et la durée mesurée partent avec la validation (si elle est faite). « Valider » ramène à Aujourd'hui,
-// où la carte de la semaine se met à jour.
-import * as Haptics from 'expo-haptics';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+// La fin de la séance (PRD, section 7 « Après », refonte du 22/12), plein écran : le menthe monte, « BRAVO », et une seule
+// question. Un geste sur Facile, Moyen ou Dur l'enregistre ; « Quelque chose n'a pas été » ouvre le détail, privé.
+// Les charges notées et la durée mesurée partent avec. Retour à Aujourd'hui, où la semaine se met à jour.
+import { StatusBar } from 'expo-status-bar';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Animated, Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { STATUES_FIN } from '../../apparence/images';
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { THEME } from '../../apparence/themes';
-import { cleBrouillon, oublierBrouillon, useBrouillon } from '../../donnees/brouillon';
+import { JOUR, MENTHE } from '../../apparence/themes';
+import { useEquipe } from '../../donnees/equipe';
 import { useEtat } from '../../donnees/etat';
-import { useSeanceDuJour } from '../../donnees/forme';
-import { pourLaVitrine } from '../../donnees/seances';
-import { dureeMesuree } from '../../regles/charges';
-import {
-  basculerProbleme,
-  jourLocal,
-  reponsesCompletes,
-  versValidation,
-  type Probleme,
-  type RaisonNonFaite,
-  type Reponses,
-  type Ressenti,
-} from '../../regles/validation';
-import { COURBE, DUREE, GLISSEMENT } from '../../ui/mouvement';
-import { Choix, type Option } from '../../ui/Choix';
+import { nombreFaits, useSeanceEnCours, useValider } from '../../donnees/seanceEnCours';
+import { basculerProbleme, PROBLEMES, RESSENTIS, type Probleme, type Ressenti } from '../../regles/validation';
+import { useMouvementReduit } from '../../ui/Defilement';
+import { Icone } from '../../ui/Icone';
+import { dire } from '../../ui/MotBref';
+import { COURBE_RN } from '../../ui/mouvement';
 import { Touchable } from '../../ui/Touchable';
+import { revenir } from '../../ui/revenir';
 
-
-const OUI_NON: Option<boolean>[] = [
-  { valeur: true, libelle: 'Oui' },
-  { valeur: false, libelle: 'Non' },
-];
-const RAISONS: Option<RaisonNonFaite>[] = [
-  { valeur: 'maladie', libelle: 'Malade' },
-  { valeur: 'autre', libelle: 'Autre raison' },
-];
-const RESSENTIS: Option<Ressenti>[] = [
-  { valeur: 'facile', libelle: 'Facile' },
-  { valeur: 'moyen', libelle: 'Moyen' },
-  { valeur: 'dur', libelle: 'Dur' },
-];
-// Réponses toutes prêtes quand la séance ne s'est pas bien passée (plusieurs choix possibles).
-const PROBLEMES: Option<Probleme>[] = [
-  { valeur: 'trop-dur', libelle: 'Trop dur' },
-  { valeur: 'gene', libelle: 'Douleur ou gêne' },
-  { valeur: 'fatigue', libelle: 'Trop fatigué' },
-  { valeur: 'temps', libelle: 'Pas assez de temps' },
-  { valeur: 'materiel', libelle: 'Matériel pris' },
-  { valeur: 'autre', libelle: 'Autre chose' },
-];
-
-export default function Valider() {
+export default function FinDeSeance() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { seance } = useSeanceDuJour(id);
+  const { width: w, height: h } = useWindowDimensions();
   const marges = useSafeAreaInsets();
-  const { ajouterValidation, compte } = useEtat();
-  const cle = compte && seance ? cleBrouillon(compte, seance.id, jourLocal(new Date())) : null;
-  const [brouillon] = useBrouillon(cle);
-  // Seulement les notes des exercices encore cochés.
-  // Tout tour noté part, même si l'exercice n'a pas été fini : c'est ce qui a vraiment été fait.
-  const charges = Object.values(brouillon.charges).filter((c) => c.series.length > 0);
-  const [fin] = useState(() => new Date()); // « Terminer » : la fin de la séance
-  const duree = dureeMesuree(brouillon.commenceLe, fin);
-  const [reponses, setReponses] = useState<Reponses>({});
-  const [envoi, setEnvoi] = useState(false);
-  const [erreur, setErreur] = useState(false);
-  const complet = reponsesCompletes(reponses) && !envoi;
+  const reduit = useMouvementReduit();
+  const { moi } = useEtat();
+  const { autres } = useEquipe();
+  const { seance, cle, brouillon } = useSeanceEnCours(id);
+  const { valider, envoi, erreur, dureeMin } = useValider(seance, cle, brouillon);
+  // Un exercice arrêté pour une douleur (#91) : le détail est déjà ouvert, « Douleur ou gêne » déjà coché.
+  const [souci, setSouci] = useState(brouillon.douleurs.length > 0);
+  const [problemes, setProblemes] = useState<readonly Probleme[]>(brouillon.douleurs.length > 0 ? ['gene'] : []);
+  const [bas, setBas] = useState(0); // hauteur du bloc de texte et de boutons, mesurée
+  const [monte] = useState(() => new Animated.Value(0));
 
-  const repondre = (changement: Partial<Reponses>) => setReponses((avant) => ({ ...avant, ...changement }));
+  useEffect(() => {
+    if (!bas) return;
+    Animated.timing(monte, { toValue: 1, duration: reduit ? 200 : 900, delay: reduit ? 0 : 120, easing: COURBE_RN, useNativeDriver: true }).start();
+  }, [monte, reduit, bas]);
 
-  // La séance est d'abord écrite sur l'iPhone (une fraction de seconde), puis envoyée au casier
-  // en arrière-plan. Si l'iPhone n'arrive pas à l'écrire, on le dit au lieu de faire semblant.
-  const valider = async () => {
-    if (!seance || envoi) return;
-    const validation = versValidation(seance.id, reponses, new Date());
-    if (!validation) return;
-    setEnvoi(true);
-    setErreur(false);
-    try {
-      await ajouterValidation(validation, { ...pourLaVitrine(seance), dureeMin: duree ?? undefined, charges });
-    } catch (probleme) {
-      console.warn(`Séance non enregistrée sur l'iPhone : ${probleme instanceof Error ? probleme.message : String(probleme)}`);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      setErreur(true);
-      setEnvoi(false);
-      return;
-    }
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    if (cle) await oublierBrouillon(cle).catch((e: unknown) => console.warn(`Brouillon non effacé : ${String(e)}`));
-    router.dismissTo('/aujourdhui');
+  const nombre = nombreFaits(brouillon);
+  // Arrêtée pour une douleur avant d'avoir rien fini : ni « BRAVO » ni « bouclée ».
+  const arretee = nombre === 0 && brouillon.douleurs.length > 0;
+  const statue = STATUES_FIN[moi?.sexe ?? 'homme'];
+  const haut = Math.max(marges.top, 14) + 2;
+  // La statue tient entre le haut de l'écran et le texte ; le mot passe derrière ses épaules.
+  const hauteur = Math.max(0, h - bas - haut - 6);
+  const tailleMot = Math.min(150, w * 0.29); // d'un bord à l'autre
+  const complet = !envoi && (!souci || problemes.length > 0);
+
+  const repondre = async (ressenti: Ressenti) => {
+    if (await valider(souci ? { faite: true, ressenti, bienPassee: false, problemes } : { faite: true, ressenti, bienPassee: true })) dire(arretee ? 'Bien fait de t’écouter' : 'Bien joué. Repose-toi.');
   };
 
   return (
-    <View style={[styles.feuille, { paddingBottom: marges.bottom + 16 }]}>
-      <Text style={[styleTitre(28), { color: THEME.texte }]}>Fin de séance</Text>
-      <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 4 }]}>
-        {[
-          seance?.titre ?? 'Séance introuvable',
-          duree ? `${duree} min` : undefined,
-          charges.length > 0 ? `${charges.length} exercice${charges.length > 1 ? 's' : ''} noté${charges.length > 1 ? 's' : ''}` : undefined,
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </Text>
-
-      <Question titre="Tu l’as faite ?">
-        <Choix options={OUI_NON} valeur={reponses.faite} onChoisir={(faite) => repondre({ faite })} />
-      </Question>
-
-      {reponses.faite === false && (
-        <Question titre="Pourquoi ?" note="Reste privé, même pour l’autre profil.">
-          <Choix options={RAISONS} valeur={reponses.raison} onChoisir={(raison) => repondre({ raison })} />
-        </Question>
+    <View style={styles.page}>
+      <StatusBar style="dark" />
+      <Animated.View
+        style={[StyleSheet.absoluteFill, { backgroundColor: MENTHE, opacity: reduit ? monte : 1, transform: [{ translateY: reduit ? 0 : monte.interpolate({ inputRange: [0, 1], outputRange: [h, 0] }) }] }]}
+      />
+      {hauteur > 160 && (
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: monte.interpolate({ inputRange: [0, 0.45, 1], outputRange: [0, 0, 1] }) }]} pointerEvents="none">
+          <Text allowFontScaling={false} numberOfLines={1} ellipsizeMode="clip" style={[styleTitre(tailleMot), styles.mot, { top: haut + hauteur * 0.16, letterSpacing: -0.04 * tailleMot, paddingRight: 0.04 * tailleMot }]} accessibilityElementsHidden>{arretee ? 'REPOS' : 'BRAVO'}</Text>
+          <View style={[styles.socle, { top: haut + hauteur - 6 }]} />
+          <Image source={statue.source} style={{ position: 'absolute', top: haut, height: hauteur, width: hauteur * statue.ratio, left: (w - hauteur * statue.ratio) / 2 }} />
+        </Animated.View>
       )}
 
-      {reponses.faite === true && (
-        <Question titre="Ressenti">
-          <Choix options={RESSENTIS} valeur={reponses.ressenti} onChoisir={(ressenti) => repondre({ ressenti })} />
-        </Question>
-      )}
-
-      {reponses.faite === true && (
-        <Question titre="Bien passée ?">
-          <Choix options={OUI_NON} valeur={reponses.bienPassee} onChoisir={(bienPassee) => repondre({ bienPassee })} />
-        </Question>
-      )}
-
-      {reponses.faite === true && reponses.bienPassee === false && (
-        <Question titre="Qu’est-ce qui n’a pas été ?" note="Plusieurs choix possibles. Reste privé.">
-          <ChoixMultiple
-            options={PROBLEMES}
-            valeurs={reponses.problemes ?? []}
-            onBasculer={(probleme) => repondre({ problemes: basculerProbleme(reponses.problemes, probleme) })}
-          />
-        </Question>
-      )}
-
-      <Animated.View layout={GLISSEMENT}>
-        <Touchable
-          libelle="Valider la séance"
-          desactive={!complet}
-          onPress={valider}
-          style={[styles.bouton, { backgroundColor: THEME.accent, opacity: complet ? 1 : 0.35 }]}
-        >
-          <Text style={[styleTexte(17, true), { color: THEME.surAccent }]}>Valider</Text>
+      <View style={[styles.croix, { top: haut }]}>
+        <Touchable libelle="Revenir à la séance" onPress={() => revenir(`/seance/${id}`)} style={styles.rond}>
+          <Icone nom="x" couleur={JOUR.texte} epaisseur={2.2} />
         </Touchable>
-        {erreur && (
-          <Text style={[styleTexte(14, true), { color: THEME.texte, marginTop: 10, textAlign: 'center' }]}>
-            Pas réussi à l’enregistrer sur l’iPhone. Réessaie.
-          </Text>
+      </View>
+
+      <View style={[styles.bas, { paddingBottom: Math.max(marges.bottom, 14) }]} onLayout={(e) => setBas(Math.round(e.nativeEvent.layout.height))}>
+        <Text accessibilityRole="header" style={[styleTitre(40), styles.centre]}>{arretee ? 'On s’arrête là' : 'Séance bouclée'}</Text>
+        <Text style={[styleTexte(16), styles.centre, { marginTop: 5 }]}>
+          {[dureeMin && `${dureeMin} min`, nombre > 0 && `${nombre} exercice${nombre > 1 ? 's' : ''}`, autres.length > 0 && `${autres.length > 1 ? 'l’équipe' : autres[0].prenom} le verra`].filter(Boolean).join(' · ') || seance?.titre}
+        </Text>
+
+        {souci && (
+          <View style={{ marginTop: 18 }}>
+            <Text style={[styleTexte(16, true), styles.centre]}>Qu’est-ce qui n’a pas été ?</Text>
+            <Text style={[styleTexte(14), styles.centre]}>Plusieurs choix possibles. Ça reste privé.</Text>
+            <View style={styles.problemes}>
+              {PROBLEMES.map((p) => {
+                const choisi = problemes.includes(p.valeur);
+                return (
+                  <Touchable key={p.valeur} libelle={p.libelle} choisi={choisi} onPress={() => setProblemes((avant) => basculerProbleme(avant, p.valeur))} style={[styles.probleme, choisi && { backgroundColor: JOUR.accent }]}>
+                    <Text style={[styleTexte(15, true), { color: choisi ? JOUR.surAccent : JOUR.texte }]}>{p.libelle}</Text>
+                  </Touchable>
+                );
+              })}
+            </View>
+          </View>
         )}
-      </Animated.View>
-    </View>
-  );
-}
 
-function Question({ titre, note, children }: { titre: string; note?: string; children: ReactNode }) {
-  return (
-    <Animated.View
-      layout={GLISSEMENT}
-      entering={FadeIn.duration(DUREE.normale).easing(COURBE)}
-      exiting={FadeOut.duration(DUREE.rapide)}
-      style={styles.question}
-    >
-      <Text style={[styleTexte(15, true), { color: THEME.texte }]}>{titre}</Text>
-      {note && <Text style={[styleTexte(13), { color: THEME.texteDoux }]}>{note}</Text>}
-      <View style={{ marginTop: 10 }}>{children}</View>
-    </Animated.View>
-  );
-}
-
-function ChoixMultiple<T>({ options, valeurs, onBasculer }: { options: Option<T>[]; valeurs: readonly T[]; onBasculer: (valeur: T) => void }) {
-  return (
-    <View style={styles.choixMultiple}>
-      {options.map((option) => {
-        const choisi = valeurs.includes(option.valeur);
-        return (
-          <Touchable
-            key={option.libelle}
-            libelle={option.libelle}
-            onPress={() => onBasculer(option.valeur)}
-            style={[styles.etiquette, { borderColor: choisi ? THEME.accent : 'rgba(12,13,16,0.14)', backgroundColor: choisi ? THEME.accent : 'transparent' }]}
-          >
-            <Text style={[styleTexte(15, true), { color: choisi ? THEME.surAccent : THEME.texte }]}>{option.libelle}</Text>
-          </Touchable>
-        );
-      })}
+        <Text style={[styleTexte(16, true), styles.centre, { marginTop: 18, marginBottom: 10 }]}>C’était comment ?</Text>
+        <View style={styles.reponses}>
+          {RESSENTIS.map((r) => (
+            <Touchable key={r.valeur} libelle={`${r.libelle}, enregistrer la séance`} desactive={!complet} onPress={() => void repondre(r.valeur)} style={[styles.reponse, !complet && { opacity: 0.45 }]}>
+              <Text style={[styleTexte(18, true), { color: JOUR.texte }]}>{r.libelle}</Text>
+            </Touchable>
+          ))}
+        </View>
+        {erreur && <Text accessibilityLiveRegion="polite" style={[styleTexte(15, true), styles.centre, { marginTop: 10 }]}>Pas réussi à l’enregistrer sur l’iPhone. Réessaie.</Text>}
+        <Touchable libelle={souci ? 'Finalement, tout allait bien' : 'Quelque chose n’a pas été'} onPress={() => setSouci(!souci)} style={styles.lien}>
+          <Text style={[styleTexte(15, true), { color: JOUR.texte }]}>{souci ? 'Finalement, tout allait bien' : 'Quelque chose n’a pas été'}</Text>
+        </Touchable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  feuille: { paddingHorizontal: 24, paddingTop: 28 },
-  question: { marginTop: 22 },
-  choixMultiple: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  etiquette: { height: 44, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  bouton: { height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginTop: 28 },
+  page: { flex: 1, overflow: 'hidden', backgroundColor: JOUR.fond },
+  mot: { position: 'absolute', left: 0, right: 0, textAlign: 'center', color: JOUR.texte },
+  socle: { position: 'absolute', alignSelf: 'center', width: 120, height: 0, boxShadow: '0 0 18px 9px rgba(12,60,34,0.22)' },
+  croix: { position: 'absolute', right: 16 },
+  rond: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: JOUR.champ },
+  bas: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16 },
+  centre: { textAlign: 'center', color: JOUR.texte },
+  problemes: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 12 },
+  probleme: { height: 44, paddingHorizontal: 16, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.7)' },
+  reponses: { flexDirection: 'row', gap: 8 },
+  reponse: { flex: 1, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: JOUR.carte },
+  lien: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
 });

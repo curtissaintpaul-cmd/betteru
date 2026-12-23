@@ -1,13 +1,10 @@
-// Feuille « Déplacer » un open gym (PRD, section 8 ; choix de Curtis, 29/11), ouverte depuis
-// l'onglet Semaine. Les 7 jours de SA semaine : ceux qui respectent les règles de la préparation
-// se touchent, les autres disent pourquoi. Revenir au jour prévu est un choix comme un autre.
-// Rangé sur l'iPhone d'abord, puis envoyé au casier ; la préparation du dimanche en tient compte.
-// Rien n'est inscrit dans l'agenda (ça viendra avec la case « open gym proposé, validé, inscrit »).
+// Déplacer un open gym sans le porter au doigt (bouton « Déplacer » de la séance) : les 7 jours de sa semaine, ceux qui
+// respectent les règles de la préparation en menthe, les autres avec la raison. Revenir au jour prévu est un choix comme
+// un autre. Rangé sur l'iPhone d'abord, puis envoyé au casier ; la préparation du dimanche en tient compte.
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { styleTexte, styleTitre } from '../apparence/polices';
 import { THEME } from '../apparence/themes';
@@ -16,73 +13,56 @@ import { useEtat } from '../donnees/etat';
 import { useProgramme } from '../donnees/programme';
 import { deplacable, jourEnClair, joursPossibles } from '../regles/programme';
 import { jourLocal } from '../regles/validation';
-import { Icone } from '../ui/Icone';
-import { Touchable } from '../ui/Touchable';
+import { CarteJour } from '../ui/CarteJour';
+import { dire } from '../ui/MotBref';
 
-const BORDURE = 'rgba(12,13,16,0.14)';
+const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 export default function FeuilleDeplacer() {
-  const marges = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { programme, deplacer } = useProgramme();
   const { exercices } = useBibliotheque();
-  const { validations } = useEtat();
+  const { moi, validations } = useEtat();
   const [envoi, setEnvoi] = useState(false);
   const aujourdhui = jourLocal(new Date());
 
   const seance = programme?.seances.find((s) => s.id === id);
-  const fermer = () => (router.canGoBack() ? router.back() : router.replace('/semaine'));
-
-  if (!programme || !seance || !deplacable(seance, validations, aujourdhui)) {
+  if (!programme || !moi || !seance || !deplacable(seance, validations, aujourdhui)) {
     return (
-      <View style={[styles.feuille, { paddingBottom: marges.bottom + 16 }]}>
+      <View style={styles.feuille}>
         <Text style={[styleTitre(28), { color: THEME.texte }]}>Déplacer</Text>
-        <Text style={[styleTexte(16), { color: THEME.texte, marginTop: 10 }]}>
-          Cet open gym ne se déplace plus : il est passé ou déjà validé.
-        </Text>
+        <Text style={[styleTexte(16), { color: THEME.texte, marginTop: 10 }]}>Cet open gym ne se déplace plus : il est passé ou déjà validé.</Text>
       </View>
     );
   }
 
-  const jours = joursPossibles(programme, seance.id, aujourdhui, exercices);
   const prevu = seance.deplaceDe ?? seance.jour;
-
   const choisir = async (jour: string) => {
     if (envoi) return;
     setEnvoi(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await deplacer(seance.id, jour);
-    fermer();
+    if (router.canGoBack()) router.back();
+    else router.replace('/semaine');
+    dire(`Séance posée ${jourEnClair(jour, aujourdhui).split(' ')[0].toLowerCase()}`);
   };
 
   return (
-    <View style={[styles.feuille, { paddingBottom: marges.bottom + 16 }]}>
-      <Text style={[styleTitre(28), { color: THEME.texte }]}>Déplacer {seance.titre}</Text>
-      <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 6 }]}>
-        Un autre jour de la même semaine, qui garde un jour de repos et les règles de ton programme.
-      </Text>
-
-      <View style={{ marginTop: 14 }}>
-        {jours.map((j, i) => {
-          const titre = jourEnClair(j.jour, aujourdhui);
-          const sousTitre = j.actuel ? 'Jour actuel' : !j.possible ? j.raison : j.jour === prevu ? 'Jour prévu par le programme' : null;
-          const contenu = (
-            <View style={[styles.jour, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: BORDURE }, { opacity: j.possible ? 1 : 0.45 }]}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styleTexte(17, j.actuel), { color: THEME.texte }]}>{titre.charAt(0).toUpperCase() + titre.slice(1)}</Text>
-                {sousTitre ? <Text style={[styleTexte(13), { color: THEME.texteDoux, marginTop: 2 }]}>{sousTitre}</Text> : null}
-              </View>
-              {j.actuel ? <Icone nom="check" couleur={THEME.texte} taille={20} epaisseur={2.2} /> : j.possible ? <Icone nom="chevron-right" couleur={THEME.texteDoux} taille={18} /> : null}
-            </View>
-          );
-          return j.possible && !j.actuel ? (
-            <Touchable key={j.jour} libelle={`Déplacer à ${titre}`} onPress={() => void choisir(j.jour)}>
-              {contenu}
-            </Touchable>
+    <View style={styles.feuille}>
+      <Text accessibilityRole="header" style={[styleTitre(30), { color: THEME.texte }]}>Pose-la où ?</Text>
+      <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 4, marginBottom: 14 }]}>{seance.titre}</Text>
+      <View style={{ gap: 8 }}>
+        {joursPossibles(programme, seance.id, aujourdhui, exercices).map((j) => {
+          const date = majuscule(jourEnClair(j.jour, null).split(' ').slice(0, 2).join(' ')).replace(/^(...)\S*/, '$1.');
+          return j.actuel ? (
+            <CarteJour key={j.jour} sexe={moi.sexe} jour={{ cle: j.jour, date, titre: 'Elle est ici', detail: null, decor: null }} />
           ) : (
-            <View key={j.jour} accessibilityLabel={`${titre} : ${sousTitre ?? ''}`}>
-              {contenu}
-            </View>
+            <CarteJour
+              key={j.jour}
+              sexe={moi.sexe}
+              jour={{ cle: j.jour, date, titre: 'Pas possible', detail: null, decor: null, onPress: j.possible ? () => void choisir(j.jour) : undefined }}
+              accueil={{ possible: j.possible, raison: j.possible && j.jour === prevu ? 'Le jour prévu par le programme' : j.raison }}
+            />
           );
         })}
       </View>
@@ -90,7 +70,4 @@ export default function FeuilleDeplacer() {
   );
 }
 
-const styles = StyleSheet.create({
-  feuille: { paddingHorizontal: 24, paddingTop: 28 },
-  jour: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10 },
-});
+const styles = StyleSheet.create({ feuille: { paddingHorizontal: 16, paddingTop: 30, paddingBottom: 20, backgroundColor: THEME.fond } });

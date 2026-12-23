@@ -3,19 +3,26 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  avancement,
+  allureAuKm,
+  barresDeSortie,
   compteARebours,
   controlerSorties,
   courseDuJour,
   datesEnClair,
   distanceEnClair,
+  jourCouru,
   joursAvant,
+  lireTemps,
+  motDeSortie,
   objectifDuCasier,
   objectifsAVenir,
   objectifValide,
   resumeSortie,
   rythmeEnClair,
+  semainePreparation,
   sortieValide,
+  tempsEnClair,
+  tempsVise,
 } from '../../src/regles/course.ts';
 
 const rythme = (zone, allure = '6:00-6:20', pulsations = '150-160') => ({ zone, allure, pulsations });
@@ -73,20 +80,44 @@ test('objectifs : validés, ramenés du casier, triés, passés écartés', () =
   assert.deepEqual(objectifsAVenir(liste, '2027-06-12').map((o) => o.id), ['b']);
 });
 
-test('compte à rebours et anneau de préparation', () => {
+test('compte à rebours', () => {
   const o = objectif();
   assert.equal(joursAvant(o, '2026-12-01'), 71);
   assert.equal(compteARebours(o, '2026-12-01'), 'Dans 71 jours');
   assert.equal(compteARebours(o, '2027-02-09'), 'Demain');
   assert.equal(compteARebours(o, '2027-02-10'), 'Aujourd’hui');
   assert.equal(compteARebours(objectif({ du: '2027-06-11', au: '2027-06-13' }), '2027-06-12'), 'Ces jours-ci');
+});
 
-  assert.equal(avancement(o, '2026-12-01'), 0);
-  assert.equal(avancement(o, '2027-02-10'), 1);
-  assert.equal(avancement(o, '2027-03-01'), 1);
-  assert.equal(avancement(o, '2026-11-01'), 0);
-  assert.ok(Math.abs(avancement(objectif({ depuis: '2027-02-01' }), '2027-02-04') - 3 / 9) < 1e-9);
-  assert.equal(avancement(objectif({ depuis: null }), '2027-01-01'), null);
+test('semaine de préparation : où on en est', () => {
+  const o = objectif(); // du 1er décembre au 10 février : 71 jours, 11 semaines
+  assert.deepEqual(semainePreparation(o, '2026-12-01'), { semaine: 1, total: 11, part: 0 });
+  assert.deepEqual(semainePreparation(o, '2026-12-22'), { semaine: 4, total: 11, part: 0 });
+  assert.equal(semainePreparation(o, '2026-11-01').semaine, 1);
+  assert.deepEqual(semainePreparation(o, '2027-03-15'), { semaine: 11, total: 11, part: 1 });
+  assert.equal(semainePreparation(objectif({ depuis: null }), '2027-01-01'), null);
+});
+
+test('temps visé : lu dans le but, avec son allure, jamais un faux chiffre', () => {
+  const lire = (but, distance_km = 21.1) => tempsVise({ but, distance_km });
+  assert.deepEqual(lire('1h50 à 1h55, avec mon père'), { temps: '1h55', allure: '5:27' });
+  assert.deepEqual(lire('Finir en 1 h 55'), { temps: '1h55', allure: '5:27' });
+  assert.deepEqual(lire('sous 45 min', 10), { temps: '45 min', allure: '4:30' });
+  assert.equal(lire('Finir'), null);
+  assert.equal(lire(null), null);
+  assert.equal(lire('1h55', null), null);
+  assert.equal(lire('départ à 9h15'), null); // 9h15 sur un semi : ce n'est pas un temps visé
+});
+
+test('le grand mot et les barres d’une sortie', () => {
+  assert.equal(motDeSortie({ sortie: sortie(), titre: 'x', duree_min: null }), '9  KM');
+  assert.equal(motDeSortie({ sortie: null, titre: '5 km chronométré', duree_min: null }), '5  KM');
+  assert.equal(motDeSortie({ sortie: null, titre: 'Footing', duree_min: 40 }), '40  MIN');
+  assert.equal(motDeSortie({ sortie: null, titre: 'Footing', duree_min: null }), 'GO');
+  assert.deepEqual(barresDeSortie(sortie().blocs), [{ minutes: 20, fort: false }, { minutes: 24, fort: true }]);
+  const bloc = (titre, duree = null, zone = 'Facile') => ({ titre, duree, repos: null, rythme: { zone, allure: null, pulsations: null } });
+  assert.deepEqual(barresDeSortie([bloc('Sortie longue', '60 min')]), [{ minutes: 60, fort: true }]); // une seule allure : rien à comparer
+  assert.deepEqual(barresDeSortie([bloc('Échauffement', '10 min'), bloc('5 km', null, 'À fond'), bloc('Lignes droites')]).map((b) => b.minutes), [10, 30, 20]);
 });
 
 test('dates et distances en clair', () => {
@@ -113,4 +144,20 @@ test('résumé d’une sortie dans la semaine, et sortie du jour', () => {
   ];
   assert.equal(courseDuJour(seances, '2026-12-01')?.id, 'c');
   assert.equal(courseDuJour(seances, '2026-12-02'), undefined);
+});
+
+test('noter une course : temps tapé, allure, jour où elle compte', () => {
+  assert.equal(lireTemps('', ''), undefined);
+  assert.equal(lireTemps('', '46'), 46);
+  assert.equal(lireTemps('1', '05'), 65);
+  assert.equal(lireTemps('1', ''), 60);
+  assert.equal(lireTemps('0', '0'), null);
+  assert.equal(lireTemps('11', ''), null); // la base s'arrête à 10 h
+  assert.equal(lireTemps('', '4,5'), null);
+  assert.equal(allureAuKm(8.2, 46), '5:37');
+  assert.equal(allureAuKm(100, 10), null);
+  assert.equal(tempsEnClair(46), '46 min');
+  assert.equal(tempsEnClair(65), '1h05');
+  assert.equal(jourCouru('2026-12-20', '2026-12-23'), '2026-12-20'); // notée après coup : le jour du plan
+  assert.equal(jourCouru('2026-12-24', '2026-12-23'), '2026-12-23'); // courue en avance : aujourd'hui
 });

@@ -1,11 +1,14 @@
-// Accueil façon Netflix (PRD, section 10) : la photo en haut, les deux profils sur une vitre
-// dépolie en bas. Toucher le profil connecté sur cet iPhone ouvre Aujourd'hui, en fondu ; toucher
+// L'entrée de l'app. Chacun a son téléphone : elle s'ouvre directement sur le profil de cet iPhone. Seul celui de
+// Curtis montre le choix entre les deux profils (son côté « développeur », choix du 23/12). « J'ai déjà un compte »
+// (/?connexion=1) demande ici le prénom et le code.
+//
+// Accueil façon Netflix (PRD, section 10) : la photo en haut, une vitre dépolie en bas. Toucher le profil connecté sur cet iPhone ouvre Aujourd'hui, en fondu ; toucher
 // un autre profil transforme la vitre en demande de code (voir ui/PanneauCode.tsx).
 //
 // La photo est affichée sur toute la largeur de l'écran, sans être agrandie : on la voit en
 // entier. Son bas se fond dans une version floutée d'elle-même, qui remplit le reste de l'écran.
 import { BlurView } from 'expo-blur';
-import { router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -14,12 +17,13 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { AVATARS, useFond, type Profil } from '../apparence/images';
 import { styleTexte, styleTitre } from '../apparence/polices';
-import { THEME } from '../apparence/themes';
+import { THEME, useNuit } from '../apparence/themes';
 import { useEtat } from '../donnees/etat';
 import { ContourIrise } from '../ui/ContourIrise';
 import { Masque } from '../ui/Masque';
 import { arrivee } from '../ui/mouvement';
 import { PanneauCode } from '../ui/PanneauCode';
+import { Retrouver } from '../ui/Retrouver';
 import { Touchable } from '../ui/Touchable';
 
 const RAYON_VITRE = 36;
@@ -29,9 +33,16 @@ export default function Accueil() {
   const marges = useSafeAreaInsets();
   const ecran = useWindowDimensions();
   const fond = useFond();
-  const { pret, profil: connecte } = useEtat();
+  const { pret, profil: connecte, compte, moi, deuxProfils } = useEtat();
+  const { connexion } = useLocalSearchParams<{ connexion?: string }>();
   const [choisi, setChoisi] = useState<Profil | null>(null);
+  const nuit = useNuit();
   const hauteurAffichee = Math.round(ecran.width * fond.proportion);
+
+  // Personne de connecté → le parcours d'accueil ; un proche → son accueil s'il n'est pas fini, sinon Aujourd'hui.
+  if (pret && !compte && connexion !== '1') return <Redirect href="/bienvenue" />;
+  if (pret && connecte && deuxProfils !== true) return deuxProfils === null ? null : <Redirect href="/aujourdhui" />;
+  if (pret && compte && !connecte) return moi ? <Redirect href={moi.accueilFini ? '/aujourdhui' : '/bienvenue'} /> : null;
 
   const entrer = () => router.replace('/aujourdhui');
   const ouvrir = (profil: Profil) => {
@@ -68,12 +79,14 @@ export default function Accueil() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={[styles.vitre, FORME_VITRE, { paddingBottom: marges.bottom + 40 }]}>
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, FORME_VITRE, styles.coupe]}>
-            <BlurView intensity={40} tint="systemUltraThinMaterialLight" style={StyleSheet.absoluteFill} />
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: THEME.voile, opacity: 0.62 }]} />
+            <BlurView intensity={40} tint={nuit ? 'systemUltraThinMaterialDark' : 'systemUltraThinMaterialLight'} style={StyleSheet.absoluteFill} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: THEME.voile, opacity: 0.8 }]} />
           </View>
-          <ContourIrise variante="reflet" forme={FORME_VITRE} bordBas={false} suitLeDefilement={false} />
+          <ContourIrise forme={FORME_VITRE} bordBas={false} />
 
-          {choisi ? (
+          {pret && !compte ? (
+            <Retrouver onEntre={entrer} onInvitation={() => router.replace('/bienvenue')} />
+          ) : choisi ? (
             <PanneauCode key={choisi} profil={choisi} onEntre={entrer} onAnnuler={() => setChoisi(null)} />
           ) : (
             <>

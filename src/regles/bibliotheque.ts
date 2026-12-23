@@ -86,6 +86,11 @@ export function pourUnProfilPrudent(exercice: Pick<Exercice, 'vigilance'>): Pour
   return 'jamais proposé';
 }
 
+// Le casier écrit « KB » ; à l'écran, le mot entier.
+export function kettlebellEnEntier<T>(contenu: T): T {
+  return JSON.parse(JSON.stringify(contenu).replace(/\bdeux KB\b/g, 'deux kettlebells').replace(/\bKB\b/g, 'kettlebell')) as T;
+}
+
 // Recherche sans tenir compte des accents ni des majuscules, dans le nom et le numéro.
 export function normaliser(texte: string): string {
   return texte
@@ -98,7 +103,7 @@ export function normaliser(texte: string): string {
 }
 
 export function chercher<E extends Pick<Exercice, 'nom' | 'numero'>>(exercices: readonly E[], saisie: string): E[] {
-  const mots = normaliser(saisie).split(' ').filter(Boolean);
+  const mots = normaliser(saisie).split(' ').filter(Boolean).map((mot) => (mot === 'kb' ? 'kettlebell' : mot));
   if (mots.length === 0) return [...exercices];
   return exercices.filter((exercice) => {
     const cible = `${normaliser(exercice.nom)} ${exercice.numero}`;
@@ -123,6 +128,24 @@ export function libelleSource(source: string): string {
   if (source === 'bibliothèque') return 'Bibliothèque';
   if (source === 'inconnu') return 'Inconnu';
   return source;
+}
+
+// D'où vient chaque conseil d'une fiche, une ligne par source : « Séance T10 », « étapes 1, 2, 4 · muscles ».
+export function sourcesFiche(fiche: Fiche): { source: string; pour: string }[] {
+  const parSource = new Map<string, string[]>();
+  const noter = (source: string, quoi: string) => parSource.set(libelleSource(source), [...(parSource.get(libelleSource(source)) ?? []), quoi]);
+  const numeros = (consignes: Consigne[], nom: string) => {
+    for (const source of new Set(consignes.map((c) => c.source))) {
+      const n = consignes.flatMap((c, i) => (c.source === source ? [i + 1] : []));
+      noter(source, `${nom}${n.length > 1 ? 's' : ''} ${n.join(', ')}`);
+    }
+  };
+  noter(fiche.objectif.source, 'objectif');
+  numeros(fiche.etapes, 'étape');
+  numeros(fiche.points_cles, 'conseil');
+  noter(fiche.muscles.source, 'muscles');
+  noter(fiche.materiel.source, 'matériel');
+  return [...parSource].map(([source, quoi]) => ({ source, pour: quoi.join(' · ') }));
 }
 
 // Garde-fou à la lecture : une ligne du casier mal formée est écartée plutôt que d'afficher n'importe quoi.

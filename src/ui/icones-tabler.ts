@@ -361,6 +361,26 @@ export const ICONES = {
       }
     ]
   ],
+  "alert-circle": [
+    [
+      "path",
+      {
+        "d": "M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M12 8v4"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M12 16h.01"
+      }
+    ]
+  ],
   "alert-triangle": [
     [
       "path",
@@ -527,6 +547,14 @@ export const ICONES = {
       }
     ]
   ],
+  "message-circle": [
+    [
+      "path",
+      {
+        "d": "M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1"
+      }
+    ]
+  ],
   "eye": [
     [
       "path",
@@ -568,7 +596,61 @@ export const ICONES = {
         "d": "M5 21v-7"
       }
     ]
-  ]
+  ],
+  "chevron-down": [
+    [
+      "path",
+      {
+        "d": "M6 9l6 6l6 -6"
+      }
+    ]
+  ],
+  "user-plus": [
+    [
+      "path",
+      {
+        "d": "M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M16 19h6"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M19 16v6"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M6 21v-2a4 4 0 0 1 4 -4h4"
+      }
+    ]
+  ],
+  "share-2": [
+    [
+      "path",
+      {
+        "d": "M8 9h-1a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-8a2 2 0 0 0 -2 -2h-1"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M12 14v-11"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M9 6l3 -3l3 3"
+      }
+    ]
+  ],
 } as const satisfies Record<string, readonly ElementIcone[]>;
 
 export type NomIcone = keyof typeof ICONES;

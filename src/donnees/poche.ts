@@ -9,7 +9,7 @@ import { Platform } from 'react-native';
 import { chargesLues } from '../regles/charges';
 import { formeValide, type FormeDuJour } from '../regles/forme';
 import type { Enregistrement } from '../regles/partage';
-import type { Activite, Encouragement } from '../regles/duo';
+import type { Encouragement } from '../regles/equipe';
 import type { Deplacement } from '../regles/programme';
 import type { Probleme, RaisonNonFaite, Ressenti } from '../regles/validation';
 
@@ -28,6 +28,8 @@ type Ligne = {
   type: string | null;
   duree_min: number | null;
   charges: string | null;
+  distance_km: number | null;
+  notes: string | null;
   seance_envoyee: number;
   duo_envoye: number;
 };
@@ -50,7 +52,9 @@ CREATE TABLE IF NOT EXISTS validations (
   charges         TEXT NOT NULL DEFAULT '[]', -- JSON : charges notées pendant la séance
   seance_envoyee  INTEGER NOT NULL DEFAULT 0,
   duo_envoye      INTEGER NOT NULL DEFAULT 0,
-  derniere_erreur TEXT
+  derniere_erreur TEXT,
+  distance_km     REAL,
+  notes           TEXT
 );
 CREATE INDEX IF NOT EXISTS validations_proprietaire ON validations (proprietaire, jour);
 -- Dernière bibliothèque reçue du casier, par profil (ce que la base a accepté de lui envoyer).
@@ -92,7 +96,7 @@ CREATE TABLE IF NOT EXISTS deplacements (
   envoye       INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS deplacements_proprietaire ON deplacements (proprietaire, note_le);
--- Encouragements du Duo (envoyés depuis cet iPhone, et reçus) : « envoye » = arrivé au casier.
+-- Mots de l'équipe (envoyés depuis cet iPhone, et reçus) : « envoye » = arrivé au casier.
 CREATE TABLE IF NOT EXISTS encouragements (
   id           TEXT PRIMARY KEY NOT NULL,
   proprietaire TEXT NOT NULL,                -- le compte connecté qui l'a rangé ici
@@ -103,12 +107,6 @@ CREATE TABLE IF NOT EXISTS encouragements (
   envoye       INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS encouragements_proprietaire ON encouragements (proprietaire, envoye_le);
--- Dernière vitrine Duo reçue (les deux profils), par compte connecté. Remplacée en entier.
-CREATE TABLE IF NOT EXISTS vitrine (
-  proprietaire TEXT PRIMARY KEY NOT NULL,
-  contenu      TEXT NOT NULL,                -- JSON : lignes de la vitrine
-  recue_le     TEXT NOT NULL
-);
 -- Dernier programme de 4 semaines reçu du casier, par profil. Remplacé en entier à chaque réception.
 CREATE TABLE IF NOT EXISTS programme (
   proprietaire TEXT PRIMARY KEY NOT NULL,
@@ -141,6 +139,9 @@ function base(): Promise<SQLite.SQLiteDatabase> {
     if (!colonnes.some((c) => c.name === 'charges')) {
       await db.execAsync("ALTER TABLE validations ADD COLUMN charges TEXT NOT NULL DEFAULT '[]'");
     }
+    // De même avant la distance et les notes (23/12).
+    if (!colonnes.some((c) => c.name === 'distance_km')) await db.execAsync('ALTER TABLE validations ADD COLUMN distance_km REAL');
+    if (!colonnes.some((c) => c.name === 'notes')) await db.execAsync('ALTER TABLE validations ADD COLUMN notes TEXT');
     return db;
   })().catch((erreur: unknown) => {
     ouverture = undefined; // on retentera à la prochaine demande
@@ -170,6 +171,8 @@ function depuisLigne(l: Ligne): EnAttente {
     type: l.type ?? undefined,
     dureeMin: l.duree_min ?? undefined,
     ...(charges.length > 0 ? { charges } : {}),
+    distanceKm: l.distance_km ?? undefined,
+    notes: l.notes ?? undefined,
     seanceEnvoyee: l.seance_envoyee === 1,
     duoEnvoye: l.duo_envoye === 1,
   };
@@ -181,8 +184,8 @@ export async function ranger(proprietaire: string, e: Enregistrement, dejaEnvoye
   const db = await base();
   await db.runAsync(
     `INSERT OR IGNORE INTO validations
-       (id, proprietaire, seance_id, jour, faite, raison, ressenti, bien_passee, problemes, notee_le, type, duree_min, charges, seance_envoyee, duo_envoye)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, proprietaire, seance_id, jour, faite, raison, ressenti, bien_passee, problemes, notee_le, type, duree_min, charges, distance_km, notes, seance_envoyee, duo_envoye)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     e.id,
     proprietaire,
     e.seanceId,
@@ -196,6 +199,8 @@ export async function ranger(proprietaire: string, e: Enregistrement, dejaEnvoye
     e.type ?? null,
     e.dureeMin ?? null,
     JSON.stringify(e.faite ? (e.charges ?? []) : []),
+    e.distanceKm ?? null,
+    e.notes ?? null,
     dejaEnvoyee ? 1 : 0,
     dejaEnvoyee ? 1 : 0,
   );
@@ -370,7 +375,7 @@ export async function cocherDeplacementEnvoye(id: string): Promise<void> {
   await db.runAsync('UPDATE deplacements SET envoye = 1 WHERE id = ?', id);
 }
 
-// ───────────── Duo : encouragements et vitrine ─────────────
+// ───────────── Équipe : les mots ─────────────
 
 type LigneEncouragement = { id: string; de: string; pour: string; texte: string; envoye_le: string; envoye: number };
 
@@ -404,23 +409,6 @@ export async function cocherEncouragementEnvoye(id: string): Promise<void> {
   await db.runAsync('UPDATE encouragements SET envoye = 1 WHERE id = ?', id);
 }
 
-export async function rangerVitrine(proprietaire: string, lignes: readonly Activite[]): Promise<void> {
-  const db = await base();
-  await db.runAsync('INSERT OR REPLACE INTO vitrine (proprietaire, contenu, recue_le) VALUES (?, ?, ?)', proprietaire, JSON.stringify(lignes), new Date().toISOString());
-}
-
-export async function lireVitrine(proprietaire: string): Promise<Activite[]> {
-  const db = await base();
-  const ligne = await db.getFirstAsync<{ contenu: string }>('SELECT contenu FROM vitrine WHERE proprietaire = ?', proprietaire);
-  if (!ligne) return [];
-  try {
-    const contenu = JSON.parse(ligne.contenu) as unknown;
-    return Array.isArray(contenu) ? (contenu as Activite[]) : [];
-  } catch {
-    return [];
-  }
-}
-
 // ───────────── Réglages de cet iPhone ─────────────
 
 export async function lireReglage(cle: string): Promise<string | null> {
@@ -432,4 +420,9 @@ export async function lireReglage(cle: string): Promise<string | null> {
 export async function rangerReglage(cle: string, valeur: string): Promise<void> {
   const db = await base();
   await db.runAsync('INSERT OR REPLACE INTO reglages (cle, valeur) VALUES (?, ?)', cle, valeur);
+}
+
+export async function effacerReglage(cle: string): Promise<void> {
+  const db = await base();
+  await db.runAsync('DELETE FROM reglages WHERE cle = ?', cle);
 }

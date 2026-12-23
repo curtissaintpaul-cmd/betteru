@@ -16,3 +16,9 @@ export function confirmer(titre: string, message: string, oui: string, non = 'An
     );
   });
 }
+
+// Une information, avec un seul bouton « OK ».
+export function prevenir(titre: string, message: string): void {
+  if (Platform.OS === 'web') globalThis.alert?.(`${titre}\n\n${message}`);
+  else Alert.alert(titre, message);
+}

@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  bilanRegularite,
+  bilanOpenGym,
   chercherMouvements,
   cleMouvement,
   historiqueLu,
+  departBattu,
   detailMouvement,
+  evolution,
   jourCourt,
   kgEnClair,
   mouvements,
@@ -16,7 +18,6 @@ import {
   regularite,
   regulariteFaitsSeulement,
   semaineEnClair,
-  serieCompleteEnClair,
 } from '../../src/regles/progres.ts';
 
 const prog = (id, du, prepareLe) => {
@@ -100,10 +101,12 @@ test('textes de la régularité', () => {
     { lundi: '2026-01-12', faits: 1, prevus: 2, enCours: false },
     { lundi: '2026-01-19', faits: 2, prevus: 2, enCours: true },
   ];
-  assert.equal(bilanRegularite(semaines), '3 open gym sur 4 en 2 semaines · 1 semaine complète');
-  assert.equal(bilanRegularite([semaines[1], semaines[2]]), '1 open gym sur 2 la semaine dernière');
-  assert.equal(bilanRegularite([{ ...semaines[1], faits: 0 }, { ...semaines[1], lundi: '2026-01-19', faits: 0 }]), '0 open gym sur 4 en 2 semaines');
-  assert.equal(bilanRegularite([semaines[2]]), null); // la semaine en cours seule : pas de bilan
+  // La semaine en cours ne compte que pour ce qui est fait : 2 + 1 finis, 2 de plus cette semaine.
+  assert.deepEqual(bilanOpenGym(semaines), { faits: 5, prevus: 6, depuis: '2026-01-05' });
+  assert.deepEqual(bilanOpenGym([semaines[1], { ...semaines[2], faits: 0 }]), { faits: 1, prevus: 2, depuis: '2026-01-12' });
+  assert.deepEqual(bilanOpenGym([{ ...semaines[2], faits: 1 }]), { faits: 1, prevus: 2, depuis: null }); // toute première semaine
+  assert.equal(bilanOpenGym([{ ...semaines[2], faits: 0, prevus: 0 }]), null);
+  assert.equal(bilanOpenGym([]), null);
 });
 
 // ───────────── Charges et records ─────────────
@@ -135,11 +138,22 @@ test('deux records : le plus lourd noté, et le plus lourd avec toutes les reps'
   assert.deepEqual(m.serieComplete, { kg: 10, jour: '2026-01-05' }); // à poids égal, la première fois
 });
 
-test('pas encore de série complète : on le dit, sans rien inventer', () => {
-  const [m] = mouvements([seance('s1', '2026-01-05', [charge(14, 'Soulevé', [serie(12, false)])])]);
-  assert.equal(m.serieComplete, null);
-  assert.equal(serieCompleteEnClair(m), 'Pas encore : toutes les reps à faire');
-  assert.equal(serieCompleteEnClair({ serieComplete: { kg: 12.5, jour: '2026-01-05' } }), '12,5 kg · 5 janv.');
+test('« tu portes plus lourd » : seulement si le record a dépassé le premier poids', () => {
+  const m = (poids) => mouvements(poids.map((kg, i) => seance(`s${i}`, `2026-01-0${i + 1}`, [charge(14, 'Soulevé', [serie(kg)])])))[0];
+  assert.deepEqual(departBattu(m([null, 10, 14, 12])), { kg: 10, jour: '2026-01-02' });
+  assert.equal(departBattu(m([10, 10])), null);
+  assert.equal(departBattu(m([12, 10])), null);
+  assert.equal(departBattu(m([null])), null);
+});
+
+test('d’une séance à l’autre, en clair', () => {
+  const p = (plusLourd, toutFait = true) => ({ plusLourd, toutFait });
+  const points = [p(10), p(12.5), p(12.5, false), p(10)];
+  assert.equal(evolution(points, 0), 'tu démarrais, toutes les répétitions');
+  assert.equal(evolution(points, 1), '2,5\u00a0kg de plus, toutes les répétitions');
+  assert.equal(evolution(points, 2), 'même poids, pas toutes les répétitions');
+  assert.equal(evolution(points, 3), '2,5\u00a0kg de moins, toutes les répétitions');
+  assert.equal(evolution([p(10)], 0), 'toutes les répétitions');
 });
 
 test('poids du corps seulement : pas de record, détail en clair', () => {

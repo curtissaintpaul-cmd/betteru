@@ -22,7 +22,7 @@ animation qui plantait, bouton « Valider » jamais grisé, adresse de démarrag
    `useNativeDriver is not supported`, `Polices non chargées : A network error occurred`
    (le serveur de fichiers de Snack interdit aux autres sites de lire la police ; pas sur iPhone).
 6. Seulement ensuite : `npm run publier` (qui relance `verifier`), puis contrôler que la version
-   publiée = celle du banc (télécharger `https://api.expo.dev/v2/snack/download/@nachoun/betteru`
+   publiée = celle du banc (télécharger `https://api.expo.dev/v2/snack/download/@nachoun/betteru-app`
    et comparer avec `snack.json`).
 
 ## Ce que le banc ne peut pas montrer (propre à l'iPhone)

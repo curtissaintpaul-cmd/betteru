@@ -4,14 +4,18 @@ import { test } from 'node:test';
 
 import {
   ajouterJours,
+  avecVariante,
   controlerProgramme,
+  enchainer,
   estJambesLourdes,
   exercicesVisibles,
+  joursAVenir,
   lundiDe,
   programmeEpuise,
   prochainOpenGym,
   recuperationDe,
   semainesDuProgramme,
+  variantePermise,
 } from '../../src/regles/programme.ts';
 
 const BIBLIO = [
@@ -232,4 +236,66 @@ test('récupération : une par semaine, au lundi, mobilité douce seulement', ()
   assert.equal(semainesDuProgramme(p)[0].jours[0].seances.length, 1);
   assert.equal(recuperationDe(p, '2026-12-03')?.id, 'recup-2026-11-30');
   assert.equal(recuperationDe(p, '2026-12-28'), undefined);
+});
+
+// #91 : une variante passe le même contrôle que l'exercice prévu, et n'est jamais plus risquée pour
+// un profil prudent (même règle que les programmes de base).
+const var_ = (numero, source = 'T01') => ({ numero, nom: `variante ${numero}`, volume: '3 × 8', source });
+const avec = (variantes) => programme((s) => (Object.assign(s[0].blocs[0].exercices[0], variantes), s)); // exercice n° 7, faible
+
+test('variantes : même contrôle de prudence que l\'exercice prévu', () => {
+  const dureForte = avec({ facile: var_(5), dure: var_(4) });
+  assert.ok(controlerProgramme(dureForte, MALAURIE).refus.some((m) => m.includes('variante dure') && m.includes('vigilance forte')));
+  assert.deepEqual(controlerProgramme(dureForte, CURTIS).refus, []);
+
+  const horsBiblio = avec({ dure: var_(null, 'T02') });
+  assert.ok(controlerProgramme(horsBiblio, CURTIS).refus.some((m) => m.includes('variante dure') && m.includes('ajout du coach')));
+
+  // n° 2 est « modérée », à la place du n° 7 « faible » : plus risquée.
+  const plusRisquee = avec({ dure: var_(2) });
+  assert.ok(controlerProgramme(plusRisquee, MALAURIE).refus.some((m) => m.includes('plus risquée')));
+  assert.deepEqual(controlerProgramme(plusRisquee, CURTIS).refus, []);
+
+  assert.deepEqual(controlerProgramme(avec({ facile: var_(5), dure: var_(3), }), MALAURIE).refus, []);
+  assert.deepEqual(controlerProgramme(avec({ facile: null, dure: null }), MALAURIE).refus, []);
+});
+
+test('variantes : seconde barrière et remplacement de l\'exercice', () => {
+  const vig = new Map(BIBLIO.map((e) => [e.numero, e.vigilance]));
+  const vigilanceDe = (n) => vig.get(n);
+  const e = { ...ex('a', 1), facile: var_(5), dure: var_(4) };
+  assert.equal(variantePermise(e, 'dure', true, vigilanceDe), undefined); // forte
+  assert.equal(variantePermise(e, 'facile', true, vigilanceDe)?.numero, 5);
+  assert.equal(variantePermise({ ...e, dure: var_(2) }, 'dure', true, vigilanceDe), undefined); // modérée pour faible
+  assert.equal(variantePermise({ ...ex('m', 2), dure: var_(1) }, 'dure', true, vigilanceDe)?.numero, 1); // faible pour modérée
+  assert.equal(variantePermise({ ...e, dure: var_(null, 'ajout du coach') }, 'dure', true, vigilanceDe), undefined);
+  assert.equal(variantePermise({ ...e, dure: var_(4) }, 'dure', false, vigilanceDe)?.numero, 4);
+  assert.equal(variantePermise(ex('b', 1), 'facile', false, vigilanceDe), undefined);
+
+  const dure = avecVariante(e, 'dure');
+  assert.equal(dure.id, 'a');
+  assert.equal(dure.numero, 4);
+  assert.equal(dure.volume, '3 × 8');
+  // Sans volume, la variante garde celui de l'exercice.
+  assert.equal(avecVariante({ ...e, facile: { numero: 5, nom: 'x', source: 'T01' } }, 'facile').volume, '3 × 10');
+  assert.equal(avecVariante(e, undefined), e);
+});
+
+test("les jours à venir : sept jours, sans la récupération hors calendrier ni les jours après la fin", () => {
+  const p = { du: '2026-12-21', au: '2027-01-17', seances: [recup('2026-12-21'), og('a', '2026-12-22', []), cours('2026-12-23')] };
+  const jours = joursAVenir(p, '2026-12-21');
+  assert.deepEqual(jours.map((j) => j.jour.slice(8)), ['21', '22', '23', '24', '25', '26', '27']);
+  assert.deepEqual(jours.map((j) => j.seances.length), [0, 1, 1, 0, 0, 0, 0]);
+  assert.equal(joursAVenir(p, '2027-01-16').length, 2);
+  assert.deepEqual(joursAVenir(p, '2027-01-18'), []);
+});
+
+test('un programme envoyé en avance ne coupe pas la semaine en cours', () => {
+  const s = (id, jour) => ({ id, jour, blocs: [] });
+  const ancien = { id: 'a', du: '2026-11-30', au: '2026-12-27', prepare_le: 'x', resume: '', seances: [s('passee', '2026-12-16'), s('mercredi', '2026-12-23'), s('dimanche', '2026-12-27'), s('doublon', '2026-12-28')] };
+  const suivant = { id: 'b', du: '2026-12-28', au: '2027-01-24', prepare_le: 'y', resume: '', seances: [s('lundi', '2026-12-28'), s('fin', '2027-01-24')] };
+  const p = enchainer(ancien, suivant, '2026-12-23');
+  assert.deepEqual(p.seances.map((x) => x.id), ['mercredi', 'dimanche', 'lundi', 'fin']);
+  assert.deepEqual([p.id, p.du, p.au], ['b', '2026-12-21', '2027-01-24']);
+  assert.equal(semainesDuProgramme(p)[1].du, suivant.du);
 });

@@ -1,52 +1,47 @@
-// Fiche exercice (PRD, section 6) : à quoi il sert, comment le faire, muscles, matériel,
-// variantes, d'où il vient. Chaque consigne affiche sa source (un guide, une séance, ou
-// « ajout du coach »). Ouverte en feuille par-dessus la séance ou la liste des exercices :
-// on la referme en la glissant vers le bas.
+// Fiche exercice (PRD, section 6 ; refonte du 22/12, d'après la maquette validée) : le mouvement en grand, qui se joue tout
+// seul, et ses étapes qu'on fait défiler. Plus bas, le reste : à quoi il sert, muscles, matériel, variantes, et d'où vient
+// chaque conseil (le bouton « i » y descend). Ouverte par-dessus la séance ou la liste ; on la referme en la glissant.
 //
-// Profil prudent : une fiche de vigilance modérée commence par « Si ça tire, on arrête. »
+// Profil prudent : une fiche de vigilance modérée affiche « Si ça tire, on arrête. » au-dessus des étapes.
 // Les fiches de vigilance forte ou inconnue n'arrivent jamais sur son iPhone.
 import { router, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { styleTexte, styleTitre } from '../../apparence/polices';
-import { THEME } from '../../apparence/themes';
+import { encre, THEME } from '../../apparence/themes';
 import { useBibliotheque } from '../../donnees/bibliotheque';
 import { useEtat } from '../../donnees/etat';
-import {
-  avecAvertissement,
-  estPrudent,
-  FAMILLES,
-  libelleSource,
-  pourUnProfilPrudent,
-  type Consigne,
-} from '../../regles/bibliotheque';
-import { FondFlou } from '../../ui/FondFlou';
+import { avecAvertissement, estPrudent, FAMILLES, pourUnProfilPrudent, sourcesFiche } from '../../regles/bibliotheque';
+import { Carte } from '../../ui/Carte';
+import { useMouvementReduit } from '../../ui/Defilement';
+import { Fermer } from '../../ui/Fermer';
 import { Icone } from '../../ui/Icone';
-import { EtapesExercice } from '../../ui/Illustration';
+import { EtapesExercice, Vignette } from '../../ui/Illustration';
+import { FondPose, PoseGrande, posesDe, useBoucle, useLot } from '../../ui/PoseGrande';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
 
-const AVERTISSEMENT = '#E8833A';
+const AVERTISSEMENT = THEME.alerte;
+const APERCU = 34; // ce qui dépasse de la suite, en bas : on voit qu'on peut descendre
 
 export default function FicheExercice() {
   const { numero } = useLocalSearchParams<{ numero: string }>();
   const marges = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const { profil } = useEtat();
+  const { profil, moi } = useEtat();
   const bibliotheque = useBibliotheque();
   const exercice = bibliotheque.trouver(Number(numero));
+  const defilement = useRef<ScrollViewInstance>(null);
+  const [page, setPage] = useState({ l: 0, h: 0 });
+  const [contenu, setContenu] = useState(0);
+  const [bas, setBas] = useState(300);
+  const reduit = useMouvementReduit();
+  const lot = useLot(moi?.sexe ?? 'homme');
+  const poses = exercice ? posesDe(lot, exercice.numero) : [];
+  const opacites = useBoucle(poses.length, reduit);
 
-  const fermer = () => (router.canGoBack() ? router.back() : router.replace('/aujourdhui'));
-  const barre = (
-    <View style={styles.barreHaut}>
-      <Touchable libelle="Fermer la fiche" onPress={fermer}>
-        <Verre theme={THEME} rayon={22} liquide style={styles.rond}>
-          <Icone nom="x" couleur={THEME.texte} taille={20} />
-        </Verre>
-      </Touchable>
-    </View>
-  );
+  const fermer = <View style={styles.fermer}><Fermer libelle="Fermer la fiche" onPress={() => (router.canGoBack() ? router.back() : router.replace('/aujourdhui'))} /></View>;
 
   if (!exercice) {
     const message =
@@ -55,183 +50,144 @@ export default function FicheExercice() {
         : bibliotheque.statut === 'indisponible'
           ? 'La bibliothèque n’est pas encore sur cet iPhone. Elle arrive à la première ouverture avec du réseau.'
           : 'Cette fiche n’est pas proposée sur ton profil.';
+    // `key` : le navigateur ne mesure une vue qu'à sa création ; sans elle, l'écran suivant reste vide.
     return (
-      <View style={[styles.page, { paddingTop: marges.top + 8, paddingHorizontal: 20 }]}>
-        <FondFlou />
-        {barre}
-        <Verre theme={THEME} rayon={24} relief style={styles.carte}>
-          <Text style={[styleTexte(16), { color: THEME.texte }]}>{message}</Text>
-        </Verre>
+      <View key="attente" style={styles.page}>
+        {fermer}
+        <Text style={[styleTexte(17), { color: THEME.texte, marginTop: 88, marginHorizontal: 20 }]}>{message}</Text>
       </View>
     );
   }
 
   const { fiche } = exercice;
-  const famille = FAMILLES.find((f) => f.id === exercice.famille)?.nom ?? '';
-  const avertir = avecAvertissement(exercice, bibliotheque.prudent);
+  const [retenir, ...autresConseils] = fiche.points_cles;
+  const muscles = fiche.muscles.liste.map((m) => m.replace(/ *\(.*\)/, '')).slice(0, 2).join(', ');
   // Ligne « Pour … » : seulement chez un profil non prudent, pour l'autre profil s'il est prudent.
   const autresPrudents = bibliotheque.prudent
     ? []
     : Object.keys(bibliotheque.prudences).filter((prenom) => prenom !== profil && estPrudent(bibliotheque.prudences, prenom));
+  const largeurEtape = Math.min(page.l - 76, 326);
+  // Sans image, pas de grand vide au milieu : la fiche commence tout de suite.
+  const premierEcran = poses.length ? page.h - APERCU : bas + 76;
+  const cadre = { haut: 58, hauteur: Math.max(160, premierEcran - bas - 58), largeur: page.l, ecran: Math.max(contenu, page.h) };
 
   return (
-    <View style={styles.page}>
-      <FondFlou />
-      <ScrollView
-        contentContainerStyle={{ paddingTop: marges.top + 8, paddingBottom: marges.bottom + 40, paddingHorizontal: 20 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {barre}
-
-        <View>
-          <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux }]}>
-            {famille} · n° {exercice.numero}
-          </Text>
-          <Text style={[styleTitre(34), { color: THEME.texte, marginTop: 6 }]}>{exercice.nom}</Text>
-        </View>
-
-        <View style={{ marginTop: 16 }}>
-          <EtapesExercice numero={exercice.numero} largeur={width - 40} />
-        </View>
-
-        {avertir && (
-          <View>
-            <Verre theme={THEME} rayon={22} relief style={[styles.carte, styles.alerte]}>
-              <Icone nom="alert-triangle" couleur={AVERTISSEMENT} taille={26} epaisseur={2} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Si ça tire, on arrête.</Text>
-                {exercice.vigilance_pourquoi ? (
-                  <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 2 }]}>{exercice.vigilance_pourquoi}</Text>
-                ) : null}
-              </View>
-            </Verre>
-          </View>
-        )}
-
-        <View>
-          <Verre theme={THEME} rayon={24} relief style={styles.carte}>
-            <Titre>À quoi ça sert</Titre>
-            <Text style={[styleTexte(17), { color: THEME.texte }]}>{fiche.objectif.texte}</Text>
-            <Source source={fiche.objectif.source} />
-          </Verre>
-        </View>
-
-        <View>
-          <Verre theme={THEME} rayon={24} relief style={styles.carte}>
-            <Titre>Comment faire</Titre>
-            {fiche.etapes.map((etape, index) => (
-              <View key={index} style={[styles.etape, index > 0 && styles.separe]}>
-                <View style={[styles.puce, { backgroundColor: THEME.accent }]}>
-                  <Text style={[styleTexte(13, true), { color: THEME.surAccent, lineHeight: 16 }]}>{index + 1}</Text>
-                </View>
-                <ConsigneTexte consigne={etape} />
-              </View>
-            ))}
-            {fiche.points_cles.length > 0 && (
-              <View style={[styles.separe, { marginTop: 14 }]}>
-                <Text style={[styleTexte(14, true), { color: THEME.texte, marginBottom: 6 }]}>À retenir</Text>
-                {fiche.points_cles.map((point, index) => (
-                  <View key={index} style={styles.point}>
-                    <Text style={[styleTexte(16), { color: THEME.texteDoux }]}>•</Text>
-                    <ConsigneTexte consigne={point} />
-                  </View>
-                ))}
-              </View>
+    <View style={[styles.page, { backgroundColor: poses[0]?.fond[0] ?? THEME.fond }]} onLayout={(e) => setPage({ l: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      {page.h > 0 && (
+        <ScrollView ref={defilement} showsVerticalScrollIndicator={false} onContentSizeChange={(_, t) => setContenu(t)}>
+          <FondPose poses={poses} opacites={opacites} cadre={cadre} />
+          <View style={{ height: premierEcran }}>
+            <PoseGrande poses={poses} opacites={opacites} cadre={cadre} />
+            {muscles !== '' && (
+              <Verre rayon={22} panneau style={styles.muscles}>
+                <Text style={[styleTexte(16, true), { color: THEME.texte }]} numberOfLines={1}>{muscles[0].toUpperCase() + muscles.slice(1)}</Text>
+              </Verre>
             )}
-          </Verre>
-        </View>
-
-        <View>
-          <Verre theme={THEME} rayon={24} relief style={styles.carte}>
-            <Titre>Muscles</Titre>
-            <Pastilles liste={fiche.muscles.liste} />
-            <Source source={fiche.muscles.source} />
-            <View style={{ height: 16 }} />
-            <Titre>Matériel</Titre>
-            <Pastilles liste={fiche.materiel.liste} />
-            <Source source={fiche.materiel.source} />
-          </Verre>
-        </View>
-
-        {fiche.variantes.length > 0 && (
-          <View>
-            <Verre theme={THEME} rayon={24} relief style={styles.carte}>
-              <Titre>Variantes et remplacements</Titre>
-              {fiche.variantes.map((variante, index) => {
-                const cible = variante.numero !== null ? bibliotheque.trouver(variante.numero) : undefined;
-                const contenu = (
-                  <View style={[styles.variante, index > 0 && styles.separe]}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styleTexte(16, true), { color: THEME.texte }]}>{variante.nom}</Text>
-                      <Text style={[styleTexte(13), { color: THEME.texteDoux }]}>
-                        {variante.type} · {libelleSource(variante.source)}
-                      </Text>
-                    </View>
-                    {cible && <Icone nom="chevron-right" couleur={THEME.texteDoux} taille={18} />}
+            <View style={[styles.fermer, { top: 70 }]}>
+              <Touchable libelle="D’où viennent ces conseils" onPress={() => defilement.current?.scrollToEnd({ animated: !reduit })}>
+                <Verre rayon={22} style={styles.rond}>
+                  <Icone nom="info-circle" couleur={THEME.texte} taille={21} epaisseur={2} />
+                </Verre>
+              </Touchable>
+            </View>
+            <View style={styles.bas} onLayout={(e) => setBas(e.nativeEvent.layout.height)}>
+              <Text accessibilityRole="header" style={[styleTitre(30), { color: THEME.texte, paddingLeft: 20, paddingRight: poses.length ? 20 : 72, marginBottom: 14 }]}>{exercice.nom}</Text>
+              {avecAvertissement(exercice, bibliotheque.prudent) && (
+                <View style={styles.conseil}>
+                  <Icone nom="alert-triangle" couleur={AVERTISSEMENT} taille={22} epaisseur={2.2} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styleTexte(16, true), { color: AVERTISSEMENT }]}>Si ça tire, on arrête.</Text>
+                    {exercice.vigilance_pourquoi ? <Text style={[styleTexte(14), { color: THEME.texte }]}>{exercice.vigilance_pourquoi}</Text> : null}
                   </View>
-                );
-                return cible ? (
-                  <Touchable key={index} libelle={`Ouvrir la fiche ${cible.nom}`} onPress={() => router.push(`/exercice/${cible.numero}`)}>
-                    {contenu}
-                  </Touchable>
-                ) : (
-                  <View key={index}>{contenu}</View>
-                );
-              })}
-            </Verre>
+                </View>
+              )}
+              <ScrollView horizontal style={{ overflow: 'visible' }} showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={largeurEtape + 10} contentContainerStyle={styles.etapes}>
+                {fiche.etapes.map((etape, i) => (
+                  <Verre key={i} rayon={30} panneau style={[styles.etape, { width: largeurEtape }]}>
+                    <Text style={[styleTitre(21), { color: THEME.texte }]}>
+                      {i + 1}
+                      <Text style={{ color: encre(0.5) }}> sur {fiche.etapes.length}</Text>
+                    </Text>
+                    <Text style={[styleTexte(17, true), { color: THEME.texte, marginTop: 8 }]}>{etape.texte}</Text>
+                  </Verre>
+                ))}
+              </ScrollView>
+              {retenir && (
+                <View style={[styles.conseil, { marginTop: 14, marginBottom: 0 }]}>
+                  <Icone nom="alert-circle" couleur={THEME.texte} taille={22} epaisseur={2} />
+                  <Text style={[styleTexte(16, true), { color: THEME.texte, flex: 1 }]}>{retenir.texte}</Text>
+                </View>
+              )}
+            </View>
           </View>
-        )}
 
-        <View>
-          <Verre theme={THEME} rayon={24} relief style={styles.carte}>
-            <Titre>D’où il vient</Titre>
-            <Text style={[styleTexte(16), { color: THEME.texte }]}>
-              {exercice.origines.length > 0
-                ? `Séances ${exercice.origines.join(', ')}`
-                : exercice.ajout_du_coach
-                  ? 'Ajout du coach'
-                  : 'Inconnu'}
-              {exercice.origines.length > 0 && exercice.ajout_du_coach ? ' · ajout du coach' : ''}
-            </Text>
-            <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 4 }]}>
-              Vidéo de démonstration : {exercice.lien ?? 'lien inconnu pour l’instant'}
-            </Text>
-            {autresPrudents.map((prenom) => (
-              <Text key={prenom} style={[styleTexte(14, true), { color: THEME.texteDoux, marginTop: 10 }]}>
-                Pour {prenom} : {pourUnProfilPrudent(exercice)}
+          <View style={{ paddingHorizontal: 16, paddingBottom: marges.bottom + 24, gap: 10 }}>
+            <Bloc titre="À quoi ça sert">
+              <Text style={[styleTexte(16), { color: THEME.texte }]}>{fiche.objectif.texte}</Text>
+              {autresConseils.map((c, i) => <Text key={i} style={[styleTexte(16), { color: THEME.texte, marginTop: 8 }]}>{c.texte}</Text>)}
+            </Bloc>
+            {reduit && poses.length > 1 && <EtapesExercice numero={exercice.numero} largeur={page.l - 32} />}
+            {fiche.muscles.liste.length > 0 && <Bloc titre="Muscles"><Pastilles liste={fiche.muscles.liste} /></Bloc>}
+            {fiche.materiel.liste.length > 0 && <Bloc titre="Matériel"><Pastilles liste={fiche.materiel.liste} /></Bloc>}
+            {fiche.variantes.length > 0 && (
+              <Bloc titre="Variantes">
+                {fiche.variantes.map((variante, i) => {
+                  const cible = variante.numero !== null ? bibliotheque.trouver(variante.numero) : undefined;
+                  const ligne = (
+                    <View style={[styles.variante, i > 0 && styles.separe]}>
+                      {cible && <Vignette numero={cible.numero} nom="" largeur={44} hauteur={55} rayon={12} />}
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styleTexte(16, true), { color: THEME.texte }]}>{variante.nom}</Text>
+                        <Text style={[styleTexte(14), { color: THEME.texteDoux }]}>{variante.type}</Text>
+                      </View>
+                      {cible && <Icone nom="chevron-right" couleur={THEME.texteDoux} taille={18} />}
+                    </View>
+                  );
+                  if (!cible) return <View key={i}>{ligne}</View>;
+                  return <Touchable key={i} libelle={`${variante.type}, ${cible.nom}`} onPress={() => router.push(`/exercice/${cible.numero}`)}>{ligne}</Touchable>;
+                })}
+              </Bloc>
+            )}
+            <Bloc titre="D’où viennent ces conseils">
+              {sourcesFiche(fiche).map(({ source, pour }) => (
+                <View key={source} style={{ marginBottom: 8 }}>
+                  <Text style={[styleTexte(16, true), { color: THEME.texte }]}>{source}</Text>
+                  <Text style={[styleTexte(14), { color: THEME.texteDoux }]}>{pour}</Text>
+                </View>
+              ))}
+              <Text style={[styleTexte(14), { color: THEME.texteDoux, marginTop: 4 }]}>
+                Fiche n° {exercice.numero}, {FAMILLES.find((f) => f.id === exercice.famille)?.nom}
+                {exercice.origines.length > 0 ? `. Séances ${exercice.origines.join(', ')}` : ''}
+                {exercice.lien ? `. Vidéo : ${exercice.lien}` : ''}
               </Text>
-            ))}
-          </Verre>
-        </View>
-      </ScrollView>
+              {autresPrudents.map((prenom) => (
+                <Text key={prenom} style={[styleTexte(15, true), { color: THEME.texte, marginTop: 10 }]}>Pour {prenom} : {pourUnProfilPrudent(exercice)}</Text>
+              ))}
+            </Bloc>
+          </View>
+        </ScrollView>
+      )}
+
+      {fermer}
     </View>
   );
 }
 
-function Titre({ children }: { children: string }) {
-  return <Text style={[styleTexte(13, true), styles.capitale, { color: THEME.texteDoux, marginBottom: 10 }]}>{children}</Text>;
-}
-
-function Source({ source }: { source: string }) {
-  return <Text style={[styleTexte(12), { color: THEME.texteDoux, marginTop: 6 }]}>Source : {libelleSource(source)}</Text>;
-}
-
-function ConsigneTexte({ consigne }: { consigne: Consigne }) {
+function Bloc({ titre, children }: { titre: string; children: ReactNode }) {
   return (
-    <View style={{ flex: 1 }}>
-      <Text style={[styleTexte(16), { color: THEME.texte }]}>{consigne.texte}</Text>
-      <Text style={[styleTexte(12), { color: THEME.texteDoux, marginTop: 2 }]}>{libelleSource(consigne.source)}</Text>
-    </View>
+    <Carte style={{ padding: 20 }}>
+      <Text accessibilityRole="header" style={[styleTitre(20), { color: THEME.texte, marginBottom: 10 }]}>{titre}</Text>
+      {children}
+    </Carte>
   );
 }
 
 function Pastilles({ liste }: { liste: string[] }) {
-  if (liste.length === 0) return <Text style={[styleTexte(16), { color: THEME.texte }]}>Inconnu</Text>;
   return (
     <View style={styles.pastilles}>
       {liste.map((element) => (
-        <View key={element} style={[styles.pastille, { borderColor: THEME.bordure, backgroundColor: THEME.voileCarte }]}>
-          <Text style={[styleTexte(14, true), { color: THEME.texte }]}>{element}</Text>
+        <View key={element} style={styles.pastille}>
+          <Text style={[styleTexte(15, true), { color: THEME.texte }]}>{element}</Text>
         </View>
       ))}
     </View>
@@ -239,17 +195,16 @@ function Pastilles({ liste }: { liste: string[] }) {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1 },
-  barreHaut: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 12 },
+  page: { flex: 1, backgroundColor: THEME.fond },
+  fermer: { position: 'absolute', top: 16, right: 16, zIndex: 1 },
   rond: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  capitale: { textTransform: 'uppercase', letterSpacing: 0.8 },
-  carte: { padding: 20, marginTop: 16 },
-  alerte: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  etape: { flexDirection: 'row', gap: 12, paddingVertical: 10 },
-  separe: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(12,13,16,0.12)' },
-  puce: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
-  point: { flexDirection: 'row', gap: 10, paddingVertical: 4 },
+  muscles: { position: 'absolute', top: 16, left: 16, height: 44, maxWidth: '72%', paddingHorizontal: 17, justifyContent: 'center' },
+  bas: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: 18 },
+  etapes: { gap: 10, paddingHorizontal: 20 },
+  etape: { padding: 20, minHeight: 128 },
+  conseil: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, marginBottom: 14 },
+  separe: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: encre(0.12) },
   pastilles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pastille: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 5 },
-  variante: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, minHeight: 52 },
+  pastille: { borderRadius: 16, paddingHorizontal: 13, paddingVertical: 6, backgroundColor: THEME.fond },
+  variante: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, minHeight: 56 },
 });

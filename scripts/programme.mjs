@@ -3,8 +3,8 @@
 //   node scripts/programme.mjs <dossier>            contrôle seulement (n'écrit rien)
 //   node scripts/programme.mjs <dossier> --ecrire   écrit resume.md et chargement.sql dans le dossier
 //
-// <dossier> : assets/prive/programmes/AAAA-MM-JJ (le lundi de départ), qui contient curtis.json et
-// malaurie.json (format : src/regles/programme.ts, type Programme, sans « id »).
+// <dossier> : assets/prive/programmes/AAAA-MM-JJ (le lundi de départ), qui contient curtis.json et,
+// si elle n'a pas choisi de programme de base, malaurie.json (format : src/regles/programme.ts, type Programme, sans « id »).
 //
 // Ce script ne contient AUCUNE donnée : tout est lu dans assets/prive (ignoré par Git) et dans le
 // plan RunCoach, et tout ce qu'il produit reste dans assets/prive. Le chargement dans le casier se
@@ -96,7 +96,7 @@ const programmes = [];
 for (const [prenom, profil] of Object.entries(PROFILS)) {
   const chemin = join(dossier, profil.fichier);
   if (!existsSync(chemin)) {
-    erreurs.push(`${prenom} : ${chemin} manquant`);
+    console.log(`\n${prenom} : pas de ${profil.fichier}, son programme de base suffit (rien ne lui est envoyé).`);
     continue;
   }
   const p = JSON.parse(readFileSync(chemin, 'utf8'));
@@ -142,6 +142,7 @@ if (programmes.length > 1) {
   } else console.log('  Contrôle du groupe : OK');
 }
 
+if (!programmes.length) erreurs.push('aucun programme dans le dossier');
 if (erreurs.length) {
   console.error(`\nProgramme refusé : ${erreurs.length} problème(s). Rien n'est écrit.`);
   process.exit(1);
@@ -153,7 +154,7 @@ if (!ecrire) {
 
 // ───────────── Résumé lisible, pour la validation de Curtis ─────────────
 const date = (j) => `${JOURS[(new Date(`${j}T12:00:00Z`).getUTCDay() + 6) % 7]} ${j.slice(8)}/${j.slice(5, 7)}`;
-let md = `# Préparation du ${new Date().toLocaleDateString('fr-FR')}\n\nContrôle de sécurité : OK pour les deux profils.\n`;
+let md = `# Préparation du ${new Date().toLocaleDateString('fr-FR')}\n\nContrôle de sécurité : OK (${programmes.map((x) => x.prenom).join(', ')}).\n`;
 for (const { prenom, p } of programmes) {
   md += `\n## ${prenom} — du ${date(p.du)} au ${date(p.au)}\n\n**Ce qui change :** ${p.resume}\n`;
   for (const semaine of semainesDuProgramme(p)) {
@@ -179,13 +180,21 @@ for (const { prenom, p } of programmes) {
         else {
           const lourd = estJambesLourdes(s, bibliotheque) ? ' · jambes lourdes' : '';
           md += `- ${date(jour)} : **open gym · ${s.titre}** (${s.duree_min} min · ${s.difficulte ?? 'difficulté ?'}${lourd})\n`;
-          for (const b of s.blocs) {
-            const noms = b.exercices.map((e) => {
-              const fiche = e.numero === null ? null : parNumero.get(e.numero);
-              const v = fiche && fiche.vigilance === 'moderee' && PROFILS[prenom].prudent ? ' ⚠︎' : '';
-              return `${e.nom}${e.volume ? ` ${e.volume}` : ''}${v}`;
-            });
-            md += `  - ${b.finisher ? `Finisher ${b.theme}` : b.titre}${b.format ? ` (${b.format})` : ''}${b.duree_min ? `, ${b.duree_min} min` : ''} : ${noms.join(' · ')}\n`;
+          const blocs = (liste, retrait) => {
+            for (const b of liste) {
+              const noms = b.exercices.map((e) => {
+                const fiche = e.numero === null ? null : parNumero.get(e.numero);
+                const v = fiche && fiche.vigilance === 'moderee' && PROFILS[prenom].prudent ? ' ⚠︎' : '';
+                return `${e.nom}${e.volume ? ` ${e.volume}` : ''}${v}`;
+              });
+              md += `${retrait}- ${b.finisher ? `Finisher ${b.theme}` : b.titre}${b.format ? ` (${b.format})` : ''}${b.duree_min ? `, ${b.duree_min} min` : ''} : ${noms.join(' · ')}\n`;
+            }
+          };
+          if (s.bureau) md += '  - **version salle**\n';
+          blocs(s.blocs, s.bureau ? '    ' : '  ');
+          if (s.bureau) {
+            md += `  - **version bureau** (${s.bureau.duree_min} min)\n`;
+            blocs(s.bureau.blocs, '    ');
           }
         }
       }
@@ -202,9 +211,9 @@ for (const { prenom, p } of programmes) {
   sql += `insert into public.programmes (id, proprietaire, du, au, prepare_le, resume) values (${q(p.id)}, ${qui}, ${q(p.du)}, ${q(p.au)}, ${q(p.prepare_le)}, ${q(p.resume)});\n`;
   const lignes = p.seances.map(
     (s) =>
-      `(${q(p.id)}, ${q(s.id)}, ${qui}, ${q(s.jour)}, ${q(s.nature)}, ${q(s.titre)}, ${q(s.objectif)}, ${s.duree_min ?? 'null'}, ${q(s.difficulte ?? null)}, ${s.cle}, ${q(JSON.stringify(s.blocs))}::jsonb, ${s.sortie ? `${q(JSON.stringify(s.sortie))}::jsonb` : 'null'})`,
+      `(${q(p.id)}, ${q(s.id)}, ${qui}, ${q(s.jour)}, ${q(s.nature)}, ${q(s.titre)}, ${q(s.objectif)}, ${s.duree_min ?? 'null'}, ${q(s.difficulte ?? null)}, ${s.cle}, ${q(JSON.stringify(s.blocs))}::jsonb, ${s.sortie ? `${q(JSON.stringify(s.sortie))}::jsonb` : 'null'}, ${s.bureau ? `${q(JSON.stringify(s.bureau))}::jsonb` : 'null'})`,
   );
-  sql += `insert into public.seances_prevues (programme, id, proprietaire, jour, nature, titre, objectif, duree_min, difficulte, cle, blocs, sortie) values\n${lignes.join(',\n')};\n`;
+  sql += `insert into public.seances_prevues (programme, id, proprietaire, jour, nature, titre, objectif, duree_min, difficulte, cle, blocs, sortie, bureau) values\n${lignes.join(',\n')};\n`;
   const objectifs = objectifsParPrenom[prenom] ?? [];
   if (objectifs.length) {
     const valeurs = objectifs.map((o) => `(${qui}, ${q(o.id)}, ${q(o.nom)}, ${q(o.lieu)}, ${q(o.du)}, ${q(o.au)}, ${o.distance_km ?? 'null'}, ${q(o.but)}, ${q(o.depuis)})`);

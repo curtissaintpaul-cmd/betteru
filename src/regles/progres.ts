@@ -138,18 +138,16 @@ export function semaineEnClair(s: Pick<SemaineRegularite, 'faits' | 'prevus'>): 
   return `${s.faits} sur ${s.prevus}`;
 }
 
-// Le résumé sous les barres, sur les semaines terminées seulement (la semaine en cours n'est pas finie).
-// Un total factuel, jamais un compte des « ratés » : « 3 open gym sur 6 en 3 semaines · 1 semaine complète ».
-export function bilanRegularite(semaines: readonly SemaineRegularite[]): string | null {
-  const finies = semaines.filter((s) => !s.enCours && s.prevus !== null && s.prevus > 0);
-  if (finies.length === 0) return null;
-  const faits = finies.reduce((n, s) => n + s.faits, 0);
-  const prevus = finies.reduce((n, s) => n + (s.prevus ?? 0), 0);
-  const completes = finies.filter((s) => s.faits >= (s.prevus ?? 0)).length;
-  const duree = finies.length === 1 ? 'la semaine dernière' : `en ${finies.length} semaines`;
-  const total = `${faits} open gym sur ${prevus} ${duree}`;
-  if (completes === 0 || finies.length === 1) return total;
-  return `${total} · ${completes} semaine${completes > 1 ? 's' : ''} complète${completes > 1 ? 's' : ''}`;
+// Le grand chiffre : les open gym faits sur ceux prévus. La semaine en cours ne compte que pour ce qui est déjà fait :
+// ce qu'il reste à faire n'est pas un manque. `depuis` : le lundi de départ, ou null quand il n'y a encore que cette semaine.
+export function bilanOpenGym(semaines: readonly SemaineRegularite[]): { faits: number; prevus: number; depuis: string | null } | null {
+  const connues = semaines.filter((s) => s.prevus !== null);
+  const finies = connues.filter((s) => !s.enCours);
+  const enCours = connues.find((s) => s.enCours);
+  const prevusFinis = finies.reduce((n, s) => n + (s.prevus ?? 0), 0);
+  if (prevusFinis === 0) return enCours && enCours.prevus ? { faits: enCours.faits, prevus: enCours.prevus, depuis: null } : null;
+  const enPlus = enCours?.faits ?? 0;
+  return { faits: finies.reduce((n, s) => n + s.faits, enPlus), prevus: prevusFinis + enPlus, depuis: finies[0].lundi };
 }
 
 // ───────────── Charges et records ─────────────
@@ -236,6 +234,34 @@ export function mouvements(seances: readonly SeanceAvecCharges[]): Mouvement[] {
     .sort((a, b) => b.dernierJour.localeCompare(a.dernierJour) || a.nom.localeCompare(b.nom, 'fr'));
 }
 
+// Combien de fois un poids a dépassé tous les précédents, tous mouvements confondus (statues de l'Équipe).
+export function nombreDeRecords(liste: readonly Pick<Mouvement, 'points'>[]): number {
+  let n = 0;
+  for (const { points } of liste) {
+    let mieux: number | null = null;
+    for (const { plusLourd } of points) {
+      if (plusLourd === null) continue;
+      if (mieux !== null && plusLourd > mieux) n++;
+      mieux = Math.max(mieux ?? 0, plusLourd);
+    }
+  }
+  return n;
+}
+
+// Le premier poids noté, quand le record l'a dépassé depuis : « 10 kg le 22 nov. », puis 16 kg. Sinon null.
+export function departBattu(m: Pick<Mouvement, 'points' | 'plusLourd'>): Meilleur | null {
+  const premier = m.points.find((p) => p.plusLourd !== null);
+  if (!premier || premier.plusLourd === null || !m.plusLourd || m.plusLourd.kg <= premier.plusLourd) return null;
+  return { kg: premier.plusLourd, jour: premier.jour };
+}
+
+// Ce qui change d'une séance à l'autre, sous le grand poids : « 2 kg de plus, toutes les répétitions ».
+export function evolution(points: readonly { plusLourd: number; toutFait: boolean }[], i: number): string {
+  const ecart = i === 0 ? 0 : Math.round((points[i].plusLourd - points[i - 1].plusLourd) * 100) / 100;
+  const change = i === 0 ? (points.length > 1 ? 'tu démarrais' : null) : ecart === 0 ? 'même poids' : `${kgEnClair(Math.abs(ecart))} de ${ecart > 0 ? 'plus' : 'moins'}`;
+  return [change, points[i].toutFait ? 'toutes les répétitions' : 'pas toutes les répétitions'].filter(Boolean).join(', ');
+}
+
 // Sous le nom du mouvement : « 3 séances · dernière le 3 déc. » ; « Poids du corps · 2 séances ».
 export function detailMouvement(m: Pick<Mouvement, 'points' | 'dernierJour' | 'poidsDuCorps'>): string {
   const n = m.points.length;
@@ -272,12 +298,6 @@ export function chercherMouvements<M extends Pick<Mouvement, 'nom'>>(liste: read
 // Sur la ligne de la liste : le record le plus lourd, sinon « Poids du corps ».
 export function recordEnClair(m: Pick<Mouvement, 'plusLourd'>): string {
   return m.plusLourd ? kgEnClair(m.plusLourd.kg) : 'Poids du corps';
-}
-
-// Le record « série complète » quand il n'existe pas encore : on dit ce qui a été tenté, sans inventer.
-export function serieCompleteEnClair(m: Pick<Mouvement, 'serieComplete' | 'plusLourd'>): string {
-  if (m.serieComplete) return `${kgEnClair(m.serieComplete.kg)} · ${jourCourt(m.serieComplete.jour)}`;
-  return 'Pas encore : toutes les reps à faire';
 }
 
 // ───────────── Ce qui arrive du casier (ou de la poche) ─────────────

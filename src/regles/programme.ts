@@ -36,7 +36,16 @@ export type ExercicePrevu = {
   repos: string | null;
   note: string | null;
   source: string; // T02, V13…, « ajout du coach »
+  // Variantes plus facile et plus dure, pour le même temps (#91). Mêmes champs que les programmes
+  // de base (src/regles/modele.ts, exercicesDonnes) : absentes ou null, rien à choisir.
+  facile?: Variante | null;
+  dure?: Variante | null;
 };
+
+// Une variante prend la place de l'exercice prévu (elle garde son identifiant). Sans volume, repos
+// ou note, elle garde ceux de l'exercice.
+export type NiveauVariante = 'facile' | 'dure';
+export type Variante = Pick<ExercicePrevu, 'numero' | 'nom' | 'source'> & Partial<Pick<ExercicePrevu, 'volume' | 'repos' | 'note'>>;
 
 export type Bloc = {
   titre: string;
@@ -44,6 +53,7 @@ export type Bloc = {
   finisher: boolean;
   theme: ThemeFinisher | null; // seulement pour un finisher
   duree_min?: number | null; // minutes du bloc, écrites par le coach (pour raccourcir selon le temps)
+  repos_entre?: string | null; // repos entre deux exercices du bloc (#88) ; celui entre deux séries est sur l'exercice
   exercices: ExercicePrevu[];
 };
 
@@ -62,7 +72,16 @@ export type SeancePrevue = {
   sortie?: Sortie | null;
   deplaceDe?: string; // posé par l'app : le jour prévu par la préparation, si l'open gym a été déplacé
   aPlusieurs?: boolean; // posé par l'app : l'open gym est remplacé par la séance commune du jour
+  reserve?: { id: string; heure: string; chaque_semaine: boolean }; // cours réservé par un proche (src/regles/base.ts)
+  // Open gym seulement : la même séance avec le matériel de la salle du bureau, en 1 h au plus
+  // (Curtis, 18/12). Absente ou null : une seule version, pas de bascule dans la séance.
+  bureau?: VersionBureau | null;
 };
+
+// Ses blocs remplacent ceux de la séance (version « salle ») quand on choisit « Bureau ». Ses
+// exercices ont leurs propres identifiants : la séance faite dit ainsi quelle version a été faite.
+export type VersionBureau = { duree_min: number; blocs: Bloc[] };
+export const DUREE_BUREAU = 60; // minutes de sport sur la pause de midi, échauffement compris
 
 export type Programme = {
   id: string;
@@ -82,6 +101,14 @@ export const OPEN_GYM_PAR_SEMAINE = 2;
 export const SEUIL_JAMBES_LOURDES = 3;
 const FAMILLES_JAMBES: readonly Famille[] = ['jambes', 'sauts'];
 const VIGILANCES_PRUDENTES: readonly Vigilance[] = ['faible', 'moderee'];
+// Profil prudent : une variante n'est jamais plus risquée que l'exercice qu'elle remplace (même règle
+// que les programmes de base, src/regles/modele.ts) : pas de « modérée » à la place d'une « faible ».
+const RANG_PRUDENT: Partial<Record<Vigilance, number>> = { faible: 0, moderee: 1 };
+function pasPlusRisquee(v: Vigilance | undefined, base: Vigilance | undefined): boolean {
+  const rang = v && RANG_PRUDENT[v];
+  const rangBase = base && RANG_PRUDENT[base];
+  return rang !== undefined && rangBase !== undefined && rang <= rangBase;
+}
 
 // ───────────── Dates (jour local, sans fuseau) ─────────────
 
@@ -110,8 +137,27 @@ export function lundiDe(jour: string): string {
 export type Contexte = {
   prudent: boolean;
   finisher: boolean; // finisher autorisé pour ce profil (Curtis seulement, au départ)
-  bibliotheque: readonly Pick<Exercice, 'numero' | 'famille' | 'vigilance'>[]; // la bibliothèque COMPLÈTE
+  // La bibliothèque COMPLÈTE. Avec la fiche (préparation sur le Mac), le matériel de la version
+  // bureau est contrôlé ; sans (dans l'app), il ne l'est pas.
+  bibliotheque: readonly (Pick<Exercice, 'numero' | 'famille' | 'vigilance'> & { fiche?: { materiel?: { liste: readonly string[] } } })[];
 };
+
+// Le matériel de la salle du bureau, tel que les fiches l'écrivent (banc plat, haltères de 2,5 à
+// 10 kg, poids de poignet, élastiques à poignées, tapis, rameur, vélo). Une fiche qui demande autre
+// chose (barre, kettlebell, box, disque, barre de traction…) n'entre pas dans la version bureau.
+const MATERIEL_BUREAU = new Set([
+  'aucun', 'rien : au poids du corps', 'un tapis', 'un petit tapis pour les genoux', 'un petit tapis pour les genoux (version à genoux)',
+  'un haltère', 'un petit haltère', '2 haltères', 'des haltères', '2 haltères ou 2 kettlebells', '1 kettlebell ou 1 haltère',
+  'un élastique', 'un banc', 'un banc ou une box', 'une box ou un banc', 'un mur', 'un appui', 'un appui pour la main',
+  'une barre ou un appui', 'des chaussures stables', 'des poignées pour les mains (facultatif)', 'un coussin sous le bas du dos (facultatif)',
+  'un rameur', 'un vélo',
+]);
+
+// La séance dans la version choisie : avec « bureau », ses blocs et sa durée prennent la place de
+// ceux de la salle. Sans version bureau, la séance telle quelle.
+export function enVersion<S extends SeancePrevue>(s: S, bureau: boolean): S {
+  return bureau && s.bureau ? { ...s, blocs: s.bureau.blocs, duree_min: s.bureau.duree_min } : s;
+}
 
 export type Controle = { refus: string[]; remarques: string[] };
 
@@ -182,8 +228,22 @@ export function controlerProgramme(p: Programme, ctx: Contexte): Controle {
         refus.push(`${s.id} « ${bloc.titre} » : minutes du bloc manquantes (1 à 90).`);
       }
 
-      for (const ex of bloc.exercices) {
-        const ou = `${s.id} · ${ex.nom}`;
+      // Une variante passe le même contrôle que l'exercice prévu (prudence comprise).
+      const aControler = bloc.exercices.flatMap((ex) => [
+        { ex, ou: `${s.id} · ${ex.nom}` },
+        ...(['facile', 'dure'] as const).flatMap((n) => {
+          const v = ex[n];
+          if (!v) return [];
+          const ou = `${s.id} · ${ex.nom}, variante ${n} (${v.nom})`;
+          const fiche = v.numero === null ? undefined : parNumero.get(v.numero);
+          const base = ex.numero === null ? undefined : parNumero.get(ex.numero);
+          if (ctx.prudent && fiche && base && !pasPlusRisquee(fiche.vigilance, base.vigilance)) {
+            refus.push(`${ou} : plus risquée que l'exercice prévu, jamais pour un profil prudent.`);
+          }
+          return [{ ex: v, ou }];
+        }),
+      ]);
+      for (const { ex, ou } of aControler) {
         if (ex.numero === null) {
           if (ex.source !== 'ajout du coach') refus.push(`${ou} : hors bibliothèque, il doit être signalé « ajout du coach ».`);
           if (ctx.prudent) refus.push(`${ou} : hors bibliothèque, donc vigilance inconnue, jamais pour un profil prudent.`);
@@ -226,8 +286,39 @@ export function controlerProgramme(p: Programme, ctx: Contexte): Controle {
     controlerExercices(s);
   }
 
+  // Version bureau : open gym seulement, 1 h au plus, ses propres identifiants d'exercices, et le
+  // matériel du bureau seulement (variantes comprises). Le reste des règles est vérifié plus bas.
   for (const s of p.seances) {
-    const memeJour = p.seances.filter((x) => x.jour === s.jour && x.id !== s.id && dansLeCalendrier(x));
+    if (!s.bureau) continue;
+    if (s.nature !== 'open-gym') {
+      refus.push(`${s.id} : une version bureau est réservée aux open gym.`);
+      continue;
+    }
+    if (s.bureau.duree_min > DUREE_BUREAU) refus.push(`${s.id} (bureau) : ${s.bureau.duree_min} min, la version bureau tient en ${DUREE_BUREAU} min, échauffement compris.`);
+    const salle = new Set(s.blocs.flatMap((b) => b.exercices.map((e) => e.id)));
+    for (const e of s.bureau.blocs.flatMap((b) => b.exercices)) {
+      if (salle.has(e.id)) refus.push(`${s.id} (bureau) · ${e.nom} : identifiant ${e.id} déjà pris par la version salle.`);
+      for (const x of [e, e.facile, e.dure]) {
+        if (!x) continue;
+        if (x.numero === null) {
+          remarques.push(`${s.id} (bureau) · ${x.nom} : ajout du coach, matériel à vérifier.`);
+          continue;
+        }
+        const liste = parNumero.get(x.numero)?.fiche?.materiel?.liste;
+        const manque = liste?.filter((m) => !MATERIEL_BUREAU.has(m.trim().toLowerCase()));
+        if (manque?.length) refus.push(`${s.id} (bureau) · ${x.nom} : demande ${manque.join(', ')}, absent de la salle du bureau.`);
+      }
+    }
+  }
+
+  // Chaque open gym est contrôlé tel quel, puis dans sa version bureau, avec les mêmes règles.
+  const versions = p.seances.flatMap((s) =>
+    s.nature === 'open-gym' && s.bureau
+      ? [{ s, id: s.id }, { s: { ...enVersion(s, true), id: `${s.id} (bureau)`, bureau: null }, id: s.id }]
+      : [{ s, id: s.id }],
+  );
+  for (const { s, id } of versions) {
+    const memeJour = p.seances.filter((x) => x.jour === s.jour && x.id !== id && dansLeCalendrier(x));
     if (s.nature !== 'open-gym' && s.nature !== 'commune') continue;
     // Une séance commune remplace un open gym : mêmes règles de contenu. Les règles du jour (jour
     // double, veille de course clé…) sont appliquées par l'app le jour où on y va ensemble.
@@ -327,6 +418,14 @@ export function prochainOpenGym(p: Programme | null, jour: string): SeancePrevue
 }
 
 export type JourProgramme = { jour: string; seances: SeancePrevue[] };
+
+// Les sept jours qui commencent à « jour », sans dépasser la fin du programme (la scène d'Aujourd'hui).
+export function joursAVenir(p: Programme, jour: string): JourProgramme[] {
+  return Array.from({ length: 7 }, (_, i) => ajouterJours(jour, i))
+    .filter((j) => j <= p.au)
+    .map((j) => ({ jour: j, seances: seancesDuJour(p, j) }));
+}
+
 export type SemaineProgramme = { du: string; jours: JourProgramme[] };
 
 export function semainesDuProgramme(p: Programme): SemaineProgramme[] {
@@ -340,6 +439,12 @@ export function semainesDuProgramme(p: Programme): SemaineProgramme[] {
       }),
     };
   });
+}
+
+// Programme envoyé en avance : jusqu'à son premier lundi, la semaine en cours garde les séances du précédent.
+export function enchainer(enCours: Programme, suivant: Programme, aujourdhui: string): Programme {
+  const du = lundiDe(aujourdhui);
+  return { ...suivant, du, seances: [...enCours.seances.filter((s) => s.jour >= du && s.jour < suivant.du), ...suivant.seances] };
 }
 
 // Le programme est épuisé quand sa dernière journée est passée : l'app le dit, n'invente rien.
@@ -356,6 +461,29 @@ export function exercicesVisibles(
 ): { visibles: ExercicePrevu[]; retires: number } {
   const visibles = bloc.exercices.filter((e) => (e.numero === null ? !prudent : fichePermise(e.numero)));
   return { visibles, retires: bloc.exercices.length - visibles.length };
+}
+
+// La variante permise au profil, ou rien. vigilanceDe : la vigilance d'une fiche de SA bibliothèque
+// (undefined si elle n'y est pas). Prudent : fiche connue, et pas plus risquée que l'exercice.
+export function variantePermise(
+  ex: ExercicePrevu,
+  niveau: NiveauVariante,
+  prudent: boolean,
+  vigilanceDe: (numero: number) => Vigilance | undefined,
+): Variante | undefined {
+  const v = ex[niveau];
+  if (!v) return undefined;
+  if (v.numero === null) return prudent ? undefined : v;
+  if (!prudent) return v;
+  return ex.numero !== null && pasPlusRisquee(vigilanceDe(v.numero), vigilanceDe(ex.numero)) ? v : undefined;
+}
+
+// L'exercice tel qu'on le fait : la variante choisie à la place du prévu, même identifiant. Un champ
+// absent ou null de la variante garde celui de l'exercice.
+export function avecVariante(ex: ExercicePrevu, niveau: NiveauVariante | undefined): ExercicePrevu {
+  const v = niveau ? ex[niveau] : undefined;
+  if (!v) return ex;
+  return { ...ex, numero: v.numero, nom: v.nom, source: v.source, volume: v.volume ?? ex.volume, repos: v.repos ?? ex.repos, note: v.note ?? ex.note };
 }
 
 export function programmeValide(valeur: unknown): valeur is Programme {
@@ -386,10 +514,6 @@ export function jourEnClair(jour: string, aujourdhui: string | null): string {
   const d = versDate(jour);
   const n = d.getUTCDate();
   return `${NOMS_JOURS[d.getUTCDay()]} ${n === 1 ? '1er' : n} ${NOMS_MOIS[d.getUTCMonth()]}`;
-}
-
-export function nombreExercices(seance: Pick<SeancePrevue, 'blocs'>): number {
-  return seance.blocs.reduce((n, b) => n + b.exercices.length, 0);
 }
 
 // ───────────── Déplacer un open gym (PRD, section 8 ; choix de Curtis, 29/11) ─────────────
@@ -504,9 +628,15 @@ export function statutSeance(s: Pick<SeancePrevue, 'id' | 'jour'>, validations: 
   return s.jour === aujourdhui ? 'aujourdhui' : 'prevu';
 }
 
+// Le programme de base d'un proche (src/regles/base.ts), par opposition à celui que le Mac prépare.
+export const estDeBase = (programmeId: string) => programmeId.startsWith('base-');
+
+// Ce qui compte dans la régularité : l'open gym (choix de Curtis, 28/11) ; chez un proche, ses courses aussi.
+export const seanceSuivie = (s: Pick<SeancePrevue, 'nature'>, programmeId: string) => s.nature === 'open-gym' || (s.nature === 'course' && estDeBase(programmeId));
+
 // « Open gym : 1 sur 2 cette semaine ».
-export function compteOpenGym(semaine: SemaineProgramme, validations: readonly ValidationVue[], aujourdhui: string): { faits: number; prevus: number } {
-  const og = semaine.jours.flatMap((j) => j.seances).filter((s) => s.nature === 'open-gym');
+export function compteOpenGym(semaine: SemaineProgramme, validations: readonly ValidationVue[], aujourdhui: string, programmeId: string): { faits: number; prevus: number } {
+  const og = semaine.jours.flatMap((j) => j.seances).filter((s) => seanceSuivie(s, programmeId));
   return { faits: og.filter((s) => statutSeance(s, validations, aujourdhui) === 'fait').length, prevus: og.length };
 }
 

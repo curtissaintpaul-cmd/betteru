@@ -12,7 +12,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { AVATARS, type Profil } from '../apparence/images';
 import { styleTexte, styleTitre } from '../apparence/polices';
-import { THEME } from '../apparence/themes';
+import { encre, THEME } from '../apparence/themes';
 import { profilsAvecCode } from '../donnees/comptes';
 import { useEtat } from '../donnees/etat';
 import { codeValide, LONGUEUR_MAX, nettoyerSaisie } from '../regles/code';
@@ -152,7 +152,7 @@ export function PanneauCode({ profil, onEntre, onAnnuler }: Props) {
             maxLength={LONGUEUR_MAX}
             editable={!envoi}
             placeholder="••••••"
-            placeholderTextColor="rgba(12,13,16,0.25)"
+            placeholderTextColor={encre(0.25)}
             style={[styleTitre(30), styles.champ, { color: THEME.texte, borderColor: THEME.bordure }]}
           />
         </Animated.View>
@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
     height: 64,
     borderRadius: 18,
     borderWidth: 1.5,
-    backgroundColor: 'rgba(255,255,255,0.55)',
+    backgroundColor: THEME.champ,
     textAlign: 'center',
     letterSpacing: 8,
   },

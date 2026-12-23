@@ -10,8 +10,10 @@ import {
   exerciceValide,
   exercicesPermis,
   grouperParFamille,
+  kettlebellEnEntier,
   libelleSource,
   pourUnProfilPrudent,
+  sourcesFiche,
 } from '../../src/regles/bibliotheque.ts';
 
 const fiche = {
@@ -73,4 +75,18 @@ test('libellés de source', () => {
   assert.equal(libelleSource('T10'), 'Séance T10');
   assert.equal(libelleSource('ajout du coach'), 'Ajout du coach');
   assert.equal(libelleSource('NOCSY, fiche Box Jump'), 'NOCSY, fiche Box Jump');
+});
+
+test('d’où viennent les conseils : une ligne par source', () => {
+  const c = (source) => ({ texte: 'x', source });
+  assert.deepEqual(sourcesFiche({ ...fiche, etapes: [c('T10'), c('ajout du coach'), c('T10')], points_cles: [c('T10')] }), [
+    { source: 'Ajout du coach', pour: 'objectif · étape 2' },
+    { source: 'Séance T10', pour: 'étapes 1, 3 · conseil 1' },
+    { source: 'Inconnu', pour: 'muscles · matériel' },
+  ]);
+});
+
+test('« KB » s’écrit kettlebell à l’écran, et se cherche des deux façons', () => {
+  assert.deepEqual(kettlebellEnEntier([{ nom: 'Rowing (deux KB)', note: null }, { nom: 'Halo (la KB)' }]), [{ nom: 'Rowing (deux kettlebells)', note: null }, { nom: 'Halo (la kettlebell)' }]);
+  assert.equal(chercher([ex(37, 'Halo (la kettlebell)', 'faible')], 'kb').length, 1);
 });

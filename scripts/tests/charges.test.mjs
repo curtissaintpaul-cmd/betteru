@@ -8,7 +8,9 @@ import {
   chargesLues,
   derniereCharge,
   dureeMesuree,
+  enTemps,
   lirePoids,
+  lireReel,
   maxSeries,
   nomSerie,
   poidsPropose,
@@ -135,4 +137,53 @@ test('confidentialité : les charges vont dans la séance privée, jamais dans l
   assert.equal(versLigneSeance(pasFaite).duree_min, null);
   // Aller-retour par le casier : les tours reviennent tels quels.
   assert.deepEqual(depuisLigneSeance(versLigneSeance(e)).charges, [base]);
+});
+
+test('confidentialité : distance et notes restent dans la séance privée', () => {
+  const e = {
+    id: 'x', seanceId: 'course-2026-12-01', date: '2026-12-01', noteeLe: '2026-12-01T19:00:00Z',
+    faite: true, ressenti: 'moyen', bienPassee: true, type: 'Course', dureeMin: 46, distanceKm: 8.2, notes: 'Vent de face',
+  };
+  assert.equal(versLigneSeance(e).distance_km, 8.2);
+  assert.deepEqual(Object.keys(versLigneDuo(e)).sort(), ['bien_passee', 'duree_min', 'faite', 'id', 'jour', 'notee_le', 'type']);
+  const retour = depuisLigneSeance(versLigneSeance(e));
+  assert.equal(retour.distanceKm, 8.2);
+  assert.equal(retour.notes, 'Vent de face');
+  // Pas faite : plus de distance, mais la note écrite est gardée.
+  const pasFaite = versLigneSeance({ ...e, faite: false, raison: 'autre' });
+  assert.equal(pasFaite.distance_km, null);
+  assert.equal(pasFaite.notes, 'Vent de face');
+});
+
+// #89 et #90 : comme prévu, moins ou plus, avec les reps ou les secondes (facultatif).
+test('plus / moins : valide, relu et écrit en clair', () => {
+  const plus = { poids_kg: 12, tout_fait: true, ecart: 'plus', reps: 12 };
+  const moins = { poids_kg: null, tout_fait: false, ecart: 'moins', secondes: 40 };
+  const c = { exercice_id: 'e1', numero: 30, nom: 'Rowing', series: [{ poids_kg: 12, tout_fait: true }, plus], variante: 'dure' };
+  assert.equal(chargeValide(c), true);
+  assert.deepEqual(chargesLues([c]), [c]);
+  assert.equal(chargeValide({ ...c, variante: 'extreme' }), false);
+  assert.equal(chargeValide({ ...c, series: [{ ...plus, ecart: 'beaucoup' }] }), false);
+  assert.equal(chargeValide({ ...c, series: [{ ...plus, reps: 0 }] }), false);
+  assert.equal(chargeValide({ ...c, series: [{ ...plus, reps: 2.5 }] }), false);
+
+  assert.equal(resumeCharge(c, null), 'T1 12 kg · T2 12 kg, plus, 12 reps');
+  assert.equal(resumeCharge({ ...c, series: [moins] }, null), 'T1 poids du corps, moins, 40 s');
+  // Sans écart : la forme courte d'avant ne change pas.
+  assert.equal(resumeCharge({ ...c, series: [{ poids_kg: 12, tout_fait: true }, { poids_kg: 12, tout_fait: true }] }, null), '2 tours · 12 kg · tout fait');
+  assert.equal(resumeCharge({ ...c, series: [{ poids_kg: 12, tout_fait: false }] }, null), 'T1 12 kg, pas tout fait');
+});
+
+test('exercice en temps et nombre réel lu', () => {
+  assert.equal(enTemps('45 s'), true);
+  assert.equal(enTemps('30 s par côté'), true);
+  assert.equal(enTemps('3 × 30 s'), true);
+  assert.equal(enTemps('1 min'), true);
+  assert.equal(enTemps('3 × 10'), false);
+  assert.equal(enTemps('8 par côté'), false);
+  assert.equal(enTemps(null), false);
+  assert.equal(lireReel(''), undefined);
+  assert.equal(lireReel('12'), 12);
+  assert.equal(lireReel('0'), null);
+  assert.equal(lireReel('1,5'), null);
 });

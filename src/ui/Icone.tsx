@@ -1,5 +1,6 @@
 // Affiche une icône Tabler (trait fin, couleur au choix).
 import type { ComponentType } from 'react';
+import type { ColorValue } from 'react-native';
 import Svg, { Circle, Line, Path, Polyline, Rect } from 'react-native-svg';
 
 import { ICONES, type ElementIcone, type NomIcone } from './icones-tabler';
@@ -16,7 +17,7 @@ const COMPOSANTS: Record<ElementIcone[0], ComponentType<AttributsSvg>> = {
 
 type Props = {
   nom: NomIcone;
-  couleur: string;
+  couleur: ColorValue;
   taille?: number;
   epaisseur?: number;
 };

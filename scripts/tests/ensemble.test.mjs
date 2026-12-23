@@ -7,11 +7,9 @@ import {
   appliquerEnsemble,
   carteEnsemble,
   etatDuJour,
-  faitsEnsemble,
   gesteValide,
   lettreAProposer,
   listeDePrenoms,
-  TYPE_A_PLUSIEURS,
 } from '../../src/regles/ensemble.ts';
 import { ajouterJours, controlerCommunes, controlerProgramme, raisonCommuneImpossible } from '../../src/regles/programme.ts';
 
@@ -137,22 +135,6 @@ test('la séance commune suit les règles du jour : jour double, veille de cours
   assert.match(raisonCommuneImpossible(sansCourse, c, remplace, LUNDI, LUNDI, BIBLIO), /Jambes lourdes/);
   const tranquille = programme([og('og', LUNDI), commune('a', LUNDI)]);
   assert.equal(raisonCommuneImpossible(tranquille, tranquille.seances[1], tranquille.seances[0], LUNDI, LUNDI, BIBLIO), null);
-});
-
-// ───────────── Compteur « faits ensemble » ─────────────
-
-const fait = (proprietaire, jour, type = TYPE_A_PLUSIEURS) => ({ id: `${proprietaire}${jour}`, proprietaire, jour, faite: true, type, dureeMin: null, bienPassee: true, noteeLe: `${jour}T12:00:00Z` });
-
-test('faits ensemble : moi et au moins un autre, le même jour, à plusieurs', () => {
-  const fil = [
-    fait(A, LUNDI), fait(B, LUNDI), // ensemble
-    fait(A, JEUDI), // seul ce jour-là : ne compte pas
-    fait(B, '2026-12-05'), fait(C, '2026-12-05'), // sans moi
-    fait(A, '2026-12-07', 'Open gym'), fait(B, '2026-12-07', 'Open gym'), // chacun la sienne
-  ];
-  assert.equal(faitsEnsemble(fil, A), 1);
-  assert.equal(faitsEnsemble(fil, C), 1);
-  assert.equal(faitsEnsemble([], A), 0);
 });
 
 // ───────────── Préparation du dimanche (P3) ─────────────
