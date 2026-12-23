@@ -4,7 +4,7 @@
 // iPhone), Strava, et le compte.
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Image, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,9 +13,9 @@ import { AVATARS, PORTRAITS, portraitParDefaut, tenueDe, type Portrait } from '.
 import { styleTexte, styleTitre } from '../apparence/polices';
 import { THEME, VERT } from '../apparence/themes';
 import { useEtat } from '../donnees/etat';
+import { effacerReglage, lireReglage } from '../donnees/poche';
 import { useProgramme } from '../donnees/programme';
 import { useRappel } from '../donnees/rappel';
-import { supabase } from '../donnees/supabase';
 import { jourEnClair } from '../regles/programme';
 import { decaler, heureEnClair, PAS_MINUTES, rappelsAPlanifier } from '../regles/rappel';
 import { jourLocal } from '../regles/validation';
@@ -36,7 +36,7 @@ const ORDRE = Object.keys(LIEU);
 export default function PageProfil() {
   const marges = useSafeAreaInsets();
   const { width: w } = useWindowDimensions();
-  const { profil, moi, choisirPortrait } = useEtat();
+  const { compte, profil, moi, deuxProfils, choisirPortrait, quitter } = useEtat();
   const [choix, setChoix] = useState<Portrait | null | undefined>(undefined); // affiché tout de suite, avant la réponse du casier
   const { programme } = useProgramme();
   const { reglage, autorisation, changer } = useRappel();
@@ -57,19 +57,30 @@ export default function PageProfil() {
   };
 
   // Le parcours des proches, en essai sur le compte du duo : rien n'est envoyé ni gardé (voir bienvenue.tsx).
-  const essayerAccueil = () => {
+  const ouvrirAccueil = (mode: 'essai' | 'refaire') => {
     if (router.canDismiss()) router.dismissAll();
-    router.push('/bienvenue?essai=1');
+    router.push(`/bienvenue?${mode}=1`);
+  };
+  // Gênes, âge, taille et poids du parcours : gardés sur cet iPhone seulement, effaçables ici (promis à l'accueil).
+  const [sante, setSante] = useState(false);
+  const cleSante = compte ? `sante|${compte}` : null;
+  useEffect(() => {
+    if (cleSante) lireReglage(cleSante).then((s) => setSante(!!s)).catch(() => undefined);
+  }, [cleSante]);
+  const effacerSante = async () => {
+    if (!cleSante || !(await confirmer('Effacer tes infos santé ?', 'Gênes, âge, taille et poids disparaissent de cet iPhone. Ton programme ne change pas.', 'Effacer'))) return;
+    await effacerReglage(cleSante);
+    setSante(false);
   };
   const changerDeProfil = () => {
     if (router.canDismiss()) router.dismissAll();
     router.replace('/');
   };
-  // Un téléphone = un compte. Le duo revient par « J'ai déjà un compte » avec son code ; un proche
-  // n'a pas encore de code perso : en partant, il perd ce compte.
+  // Un téléphone = un compte. On revient par « J'ai déjà un compte », avec son prénom et son code ; un proche
+  // qui n'a pas choisi le sien perd ce compte en partant.
   const seDeconnecter = async () => {
-    if (!profil && !(await confirmer('Quitter ce compte ?', 'Tu n’as pas encore de code perso : tu ne pourras pas revenir sur ce compte.', 'Quitter', 'Rester'))) return;
-    await supabase.auth.signOut();
+    if (!profil && !moi?.code && !(await confirmer('Quitter ce compte ?', 'Tu n’as pas encore de code perso : tu ne pourras pas revenir sur ce compte.', 'Quitter', 'Rester'))) return;
+    await quitter();
     if (router.canDismiss()) router.dismissAll();
     router.replace('/');
   };
@@ -132,9 +143,12 @@ export default function PageProfil() {
           </Carte>
 
           <Carte style={styles.carte}>
-            {profil && <Ligne texte="Essayer l’accueil des proches" onPress={essayerAccueil} />}
-            {profil && <Ligne texte="Changer de profil" onPress={changerDeProfil} trait />}
-            <Ligne texte="Se déconnecter" onPress={() => void seDeconnecter()} trait={Boolean(profil)} sansFleche />
+            {!profil && <Ligne texte={moi?.code ? 'Changer mon code perso' : 'Choisir mon code perso'} onPress={() => router.push('/code')} />}
+            {profil !== 'Curtis' && <Ligne texte="Refaire mon parcours" onPress={() => ouvrirAccueil('refaire')} trait={!profil} />}
+            {deuxProfils && <Ligne texte="Essayer l’accueil des proches" onPress={() => ouvrirAccueil('essai')} trait={profil !== 'Curtis'} />}
+            {deuxProfils && <Ligne texte="Changer de profil" onPress={changerDeProfil} trait />}
+            {sante && <Ligne texte="Effacer mes infos santé" onPress={() => void effacerSante()} trait sansFleche />}
+            <Ligne texte="Se déconnecter" onPress={() => void seDeconnecter()} trait sansFleche />
           </Carte>
         </View>
       </ScrollView>

@@ -10,8 +10,9 @@ const SEMAINES = 12; // recopié de modele.ts (les règles ne s'importent que de
 
 // jours et jour_long : 0 = lundi … 6 = dimanche (jour_long null : peu importe). debut : le lundi de
 // la semaine 1. piste : une piste d'athlétisme à côté (Route).
+// choisi_jour : le jour où le programme a été choisi (AAAA-MM-JJ, heure de l'iPhone).
 export type ChoixDeBase = {
-  cle: string; variante: string; niveau: Niveau; jours: number[]; debut: string; choisi_le: string; jour_long?: number | null; piste?: boolean;
+  cle: string; variante: string; niveau: Niveau; jours: number[]; debut: string; choisi_le: string; choisi_jour?: string; jour_long?: number | null; piste?: boolean;
 };
 export type DonneeDeBase = { seance: string; bloc: number; blocs: { titre: string; duree_min: number; exercices: ExerciceDonne[] }[] };
 export type ProgrammeDeBase = Modele & { prudent: boolean; niveau: Niveau; donnees: DonneeDeBase[] };
@@ -23,6 +24,13 @@ export const varianteDe = (cle: string, objectif?: string): string =>
 const jourNum = (jour: string) => Date.UTC(+jour.slice(0, 4), +jour.slice(5, 7) - 1, +jour.slice(8, 10)) / 864e5;
 const plusJours = (jour: string, n: number) => new Date((jourNum(jour) + n) * 864e5).toISOString().slice(0, 10);
 export const lundiDe = (jour: string) => plusJours(jour, -((new Date(jourNum(jour) * 864e5).getUTCDay() + 6) % 7));
+
+// La semaine 1 : celle-ci s'il reste un jour d'entraînement, sinon la suivante (arrivé un samedi avec
+// lundi, mercredi, vendredi, on ne perd pas sa première semaine).
+export function debutDe(jours: readonly number[], aujourdhui: string): string {
+  const lundi = lundiDe(aujourdhui);
+  return jours.some((j) => plusJours(lundi, j) >= aujourdhui) ? lundi : plusJours(lundi, 7);
+}
 
 // 1 pour la semaine du début ; au-delà de 12, le programme est fini.
 export const semaineDe = (debut: string, jour: string) => Math.max(1, Math.floor((jourNum(jour) - jourNum(debut)) / 7) + 1);
@@ -162,7 +170,8 @@ export function programmeDeBase(p: ProgrammeDeBase, choix: ChoixDeBase, aujourdh
       const visee = semaine.filter((s) => s.jour >= c.note_jour).sort((a, b) => ecart(a) - ecart(b) || b.jour.localeCompare(a.jour))[0];
       if (visee) semaine.splice(semaine.indexOf(visee), 1);
     }
-    seances.push(...semaine);
+    // Rien avant d'avoir choisi : arrivé un mercredi, le lundi n'est pas « Manqué ».
+    seances.push(...semaine.filter((s) => !choix.choisi_jour || s.jour >= choix.choisi_jour));
     for (const c of occ) {
       seances.push({
         id: `cours-${c.id}-${c.date}`, jour: c.date, nature: 'cours', titre: c.type === 'Autre' ? 'Cours' : c.type, objectif: null, duree_min: null, cle: false, blocs: [],

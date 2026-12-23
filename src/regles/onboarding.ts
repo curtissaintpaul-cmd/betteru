@@ -236,9 +236,9 @@ export function finProgramme(aujourdhui: Date): string {
 export const pacteParDefaut = (r: Reponses, aujourdhui: Date) =>
   `Moi, ${r.prenom ?? ''}, je tiens mes ${r.jours.length} séances par semaine jusqu’au ${finProgramme(aujourdhui)}.`;
 
-// Garde-fou : l'accueil n'enregistre rien en essai, ni sur le compte de Curtis ou Malaurie (le duo).
-// L'essai ouvert depuis Profil tourne sur leur compte : il remplacerait leur vrai programme.
-export const peutEnregistrer = (o: { essai: boolean; duo: boolean }) => !o.essai && !o.duo;
+// Garde-fou : l'accueil n'enregistre rien en essai, ni sur le compte de Curtis ou Malaurie (le duo) sauf
+// s'ils refont leur parcours exprès (« Refaire mon parcours », dans Profil) : il remplace leur programme.
+export const peutEnregistrer = (o: { essai: boolean; duo: boolean; refaire?: boolean }) => !o.essai && (!o.duo || o.refaire === true);
 
 // Ce qui part au casier (choix de Curtis du 09/12) : records compris, et un seul oui/non « prudent »
 // pour les gênes (prudent seulement avec une gêne cochée, choix du 12/12). Le reste du programme

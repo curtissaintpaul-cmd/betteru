@@ -3,12 +3,15 @@
 // (src/regles/onboarding.ts) : ouverture, invitation, ce que voit le groupe, plan, les questions
 // devant la statue, consentement santé, point de départ, pacte signé au doigt, éveil.
 //
-// Deux modes :
+// Trois modes :
 // - le vrai parcours d'un proche (pas de session, ou un proche qui n'a pas fini) : le code
 //   d'invitation crée son compte, et « Voir ma semaine » enregistre ses réponses (santé et pacte sur
-//   le téléphone, le reste au casier) puis choisit son programme de base ;
+//   le téléphone, le reste au casier) et choisit son programme de base ;
+// - « Refaire mon parcours », depuis Profil (/bienvenue?refaire=1) : le même, sur un compte qui existe ;
 // - l'essai, ouvert depuis Profil (/bienvenue?essai=1) sur le compte de Curtis ou Malaurie : rien
-//   n'est envoyé ni gardé (garde-fou peutEnregistrer, testé ; la base refuse aussi pour le duo).
+//   n'est envoyé ni gardé (garde-fou peutEnregistrer, testé).
+// Les réponses en cours sont gardées sur le téléphone jusqu'à la fin : fermer l'app, un appel ou un
+// écran reconstruit ne font pas recommencer le parcours.
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -22,7 +25,8 @@ import { styleTexte, styleTitre } from '../apparence/polices';
 import { THEME } from '../apparence/themes';
 import { useBibliotheque } from '../donnees/bibliotheque';
 import { useEtat } from '../donnees/etat';
-import { rangerReglage } from '../donnees/poche';
+import { prenomLibre } from '../donnees/comptes';
+import { effacerBrouillon, lireBrouillon, rangerBrouillon, rangerReglage } from '../donnees/poche';
 import { useProgramme } from '../donnees/programme';
 import { supabase } from '../donnees/supabase';
 import type { Niveau } from '../regles/modele';
@@ -70,14 +74,14 @@ function Ico({ d, taille = 22, couleur = ENCRE, epaisseur = 2 }: { d: string; ta
 export default function Bienvenue() {
   const marges = useSafeAreaInsets();
   const reduit = useMouvementReduit();
-  const [pos, setPos] = useState(0);
-  const [r, setR] = useState<Reponses>(reponsesVides);
+  const { essai, refaire } = useLocalSearchParams<{ essai?: string; refaire?: string }>();
+  const { profil, moi, compte, rejoindre, finirAccueil } = useEtat();
+  const [pos, setPos] = useState(refaire === '1' ? 1 : 0); // sans l'ouverture pour qui la connaît
+  const [r, setR] = useState<Reponses>(() => ({ ...reponsesVides(), prenom: refaire === '1' ? moi?.prenom : undefined }));
   const [signe, setSigne] = useState(false);
-  const { essai } = useLocalSearchParams<{ essai?: string }>();
-  const { profil, compte, rejoindre, finirAccueil } = useEtat();
-  const { choisirProgrammeDeBase } = useProgramme();
+  const { choisirProgrammeDeBase, actualiser } = useProgramme();
   const bibliotheque = useBibliotheque();
-  const enregistre = peutEnregistrer({ essai: essai === '1', duo: profil !== null });
+  const enregistre = peutEnregistrer({ essai: essai === '1', duo: profil !== null, refaire: refaire === '1' });
   const [envoi, setEnvoi] = useState<{ enCours: boolean; erreur?: string }>({ enCours: false });
   const [h] = useState(() => new Animated.Value(0)); // hauteur de la couleur sur la statue
   const [pc] = useState(() => new Animated.Value(0)); // jauge
@@ -96,6 +100,31 @@ export default function Bienvenue() {
     // Seulement quand l'étape change (une réponse en cours ne fait pas bouger la statue).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pos]);
+
+  // Le parcours en cours, repris là où il en était. On ne range qu'une fois l'ancien relu.
+  const brouillon = enregistre && compte ? `accueil|${compte}` : null;
+  const [relu, setRelu] = useState(false);
+  useEffect(() => {
+    if (!brouillon) return;
+    let actif = true;
+    lireBrouillon(brouillon)
+      .then((texte) => {
+        if (!actif || !texte) return;
+        const garde = JSON.parse(texte) as { e: Etape; r: Reponses };
+        const rang = flux(garde.r).indexOf(garde.e);
+        if (rang < 0) return;
+        setR(garde.r);
+        setPos(rang);
+      })
+      .catch((erreur: unknown) => console.warn(`Parcours en cours illisible : ${String(erreur)}`))
+      .finally(() => actif && setRelu(true));
+    return () => {
+      actif = false;
+    };
+  }, [brouillon]);
+  useEffect(() => {
+    if (brouillon && relu && pos > 1) rangerBrouillon(brouillon, JSON.stringify({ e, r })).catch(() => undefined);
+  }, [brouillon, relu, pos, e, r]);
 
   // L'ouverture passe seule après 2,3 s (ou au toucher).
   useEffect(() => {
@@ -128,11 +157,14 @@ export default function Bienvenue() {
       const tel = pourLeTelephone(r, new Date().toISOString());
       if (tel.sante) await rangerReglage(`sante|${compte}`, JSON.stringify(tel.sante));
       if (tel.pacte) await rangerReglage(`pacte|${compte}`, JSON.stringify(tel.pacte));
+      // Le programme d'abord : si l'app est coupée entre les deux, l'accueil reprend au lieu de finir sans programme.
+      await choisirProgrammeDeBase({ cle: choisir(r), objectif: r.objectif, niveau: r.niveau as Niveau, jours: r.jours, jourLong: r.jourLong, piste: r.piste });
       const { error } = await supabase.rpc('terminer_accueil', pourLeCasier(r));
       if (error) throw new Error(error.message);
-      await choisirProgrammeDeBase({ cle: choisir(r), objectif: r.objectif, niveau: r.niveau as Niveau, jours: r.jours, jourLong: r.jourLong, piste: r.piste });
+      await actualiser(); // la prudence vient d'être donnée au casier : elle change les séances
+      if (brouillon) await effacerBrouillon(brouillon).catch(() => undefined);
       await finirAccueil(r.prenom ?? '', r.sexe === 'f' ? 'femme' : 'homme', r.sport);
-      void bibliotheque.actualiser(); // la prudence vient d'être donnée au casier : fiches permises à relire
+      void bibliotheque.actualiser(); // et les fiches permises
       router.replace('/semaine');
     } catch (erreur) {
       const detail = erreur instanceof Error ? erreur.message : String(erreur);
@@ -162,6 +194,7 @@ export default function Bienvenue() {
         <Bas bas={bas} style={{ paddingTop: 22 }}>
           <Bouton titre="Commencer" onPress={suivant} />
           {enregistre && !compte && <Lien titre="J’ai déjà un compte" onPress={() => router.replace('/?connexion=1')} />}
+          {refaire === '1' && <Lien titre="Garder mon programme" onPress={() => (router.canGoBack() ? router.back() : router.replace('/aujourdhui'))} />}
         </Bas>
       </>,
     );
@@ -177,8 +210,8 @@ export default function Bienvenue() {
         <Milieu>
           <Entete icone={I.groupe} titre="Ce que ton groupe verra" sous={`Groupe de ${HOTE}. Pour s’encourager, pas pour se comparer.`} />
           <Carte rang={1} style={styles.liste}>
-            <Ligne ico={<Pastille ok />} titre="Ils voient" sous="Ton portrait, tes séances faites, leur type et leur durée, ton ressenti, tes encouragements, tes cours réservés." />
-            <Ligne ico={<Pastille ok={false} />} titre="Jamais" sous="Tes gênes, ton âge, ta taille, ton poids, tes charges et ton pacte." separe />
+            <Ligne ico={<Pastille ok />} titre="Ils voient" sous="Ton portrait, tes séances faites (leur type, leur durée, si elles se sont bien passées), tes encouragements, tes cours réservés." />
+            <Ligne ico={<Pastille ok={false} />} titre="Jamais" sous="Tes gênes, ton âge, ta taille, ton poids, tes charges, tes notes et ton pacte." separe />
           </Carte>
         </Milieu>
         <Bas bas={bas}><Bouton titre="D’accord" onPress={suivant} /></Bas>
@@ -263,7 +296,7 @@ export default function Bienvenue() {
 
   if (e === 'pacte') {
     return page(
-      <Pacte r={r} signe={signe} bas={bas} onTexte={(pacte) => maj({ pacte })} onSigne={(pacte) => { maj({ pacte }); setSigne(true); setTimeout(suivant, 520); }} onSuite={suivant} />,
+      <Pacte r={r} signe={signe} bas={bas} onTexte={(pacte) => maj({ pacte })} onSigne={(pacte) => { maj({ pacte }); setSigne(true); }} onSuite={suivant} />,
     );
   }
 
@@ -300,7 +333,7 @@ export default function Bienvenue() {
   let saisie: ReactNode = null;
   let boutons: ReactNode = null;
   if (e === 'prenom') {
-    return page(<Prenom r={r} bas={bas} onFini={(prenom) => { setR((a) => ({ ...a, prenom, pacte: undefined })); suivant(); }} />, false, <>{haut}<Scene>{figure}</Scene></>);
+    return page(<Prenom r={r} bas={bas} libre={enregistre && !profil ? prenomLibre : undefined} onFini={(prenom) => { setR((a) => ({ ...a, prenom, pacte: undefined })); suivant(); }} />, false, <>{haut}<Scene>{figure}</Scene></>);
   } else if (e === 'sexe') {
     saisie = choix([{ v: 'h', titre: 'Homme' }, { v: 'f', titre: 'Femme' }, { v: 'n', titre: 'Je préfère ne pas dire' }], (v) => { maj({ sexe: v as Sexe }); suivant(); });
   } else if (e === 'sport') {
@@ -437,11 +470,16 @@ function QuestionTexte({ r, e }: { r: Reponses; e: Etape }) {
   );
 }
 
-function Prenom({ r, bas, onFini }: { r: Reponses; bas: number; onFini: (p: string) => void }) {
+function Prenom({ r, bas, libre, onFini }: { r: Reponses; bas: number; libre?: (p: string) => Promise<boolean>; onFini: (p: string) => void }) {
   const [saisie, setSaisie] = useState(r.prenom ?? '');
-  const valider = () => {
-    const p = saisie.trim();
-    if (p) onFini(p[0].toUpperCase() + p.slice(1));
+  const [envoi, setEnvoi] = useState<{ enCours: boolean; pris?: string }>({ enCours: false });
+  const valider = async () => {
+    const brut = saisie.trim();
+    if (!brut || envoi.enCours) return;
+    const p = brut[0].toUpperCase() + brut.slice(1);
+    setEnvoi({ enCours: true });
+    if (!libre || (await libre(p))) return onFini(p);
+    setEnvoi({ enCours: false, pris: p });
   };
   return (
     <>
@@ -450,7 +488,7 @@ function Prenom({ r, bas, onFini }: { r: Reponses; bas: number; onFini: (p: stri
         <TextInput
           style={[styles.carte, styles.champ]}
           value={saisie}
-          onChangeText={setSaisie}
+          onChangeText={(t) => { setSaisie(t); setEnvoi({ enCours: false }); }}
           placeholder="Ton prénom"
           placeholderTextColor="rgba(12,13,16,0.32)"
           autoComplete="given-name"
@@ -462,7 +500,9 @@ function Prenom({ r, bas, onFini }: { r: Reponses; bas: number; onFini: (p: stri
           accessibilityLabel="Ton prénom"
         />
       </View>
-      <View style={[styles.bas, { paddingBottom: bas }]}><Bouton titre="Continuer" onPress={valider} desactive={!saisie.trim()} /></View>
+      <View style={[styles.bas, { paddingBottom: bas }]}><Bouton titre={envoi.enCours ? 'Un instant…' : 'Continuer'} onPress={valider} desactive={!saisie.trim() || envoi.enCours} />
+        {envoi.pris && <Text style={[styles.note, { color: '#C2410C' }]} accessibilityLiveRegion="polite">Il y a déjà {envoi.pris} dans l’app. Ajoute la première lettre de ton nom.</Text>}
+      </View>
     </>
   );
 }
@@ -502,7 +542,7 @@ function Invitation({ r, bas, essai, inscrit, rejoindre, onFini }: { r: Reponses
   if (inscrit) {
     return (
       <>
-        <Milieu><Entete icone={I.ticket} titre="Tu es dans le groupe" sous={`Ton code d’invitation a marché : tu fais partie du groupe de ${HOTE}.`} /></Milieu>
+        <Milieu><Entete icone={I.ticket} titre="Tu es dans le groupe" sous={`Tu fais partie du groupe de ${HOTE}.`} /></Milieu>
         <View style={[styles.bas, { paddingBottom: bas }]}><Bouton titre="Continuer" onPress={() => onFini(code)} /></View>
       </>
     );
@@ -559,7 +599,7 @@ function Analyse({ r, bas, reduit, onSuite }: { r: Reponses; bas: number; reduit
   const lignes = [
     `${reponse(r, 'sport')}, ${reponse(r, 'niveau').toLowerCase()}`,
     `${r.jours.length} séances par semaine`,
-    r.consent ? (vraiesGenes(r).length ? `Sans gêne pour : ${vraiesGenes(r).join(', ').toLowerCase()}` : 'Aucune gêne à ménager') : 'Infos santé non données',
+    r.consent ? (vraiesGenes(r).length ? `On ménage : ${vraiesGenes(r).join(', ').toLowerCase()}` : 'Aucune gêne à ménager') : 'Infos santé non données',
     `Programme : ${PROGRAMMES[choisir(r)]}`,
   ];
   useEffect(() => {
@@ -645,7 +685,7 @@ function Pacte({ r, signe, bas, onTexte, onSigne, onSuite }: { r: Reponses; sign
         </ReAnimated.View>
       </Milieu>
       <ReAnimated.View entering={arrivee(3)}>
-        <Empreinte signe={signe} desactive={!texte.trim()} onSigne={() => onSigne(texte.trim())} />
+        <Empreinte signe={signe} desactive={!texte.trim()} onSigne={() => onSigne(texte.trim())} onLeve={() => setTimeout(onSuite, 520)} />
       </ReAnimated.View>
       <View style={[styles.bas, { paddingBottom: bas }, !signe && { opacity: 0 }]} pointerEvents={signe ? 'auto' : 'none'}>
         <Bouton titre="Continuer" onPress={onSuite} />

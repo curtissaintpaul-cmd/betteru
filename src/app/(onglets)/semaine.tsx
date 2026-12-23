@@ -372,7 +372,7 @@ function PageSemaine({ semaine, aujourdhui, validations, objectif, portee, jours
         </Text>
       )}
       <Suivi objectif={objectif} aujourdhui={aujourdhui} faits={faits} prevus={prevus} aVenir={!enCours && !passee} />
-      {moi.proche && !passee && (
+      {programme.id.startsWith('base-') && !passee && (
         <Touchable libelle="J’ai réservé un cours" onPress={() => router.push({ pathname: '/cours', params: { semaine: semaine.du } })} style={styles.reserver}>
           <Icone nom="calendar-week" couleur={THEME.texte} taille={20} />
           <Text style={[styleTexte(16, true), { color: THEME.texte }]}>J’ai réservé un cours</Text>

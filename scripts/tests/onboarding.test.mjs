@@ -69,6 +69,8 @@ test('garde-fou : l\'essai depuis Profil et le compte du duo n\'enregistrent jam
   assert.equal(peutEnregistrer({ essai: false, duo: true }), false); // ouvert sans le mot « essai », mais sur leur compte
   assert.equal(peutEnregistrer({ essai: true, duo: false }), false);
   assert.equal(peutEnregistrer({ essai: false, duo: false }), true); // le vrai parcours d'un proche
+  assert.equal(peutEnregistrer({ essai: false, duo: true, refaire: true }), true); // Malaurie refait son parcours exprès
+  assert.equal(peutEnregistrer({ essai: true, duo: true, refaire: true }), false);
 });
 
 test('casier et téléphone : la santé ne part jamais au casier', () => {

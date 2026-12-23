@@ -1,7 +1,9 @@
 // Signature du pacte : garder le doigt 1,2 s sur l'empreinte. L'anneau se remplit en vert ; lâcher
 // avant la fin le vide. Un geste de signature : rien n'est lu ni enregistré de l'empreinte.
+// L'écran suivant attend que le doigt se lève (onLeve) : s'il change sous le doigt, React Native croit le doigt toujours
+// posé, et le premier appui après chaque saisie est perdu (vu le 23/12).
 import * as Haptics from 'expo-haptics';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -12,9 +14,10 @@ const DUREE = 1200;
 const VERT = '#12B865';
 const DOIGT = ['M18.9 7a8 8 0 0 1 1.1 5v1a6 6 0 0 0 .8 3', 'M8 11a4 4 0 0 1 8 0v1a10 10 0 0 0 2 6', 'M12 11v2a14 14 0 0 0 2.5 8', 'M8 15a18 18 0 0 0 1.8 6', 'M4.9 19a22 22 0 0 1 -.9 -7v-1a8 8 0 0 1 12 -6.95'];
 
-export function Empreinte({ signe, desactive, onSigne }: { signe: boolean; desactive: boolean; onSigne: () => void }) {
+export function Empreinte({ signe, desactive, onSigne, onLeve }: { signe: boolean; desactive: boolean; onSigne: () => void; onLeve: () => void }) {
   const [progres] = useState(() => new Animated.Value(signe ? 1 : 0));
   const [tient, setTient] = useState(false);
+  const vientDeSigner = useRef(false);
   // L'anneau suit la valeur animée (un cercle animé directement fait une erreur sur le web).
   const [rempli, setRempli] = useState(signe ? 1 : 0);
   useEffect(() => {
@@ -29,6 +32,7 @@ export function Empreinte({ signe, desactive, onSigne }: { signe: boolean; desac
     Animated.timing(progres, { toValue: 1, duration: DUREE, easing: Easing.linear, useNativeDriver: false }).start(({ finished }) => {
       if (!finished) return;
       setTient(false);
+      vientDeSigner.current = true;
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       onSigne();
     });
@@ -45,6 +49,11 @@ export function Empreinte({ signe, desactive, onSigne }: { signe: boolean; desac
       <Pressable
         onPressIn={tenir}
         onPressOut={lacher}
+        onTouchEnd={() => {
+          if (!vientDeSigner.current) return;
+          vientDeSigner.current = false;
+          onLeve();
+        }}
         delayLongPress={5000}
         accessibilityRole="button"
         accessibilityLabel={signe ? 'Pacte signé' : 'Garde le doigt appuyé pour signer ton pacte'}

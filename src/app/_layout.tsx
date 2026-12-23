@@ -1,6 +1,6 @@
 // Structure de navigation de BetterU (Expo Router : chaque fichier de src/app est un écran).
 //
-//   index              Accueil : choix du profil
+//   index              l'entrée : le profil de cet iPhone, ou son prénom et son code
 //   (onglets)/         la barre d'onglets : Aujourd'hui, Semaine, Duo
 //   seance/[id]        la page de la séance : tout ce qui est prévu, et « Commencer »
 //   seance/encours     pendant l'effort : un exercice à la fois, en grand ; la flèche referme
@@ -10,7 +10,8 @@
 //   deplacer           déplacer un open gym sans le porter au doigt, en feuille, depuis la séance
 //   cours              noter ou enlever un cours réservé (proche), page qui monte, depuis Semaine
 //   ecrire             écrire un mot à l'autre, page qui monte, depuis Duo et Aujourd'hui
-//   bienvenue          parcours d'accueil d'un proche (onboarding V4), en essai depuis Profil
+//   bienvenue          parcours d'accueil (onboarding V4) : un proche qui arrive, ou refait depuis Profil
+//   code               le code perso d'un proche, page qui monte, depuis Profil et Aujourd'hui
 // En tout premier : complète le nom d'adresse avant que la navigation démarre (voir le fichier).
 import '../plateforme/nomAdresse';
 
@@ -79,6 +80,7 @@ export default function Racine() {
         <Stack.Screen name="ecrire" options={{ presentation: 'modal' }} />
         {/* Plein écran, sans geste de retour : le parcours a son propre bouton retour */}
         <Stack.Screen name="bienvenue" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
+        <Stack.Screen name="code" options={{ presentation: 'modal' }} />
         <Stack.Screen name="profil" options={{ presentation: 'modal' }} />
       </Stack>
       <MotBref />

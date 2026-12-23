@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { adresseCachee, codeValide, nettoyerSaisie, profilDeAdresse } from '../../src/regles/code.ts';
+import { adresseCachee, codeValide, nettoyerSaisie, profilDeAdresse, profilDuPrenom } from '../../src/regles/code.ts';
 import { depuisLigneSeance, versLigneDuo, versLigneSeance } from '../../src/regles/partage.ts';
 import { reponsesCompletes, versValidation } from '../../src/regles/validation.ts';
 
@@ -22,6 +22,8 @@ test('adresse cachée : inventée, réservée, réversible', () => {
   assert.equal(profilDeAdresse('MALAURIE@betteru.invalid'), 'Malaurie');
   assert.equal(profilDeAdresse('quelquun@ailleurs.fr'), undefined);
   assert.equal(profilDeAdresse(undefined), undefined);
+  assert.equal(profilDuPrenom(' malaurie '), 'Malaurie'); // « J'ai déjà un compte » : le duo se reconnaît au prénom
+  assert.equal(profilDuPrenom('Inès'), undefined);
 });
 
 const maintenant = new Date(2026, 10, 28, 9, 30);

@@ -34,8 +34,9 @@ type Props = { jour: JourVu; sexe: 'homme' | 'femme'; accueil?: Accueil };
 const HAUT = 218; // la grande carte ; les autres montrent le haut de la même photo
 const LARGE = 236;
 
-// Le titre de la grande carte tient à côté de la photo : le mot le plus long décide de la taille (~0,57 em par lettre).
-const tailleTitre = (titre: string) => Math.min(34, Math.floor(172 / (0.57 * Math.max(...titre.split(/\s+/).map((m) => m.length)))));
+// Le titre de la grande carte tient à côté de la photo, en 4 lignes : le mot le plus long décide de la taille (~0,57 em
+// par lettre), et la longueur entière pour les titres des programmes de base (« Corps entier : soulevé de terre et tractions »).
+const tailleTitre = (titre: string) => Math.min(34, Math.floor(172 / (0.57 * Math.max(...titre.split(/\s+/).map((m) => m.length)))), Math.floor(980 / titre.length));
 
 export function CarteJour({ jour, sexe, accueil }: Props) {
   const { date, titre, detail, decor, grand = false, faite = false, icone, bout, onPress } = jour;
@@ -54,7 +55,7 @@ export function CarteJour({ jour, sexe, accueil }: Props) {
       {!possible && (
         <View style={[StyleSheet.absoluteFill, non && { opacity: 0.3 }]} pointerEvents="none">
           <Image source={PHOTOS_SEMAINE[decor][sexe]} style={[styles.photo, grand ? { width: LARGE, height: HAUT } : { width: 210, height: (210 * HAUT) / LARGE }]} />
-          <LinearGradient colors={['#FFFFFF', '#FFFFFF', 'rgba(255,255,255,0)']} locations={grand ? [0, 0.36, 0.58] : [0, 0.42, 0.74]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={['#FFFFFF', '#FFFFFF', 'rgba(255,255,255,0)']} locations={grand ? [0, 0.43, 0.63] : [0, 0.54, 0.8]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
         </View>
       )}
       {faite && <View style={[styles.coche, styles.cocheHaut]}><Icone nom="check" couleur={THEME.texte} taille={18} epaisseur={3} /></View>}

@@ -22,7 +22,7 @@ import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { lundiDe, programmeDeBase, varianteDe, type ChoixDeBase, type CoursReserve, type ProgrammeDeBase } from '../regles/base';
+import { debutDe, programmeDeBase, varianteDe, type ChoixDeBase, type CoursReserve, type ProgrammeDeBase } from '../regles/base';
 import { kettlebellEnEntier } from '../regles/bibliotheque';
 import { objectifDuCasier, type ObjectifCourse } from '../regles/course';
 import { appliquerEnsemble } from '../regles/ensemble';
@@ -102,7 +102,7 @@ async function programmeDeBaseChoisi(apres: string | null): Promise<Programme | 
   if (!c || (apres && Date.parse(c.choisi_le) < Date.parse(apres))) return null;
   const { data, error } = await supabase.rpc('programme_de_base', { p_cle: c.cle, p_niveau: c.niveau });
   if (error) throw new Error(error.message);
-  return data ? programmeDeBase(data as ProgrammeDeBase, c, jourLocal(new Date()), await mesCours()) : null;
+  return data ? programmeDeBase(data as ProgrammeDeBase, { ...c, choisi_jour: jourLocal(new Date(c.choisi_le)) }, jourLocal(new Date()), await mesCours()) : null;
 }
 
 const cleObjectifs = (proprietaire: string) => `objectifs-course|${proprietaire}`;
@@ -239,11 +239,11 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
     [compte],
   );
 
-  // Commence le lundi de cette semaine : la séance du jour est là dès la fin de l'accueil.
+  // Commence cette semaine s'il y reste un jour d'entraînement : la séance du jour est là dès la fin de l'accueil.
   const choisirProgrammeDeBase = useCallback<EtatProgramme['choisirProgrammeDeBase']>(
     async ({ cle, objectif, niveau, jours, jourLong, piste }) => {
       if (!compte) throw new Error('Aucun compte connecté : le programme n’est pas enregistré.');
-      const ligne = { proprietaire: compte, cle, variante: varianteDe(cle, objectif), niveau, jours, jour_long: jourLong ?? null, piste: piste ?? false, debut: lundiDe(jourLocal(new Date())), choisi_le: new Date().toISOString() };
+      const ligne = { proprietaire: compte, cle, variante: varianteDe(cle, objectif), niveau, jours, jour_long: jourLong ?? null, piste: piste ?? false, debut: debutDe(jours, jourLocal(new Date())), choisi_le: new Date().toISOString() };
       const { error } = await supabase.from('programme_choisi').upsert(ligne);
       if (error) throw new Error(error.message);
       await rafraichir(compte);

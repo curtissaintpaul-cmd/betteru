@@ -425,3 +425,8 @@ export async function rangerReglage(cle: string, valeur: string): Promise<void> 
   const db = await base();
   await db.runAsync('INSERT OR REPLACE INTO reglages (cle, valeur) VALUES (?, ?)', cle, valeur);
 }
+
+export async function effacerReglage(cle: string): Promise<void> {
+  const db = await base();
+  await db.runAsync('DELETE FROM reglages WHERE cle = ?', cle);
+}

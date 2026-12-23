@@ -192,6 +192,15 @@ export default function Aujourdhui() {
         {fiches.filter((f) => f.aujourdhui).map((f) => (
           <CarteSeance key={f.scene.cle} titre={f.titre} detail={f.detail} faite={f.faite === true} exercices={f.exercices ?? []} onPress={f.action?.onPress} />
         ))}
+        {/* Un proche sans code perso perdrait tout avec son téléphone */}
+        {moi.proche && !moi.code && (
+          <Touchable libelle="Choisir mon code perso" onPress={() => router.push('/code')}>
+            <Carte style={styles.code}>
+              <Text style={[styleTexte(17, true), { color: THEME.texte }]}>Choisis ton code</Text>
+              <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 2 }]}>Il te rend ton compte si tu changes d’iPhone.</Text>
+            </Carte>
+          </Touchable>
+        )}
       </EcranFeuille>
 
       {/* Un encouragement reçu s'ouvre en haut, comme l'île dynamique */}
@@ -430,6 +439,7 @@ function CarteEnsemble() {
 }
 
 const styles = StyleSheet.create({
+  code: { paddingHorizontal: 20, paddingVertical: 16 },
   capitale: { textTransform: 'uppercase', letterSpacing: 0.8 },
   carte: { padding: 16, marginBottom: 10 },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: 8 },

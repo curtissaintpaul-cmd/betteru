@@ -36,6 +36,11 @@ export function profilDeAdresse(adresse: string | undefined | null): Profil | un
   return PROFILS.find((profil) => adresseCachee(profil) === adresse.toLowerCase());
 }
 
+// « curtis », « Malaurie  »… : le duo, reconnu au prénom tapé pour retrouver son compte.
+export function profilDuPrenom(prenom: string): Profil | undefined {
+  return PROFILS.find((profil) => profil.toLowerCase() === prenom.trim().toLowerCase());
+}
+
 export function estProfil(texte: string): texte is Profil {
   return (PROFILS as readonly string[]).includes(texte);
 }

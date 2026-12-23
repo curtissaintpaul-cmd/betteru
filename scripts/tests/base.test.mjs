@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { allegement, allegerSortie, coursDeLaSemaine, joursDesSeances, programmeDeBase, semaineDe, varianteDe } from '../../src/regles/base.ts';
+import { allegement, allegerSortie, coursDeLaSemaine, debutDe, joursDesSeances, programmeDeBase, semaineDe, varianteDe } from '../../src/regles/base.ts';
 
 const sortie = (blocs, distance_km = null) => ({ distance_km, rythme: null, blocs, mot: null });
 const b = (titre, duree = null) => ({ titre, duree, repos: null, rythme: null });
@@ -49,6 +49,14 @@ test('sortie allégée : minutes, répétitions et distance raccourcies, rien d�
   assert.match(affutage.mot, /moitié/);
   const normale = sortie([b('Footing', '40 min')]);
   assert.equal(allegerSortie(normale, 1), normale);
+});
+
+test('arrivé en cours de semaine : rien de « manqué » avant le jour du choix', () => {
+  const p = programmeDeBase(course, { ...choix, choisi_jour: '2026-12-10' }, '2026-12-10');
+  assert.deepEqual(p.seances.filter((s) => s.nature === 'course' && s.jour <= '2026-12-13').map((s) => s.jour), ['2026-12-10', '2026-12-12']);
+  assert.equal(p.seances.filter((s) => s.nature === 'course').length, 11); // les semaines suivantes sont entières
+  assert.equal(debutDe([0, 2, 4], '2026-12-25'), '2026-12-21'); // vendredi : il reste la séance du jour
+  assert.equal(debutDe([0, 2, 4], '2026-12-26'), '2026-12-28'); // samedi : la semaine 1 commence lundi
 });
 
 test('programme : 4 semaines aux jours choisis, récupération au lundi', () => {
