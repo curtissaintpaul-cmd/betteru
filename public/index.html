@@ -18,6 +18,49 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="BetterU" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- Une mise à jour remplace les morceaux de l'app. Si un téléphone en réclame un qui a changé entre-temps, on
+         redemande le morceau, puis on recharge la page, jamais sans réseau. Quatre essais rapprochés, puis
+         un toutes les 15 s, mais seulement si l'app n'a pas encore démarré (logo toujours là). -->
+    <script>
+      (function () {
+        var CLE = 'betteru-relances';
+        var enCours = false;
+        function lire() {
+          try {
+            var r = JSON.parse(sessionStorage.getItem(CLE));
+            return r && Date.now() - r.quand < 60000 ? r.fois : 0;
+          } catch (e) {
+            return 0;
+          }
+        }
+        function relancer(adresse, attente) {
+          var fois = lire();
+          var bloquee = document.getElementById('demarrage');
+          if (fois >= 4 && !bloquee) return;
+          setTimeout(function () {
+            fetch(adresse, { cache: 'reload' })
+              .then(function () {
+                sessionStorage.setItem(CLE, JSON.stringify({ fois: fois + 1, quand: Date.now() }));
+                location.reload();
+              })
+              .catch(function () {
+                enCours = false; // pas de réseau : la page en place vaut mieux qu'une page d'erreur
+                if (bloquee) relancer(adresse, 5000);
+              });
+          }, attente || (fois < 4 ? 400 + fois * 2500 : 15000));
+        }
+        addEventListener(
+          'error',
+          function (e) {
+            var adresse = e.target && e.target.src;
+            if (enCours || !adresse || adresse.indexOf('/_expo/') < 0) return;
+            enCours = true;
+            relancer(adresse);
+          },
+          true,
+        );
+      })();
+    </script>
     <!-- Réglages conseillés par react-native-web : l'app prend tout l'écran et gère son défilement -->
     <style id="expo-reset">
       html,
