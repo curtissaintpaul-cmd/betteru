@@ -3,14 +3,18 @@
 // - Rien n'est écrit : la page lit seulement mes programmes, même anciens, et leurs open gym prévus
 //   (les règles de la base ne donnent que les siens à chacun). Les séances notées et leurs charges
 //   sont déjà sur l'iPhone (useEtat).
+// - Un proche n'a pas de programme au casier : le sien est refait ici depuis sa première semaine, et ses courses
+//   comptent autant que ses open gym (seanceSuivie).
 // - Une copie est gardée dans la poche, par profil : sans réseau, la régularité s'affiche quand même.
 // - Relu à chaque arrivée sur l'onglet.
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { seanceSuivie } from '../regles/programme';
 import { historiqueLu, type HistoriqueOpenGym } from '../regles/progres';
 import { useEtat } from './etat';
 import { lireReglage, rangerReglage } from './poche';
+import { programmeDeBaseChoisi } from './programme';
 import { supabase } from './supabase';
 
 export type EtatHistorique = {
@@ -24,15 +28,16 @@ const LIGNES_MAX = 2000; // environ 4 ans de programmes : bien au-delà des 8 se
 const cle = (proprietaire: string) => `progres-open-gym|${proprietaire}`;
 
 async function lireAuCasier(): Promise<HistoriqueOpenGym> {
-  const [programmes, openGyms] = await Promise.all([
+  const [programmes, openGyms, base] = await Promise.all([
     supabase.from('programmes').select('id, du, au, prepare_le').order('prepare_le').limit(LIGNES_MAX),
     supabase.from('seances_prevues').select('programme, id, jour').eq('nature', 'open-gym').order('jour').limit(LIGNES_MAX),
+    programmeDeBaseChoisi(null, true),
   ]);
   if (programmes.error) throw new Error(programmes.error.message);
   if (openGyms.error) throw new Error(openGyms.error.message);
   return historiqueLu({
-    programmes: (programmes.data ?? []).map((p) => ({ id: p.id, du: p.du, au: p.au, prepareLe: p.prepare_le })),
-    openGyms: openGyms.data ?? [],
+    programmes: [...(programmes.data ?? []), ...(base ? [base] : [])].map((p) => ({ id: p.id, du: p.du, au: p.au, prepareLe: p.prepare_le })),
+    openGyms: [...(openGyms.data ?? []), ...(base?.seances.filter((s) => seanceSuivie(s, base.id)).map((s) => ({ programme: base.id, id: s.id, jour: s.jour })) ?? [])],
   });
 }
 

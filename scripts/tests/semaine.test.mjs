@@ -99,7 +99,10 @@ test('statuts : prévu, aujourd’hui, manqué le lendemain, fait même validé 
 test('compteur « 1 sur 2 » et déplaçable', () => {
   const v = [{ seanceId: 'og-lun', faite: true, date: '2026-11-30' }];
   const semaine = semainesDuProgramme(semaineM)[0];
-  assert.deepEqual(compteOpenGym(semaine, v, '2026-12-01'), { faits: 1, prevus: 2 });
+  assert.deepEqual(compteOpenGym(semaine, v, '2026-12-01', 'p'), { faits: 1, prevus: 2 });
+  const avecCourse = semainesDuProgramme(programme([og('og-lun', '2026-11-30'), course('2026-12-01'), cours('2026-12-02')]))[0];
+  assert.deepEqual(compteOpenGym(avecCourse, v, '2026-12-01', 'p'), { faits: 1, prevus: 1 });
+  assert.deepEqual(compteOpenGym(avecCourse, v, '2026-12-01', 'base-trail'), { faits: 1, prevus: 2 }); // un proche : ses courses comptent
   const jeu = semaineM.seances.find((s) => s.id === 'og-jeu');
   const lun = semaineM.seances.find((s) => s.id === 'og-lun');
   assert.equal(deplacable(jeu, v, '2026-12-01'), true);

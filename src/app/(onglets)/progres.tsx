@@ -1,6 +1,6 @@
 // Onglet Progrès (PRD, section 11 ; choix de Curtis, 04/12 ; refonte du 22/12, d'après la maquette validée).
 //
-// En haut, la régularité : l'avatar se remplit de menthe à mesure des open gym tenus, et chaque semaine a sa ligne de
+// En haut, la régularité : l'avatar se remplit de menthe à mesure des open gym tenus (chez un proche, ses courses aussi), et chaque semaine a sa ligne de
 // points (8 dernières semaines). Dessous, les charges : ce qui a progressé d'abord, puis le reste, le dernier fait en
 // haut ; toucher un mouvement ouvre sa courbe. Au-delà de 10 mouvements, une recherche apparaît (Curtis, 04/12 : « si on
 // a 140 exercices »). Uniquement des données notées, et tout est privé : la page ne lit que le profil connecté.
@@ -15,8 +15,9 @@ import { STATUES_FIN } from '../../apparence/images';
 import { styleTexte, styleTitre } from '../../apparence/polices';
 import { encre, THEME, VERT } from '../../apparence/themes';
 import { useEtat } from '../../donnees/etat';
+import { useProgramme } from '../../donnees/programme';
 import { useHistoriqueOpenGym } from '../../donnees/progres';
-import { jourEnClair } from '../../regles/programme';
+import { estDeBase, jourEnClair } from '../../regles/programme';
 import {
   bilanOpenGym,
   chercherMouvements,
@@ -45,6 +46,7 @@ export default function OngletProgres() {
   const marges = useSafeAreaInsets();
   const { pret, moi, compte, validations } = useEtat();
   const historique = useHistoriqueOpenGym();
+  const { programme } = useProgramme();
   const [actualisation, setActualisation] = useState(false);
   const [saisie, setSaisie] = useState('');
   const defilement = useRef<ScrollViewInstance>(null);
@@ -55,6 +57,8 @@ export default function OngletProgres() {
 
   const semaines = regularite(historique.historique.programmes, historique.historique.openGyms, validations, aujourdhui);
   const bilan = bilanOpenGym(semaines);
+  const proche = estDeBase(programme?.id ?? ''); // ses courses comptent aussi : on dit « séance »
+  const nom = !proche ? 'open gym' : bilan && bilan.faits > 1 ? 'séances' : 'séance';
   const liste = mouvements(validations);
   const avecRecherche = liste.length > SEUIL_RECHERCHE;
   const trouves = avecRecherche ? chercherMouvements(liste, saisie) : liste;
@@ -81,13 +85,13 @@ export default function OngletProgres() {
         <StatueRemplie sexe={moi.sexe} part={bilan ? bilan.faits / bilan.prevus : 0} />
         <View style={styles.dit}>
           {bilan ? (
-            <View accessible accessibilityLabel={`${bilan.faits} open gym sur ${bilan.prevus}`}>
+            <View accessible accessibilityLabel={`${bilan.faits} ${nom} sur ${bilan.prevus}`}>
               <Text style={[styleTitre(128), styles.geant]} numberOfLines={1} adjustsFontSizeToFit>
                 {bilan.faits}
                 <Text style={{ fontSize: 54, color: encre(0.32) }}> /{bilan.prevus}</Text>
               </Text>
               <Text style={[styleTexte(16, true), styles.legende]}>
-                open gym {bilan.depuis ? `tenu${bilan.faits > 1 ? 's' : ''} depuis le ${jourEnClair(bilan.depuis, null).split(' ').slice(1).join(' ')}` : 'cette semaine'}
+                {nom} {bilan.depuis ? `tenu${proche ? 'e' : ''}${bilan.faits > 1 ? 's' : ''} depuis le ${jourEnClair(bilan.depuis, null).split(' ').slice(1).join(' ')}` : 'cette semaine'}
               </Text>
             </View>
           ) : (
@@ -96,7 +100,9 @@ export default function OngletProgres() {
                 ? 'Ouverture…'
                 : historique.statut === 'indisponible'
                   ? 'Pas de réseau : ta régularité s’affichera à la prochaine connexion.'
-                  : 'Ton premier open gym prévu apparaîtra ici.'}
+                  : proche
+                    ? 'Ta première séance prévue apparaîtra ici.'
+                    : 'Ton premier open gym prévu apparaîtra ici.'}
             </Text>
           )}
           <View style={styles.semaines}>

@@ -22,7 +22,7 @@ import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { debutDe, programmeDeBase, varianteDe, type ChoixDeBase, type CoursReserve, type ProgrammeDeBase } from '../regles/base';
+import { debutDe, programmeDeBase, programmeDepuisLeDebut, varianteDe, type ChoixDeBase, type CoursReserve, type ProgrammeDeBase } from '../regles/base';
 import { kettlebellEnEntier } from '../regles/bibliotheque';
 import { objectifDuCasier, type ObjectifCourse } from '../regles/course';
 import { appliquerEnsemble } from '../regles/ensemble';
@@ -95,14 +95,16 @@ async function coursDuGroupe(): Promise<CoursDuGroupe[]> {
   return ((data ?? []) as CoursDuGroupe[]).map((c) => ({ ...c, heure: c.heure.slice(0, 5), sauf: c.sauf ?? [] }));
 }
 
-async function programmeDeBaseChoisi(apres: string | null): Promise<Programme | null> {
+// entier : depuis la semaine 1 (Progrès), sinon les 4 semaines à venir.
+export async function programmeDeBaseChoisi(apres: string | null, entier = false): Promise<Programme | null> {
   const choix = await supabase.from('programme_choisi').select('cle, variante, niveau, jours, debut, choisi_le, jour_long, piste').maybeSingle();
   if (choix.error) throw new Error(choix.error.message);
   const c = choix.data as ChoixDeBase | null;
   if (!c || (apres && Date.parse(c.choisi_le) < Date.parse(apres))) return null;
   const { data, error } = await supabase.rpc('programme_de_base', { p_cle: c.cle, p_niveau: c.niveau });
   if (error) throw new Error(error.message);
-  return data ? programmeDeBase(data as ProgrammeDeBase, { ...c, choisi_jour: jourLocal(new Date(c.choisi_le)) }, jourLocal(new Date()), await mesCours()) : null;
+  const fabriquer = entier ? programmeDepuisLeDebut : programmeDeBase;
+  return data ? fabriquer(data as ProgrammeDeBase, { ...c, choisi_jour: jourLocal(new Date(c.choisi_le)) }, jourLocal(new Date()), await mesCours()) : null;
 }
 
 const cleObjectifs = (proprietaire: string) => `objectifs-course|${proprietaire}`;

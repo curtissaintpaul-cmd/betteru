@@ -26,6 +26,12 @@ test('rappel : jours d’open gym seulement, à 7 h 30, dans les 14 jours', () =
   assert.equal(r[0].corps, '55 min · Note ta forme du jour pour adapter la séance.');
 });
 
+test('rappel : chez un proche, les jours de course aussi', () => {
+  const r = rappelsAPlanifier({ ...programme, id: 'base-route-regulier-normal-2026-11-30' }, new Date(2026, 10, 28, 20, 0), RAPPEL_PAR_DEFAUT);
+  assert.deepEqual(r.map((x) => x.seanceId), ['og-2026-11-30', 'course-2026-12-01', 'og-2026-12-03']);
+  assert.equal(r[1].corps, 'Le détail est dans l’app.');
+});
+
 test('rappel : l’heure passée du jour même ne sonne plus', () => {
   const lundiMidi = new Date(2026, 10, 30, 12, 0);
   assert.deepEqual(rappelsAPlanifier(programme, lundiMidi, RAPPEL_PAR_DEFAUT).map((x) => x.seanceId), ['og-2026-12-03']);

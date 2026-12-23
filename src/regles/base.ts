@@ -190,3 +190,10 @@ export function programmeDeBase(p: ProgrammeDeBase, choix: ChoixDeBase, aujourdh
     seances,
   };
 }
+
+// Pour Progrès : toutes les semaines depuis la première, 4 par 4 (le programme n'en donne que 4 à la fois).
+export function programmeDepuisLeDebut(p: ProgrammeDeBase, choix: ChoixDeBase, aujourdhui: string, cours: readonly CoursReserve[] = []): Programme {
+  const parties: Programme[] = [];
+  for (let w = 1; w <= Math.min(SEMAINES, semaineDe(choix.debut, aujourdhui)); w += 4) parties.push(programmeDeBase(p, choix, plusJours(choix.debut, (w - 1) * 7), cours));
+  return { ...parties[0], au: parties[parties.length - 1].au, seances: parties.flatMap((x) => x.seances) };
+}

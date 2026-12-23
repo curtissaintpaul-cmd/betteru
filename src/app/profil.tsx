@@ -17,7 +17,7 @@ import { useEtat } from '../donnees/etat';
 import { effacerReglage, lireReglage } from '../donnees/poche';
 import { useProgramme } from '../donnees/programme';
 import { useRappel } from '../donnees/rappel';
-import { jourEnClair } from '../regles/programme';
+import { estDeBase, jourEnClair } from '../regles/programme';
 import { decaler, heureEnClair, PAS_MINUTES, rappelsAPlanifier } from '../regles/rappel';
 import { jourLocal } from '../regles/validation';
 import { Carte } from '../ui/Carte';
@@ -50,12 +50,13 @@ export default function PageProfil() {
   const [apparence, choisirApparence] = useApparence();
 
   const maintenant = new Date();
+  const proche = estDeBase(programme?.id ?? '');
   const prochain = rappelsAPlanifier(programme, maintenant, { ...reglage, actif: true })[0];
   const etat = (() => {
-    if (!reglage.actif) return 'Les jours d’open gym, avec la séance du jour';
+    if (!reglage.actif) return `Les jours ${proche ? 'de séance' : 'd’open gym'}, avec la séance du jour`;
     if (autorisation === 'refusee') return 'Les notifications sont coupées pour Expo Go : Réglages de l’iPhone › Expo Go › Notifications.';
     if (autorisation === 'indisponible') return 'Les rappels arrivent sur l’iPhone (pas sur ce navigateur).';
-    if (!prochain) return 'Aucun open gym prévu dans les 14 prochains jours.';
+    if (!prochain) return `${proche ? 'Aucune séance prévue' : 'Aucun open gym prévu'} dans les 14 prochains jours.`;
     return `Prochain : ${jourEnClair(jourLocal(prochain.date), jourLocal(maintenant)).toLowerCase()}, avec la séance du jour`;
   })();
 

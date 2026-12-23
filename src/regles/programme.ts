@@ -622,9 +622,15 @@ export function statutSeance(s: Pick<SeancePrevue, 'id' | 'jour'>, validations: 
   return s.jour === aujourdhui ? 'aujourdhui' : 'prevu';
 }
 
+// Le programme de base d'un proche (src/regles/base.ts), par opposition à celui que le Mac prépare.
+export const estDeBase = (programmeId: string) => programmeId.startsWith('base-');
+
+// Ce qui compte dans la régularité : l'open gym (choix de Curtis, 28/11) ; chez un proche, ses courses aussi.
+export const seanceSuivie = (s: Pick<SeancePrevue, 'nature'>, programmeId: string) => s.nature === 'open-gym' || (s.nature === 'course' && estDeBase(programmeId));
+
 // « Open gym : 1 sur 2 cette semaine ».
-export function compteOpenGym(semaine: SemaineProgramme, validations: readonly ValidationVue[], aujourdhui: string): { faits: number; prevus: number } {
-  const og = semaine.jours.flatMap((j) => j.seances).filter((s) => s.nature === 'open-gym');
+export function compteOpenGym(semaine: SemaineProgramme, validations: readonly ValidationVue[], aujourdhui: string, programmeId: string): { faits: number; prevus: number } {
+  const og = semaine.jours.flatMap((j) => j.seances).filter((s) => seanceSuivie(s, programmeId));
   return { faits: og.filter((s) => statutSeance(s, validations, aujourdhui) === 'fait').length, prevus: og.length };
 }
 

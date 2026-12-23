@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { allegement, allegerSortie, coursDeLaSemaine, debutDe, joursDesSeances, programmeDeBase, semaineDe, varianteDe } from '../../src/regles/base.ts';
+import { allegement, allegerSortie, coursDeLaSemaine, debutDe, joursDesSeances, programmeDeBase, programmeDepuisLeDebut, semaineDe, varianteDe } from '../../src/regles/base.ts';
 
 const sortie = (blocs, distance_km = null) => ({ distance_km, rythme: null, blocs, mot: null });
 const b = (titre, duree = null) => ({ titre, duree, repos: null, rythme: null });
@@ -88,6 +88,17 @@ test('semaine 12 : affûtage, puis programme fini', () => {
   const fini = programmeDeBase(course, choix, '2027-03-10');
   assert.equal(fini.seances.length, 0);
   assert.ok(fini.au < '2027-03-10');
+});
+
+test('depuis le début : toutes les semaines passées, sans doublon, avec les identifiants des séances déjà notées', () => {
+  const p = programmeDepuisLeDebut(course, choix, '2027-01-20'); // semaine 7
+  assert.deepEqual([p.du, p.au], ['2026-12-07', '2027-01-31']);
+  assert.equal(p.seances.filter((s) => s.nature === 'course').length, 24); // 8 semaines de 3 courses
+  assert.equal(new Set(p.seances.map((s) => s.id)).size, p.seances.length);
+  const vues = programmeDeBase(course, choix, '2026-12-23').seances.filter((s) => s.jour <= '2026-12-27').map((s) => s.id); // ce qu'on pouvait noter en semaine 3
+  assert.ok(vues.length > 0 && vues.every((id) => p.seances.some((s) => s.id === id)));
+  assert.equal(programmeDepuisLeDebut(course, choix, '2026-12-01').au, '2027-01-03'); // choisi avant sa première semaine
+  assert.equal(programmeDepuisLeDebut(course, choix, '2027-06-01').au, '2027-02-28'); // fini depuis longtemps
 });
 
 test('coureurs : sortie longue au jour préféré, qualité sur piste si la personne en a une', () => {

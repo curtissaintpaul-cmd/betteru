@@ -1,8 +1,8 @@
 // Rappel du matin (PRD, section 10). Fonctions pures, testées.
 //
 // Une notification programmée sur l'iPhone, les jours d'open gym seulement (choix de Curtis,
-// 28/11), à l'heure choisie (7 h 30 par défaut). Elle dit la séance du jour et invite à noter sa
-// forme. Les rappels sont recalculés à chaque ouverture de l'app : un programme changé, une heure
+// 28/11 ; chez un proche, les jours de course aussi), à l'heure choisie (7 h 30 par défaut). Elle dit
+// la séance du jour et invite à noter sa forme (elle n'adapte que l'open gym). Les rappels sont recalculés à chaque ouverture de l'app : un programme changé, une heure
 // changée ou un rappel coupé est pris en compte aussitôt. Rien les jours de repos, ni après la fin
 // du programme : l'app n'invente pas de séance.
 import type { Programme } from './programme';
@@ -30,7 +30,7 @@ export function rappelsAPlanifier(programme: Programme | null, maintenant: Date,
   if (!programme || !reglage.actif) return [];
   const limite = new Date(maintenant.getTime() + HORIZON_JOURS * 24 * 3600 * 1000);
   return programme.seances
-    .filter((s) => s.nature === 'open-gym')
+    .filter((s) => s.nature === 'open-gym' || (s.nature === 'course' && programme.id.startsWith('base-'))) // recopié de seanceSuivie (les règles ne s'importent que des types)
     .map((s) => ({ s, date: momentLocal(s.jour, reglage) }))
     .filter((x): x is { s: (typeof programme.seances)[number]; date: Date } => x.date !== null && x.date > maintenant && x.date <= limite)
     .sort((a, b) => a.date.getTime() - b.date.getTime())
@@ -38,7 +38,7 @@ export function rappelsAPlanifier(programme: Programme | null, maintenant: Date,
       date,
       seanceId: s.id,
       titre: `Aujourd’hui : ${s.titre}`,
-      corps: [s.duree_min ? `${s.duree_min} min` : null, 'Note ta forme du jour pour adapter la séance.'].filter(Boolean).join(' · '),
+      corps: [s.duree_min ? `${s.duree_min} min` : null, s.nature === 'open-gym' ? 'Note ta forme du jour pour adapter la séance.' : 'Le détail est dans l’app.'].filter(Boolean).join(' · '),
     }));
 }
 

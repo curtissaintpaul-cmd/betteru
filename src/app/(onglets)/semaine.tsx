@@ -30,6 +30,7 @@ import {
   ajouterJours,
   compteOpenGym,
   deplacable,
+  estDeBase,
   exercicesVisibles,
   jourEnClair,
   joursPossibles,
@@ -247,7 +248,7 @@ function PageSemaine({ semaine, aujourdhui, validations, objectif, portee, jours
   // Une semaine peut encore changer s'il reste une préparation du dimanche avant son lundi.
   const veille = ajouterJours(semaine.du, -1);
   const peutChanger = veille > aujourdhui || (veille === aujourdhui && programme.prepare_le.slice(0, 10) < aujourdhui);
-  const { faits, prevus } = compteOpenGym(semaine, validations, aujourdhui);
+  const { faits, prevus } = compteOpenGym(semaine, validations, aujourdhui, programme.id);
   const coursDesAutres = coursDeLaSemaine(coursDuGroupe, semaine.du);
   const deplacables = semaine.jours.some(({ seances }) => seances.some((s) => deplacable(s, validations, aujourdhui)));
 
@@ -374,8 +375,8 @@ function PageSemaine({ semaine, aujourdhui, validations, objectif, portee, jours
           {[peutChanger && 'Peut encore changer à la prochaine préparation.', deplacables && 'Garde le doigt sur un open gym pour le changer de jour.'].filter(Boolean).join(' ')}
         </Text>
       )}
-      <Suivi objectif={objectif} aujourdhui={aujourdhui} faits={faits} prevus={prevus} aVenir={!enCours && !passee} />
-      {programme.id.startsWith('base-') && !passee && (
+      <Suivi objectif={objectif} aujourdhui={aujourdhui} faits={faits} prevus={prevus} aVenir={!enCours && !passee} proche={estDeBase(programme.id)} />
+      {estDeBase(programme.id) && !passee && (
         <Touchable libelle="J’ai réservé un cours" onPress={() => router.push({ pathname: '/cours', params: { semaine: semaine.du } })} style={styles.reserver}>
           <Icone nom="calendar-week" couleur={THEME.texte} taille={20} />
           <Text style={[styleTexte(16, true), { color: THEME.texte }]}>J’ai réservé un cours</Text>
@@ -441,18 +442,18 @@ function Portable({ levee, onLever, onSurvol, onLacher, children }: PropsPortabl
   );
 }
 
-// Où on en est : la prochaine course visée et sa préparation, sinon les open gym de la semaine.
-function Suivi({ objectif, aujourdhui, faits, prevus, aVenir }: { objectif?: ObjectifCourse; aujourdhui: string; faits: number; prevus: number; aVenir: boolean }) {
+// Où on en est : la prochaine course visée et sa préparation, sinon les open gym de la semaine (chez un proche, ses séances).
+function Suivi({ objectif, aujourdhui, faits, prevus, aVenir, proche }: { objectif?: ObjectifCourse; aujourdhui: string; faits: number; prevus: number; aVenir: boolean; proche: boolean }) {
   const openGym = aVenir ? `${prevus} prévu${prevus > 1 ? 's' : ''}` : `${faits} sur ${prevus}`;
   if (!objectif) {
     if (prevus === 0) return null;
     return (
       <Carte style={styles.carte}>
         <View style={styles.rang}>
-          <Text style={[styleTitre(19), { color: THEME.texte, flex: 1 }]}>Open gym</Text>
+          <Text style={[styleTitre(19), { color: THEME.texte, flex: 1 }]}>{proche ? 'Tes séances' : 'Open gym'}</Text>
           <Text style={[styleTexte(16, true), { color: THEME.texte }]}>{openGym}</Text>
         </View>
-        {!aVenir && <Chemin total={prevus} faits={faits} libelle={`${faits} open gym faits sur ${prevus}`} />}
+        {!aVenir && <Chemin total={prevus} faits={faits} libelle={`${faits} ${proche ? 'séances faites' : 'open gym faits'} sur ${prevus}`} />}
       </Carte>
     );
   }
@@ -467,7 +468,7 @@ function Suivi({ objectif, aujourdhui, faits, prevus, aVenir }: { objectif?: Obj
         </View>
         {ou && <Chemin total={ou.total} faits={ou.semaine - 1} part={ou.part} libelle={`Semaine ${ou.semaine} sur ${ou.total} de la préparation`} />}
         <Text style={[styleTexte(13), { color: THEME.texteDoux, marginTop: 10 }]}>
-          {[ou && `Semaine ${ou.semaine} sur ${ou.total}`, prevus > 0 && `${ou ? 'open' : 'Open'} gym : ${openGym}`].filter(Boolean).join(' · ')}
+          {[ou && `Semaine ${ou.semaine} sur ${ou.total}`, prevus > 0 && `${proche ? 'séances' : 'open gym'} : ${openGym}`.replace(/^./, (c) => (ou ? c : c.toUpperCase()))].filter(Boolean).join(' · ')}
         </Text>
       </Carte>
     </Touchable>
