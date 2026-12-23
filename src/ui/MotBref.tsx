@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import Animated, { cubicBezier, FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FullWindowOverlay } from 'react-native-screens';
 
 import { styleTexte } from '../apparence/polices';
 import { useMouvementReduit } from './Defilement';
@@ -30,7 +31,8 @@ export function MotBref() {
       afficher = null;
     };
   }, []);
-  return mot && <Bulle key={mot.n} texte={mot.texte} />;
+  // Par-dessus tout, feuilles comprises : sans cette fenêtre, une page ouverte (Profil) cacherait le mot.
+  return mot && <FullWindowOverlay><Bulle key={mot.n} texte={mot.texte} /></FullWindowOverlay>;
 }
 
 function Bulle({ texte }: { texte: string }) {
