@@ -29,6 +29,7 @@ import { Touchable } from '../ui/Touchable';
 import { Verre } from '../ui/Verre';
 
 const TRAIT = 'rgba(12,13,16,0.12)';
+const STRAVA_PRET = false; // à remettre à true quand la fonction Supabase « strava » sera en ligne : d'ici là, le bouton mène à une erreur
 const LIEU: Record<string, string> = { salle: 'À la salle', piste: 'Sur la piste', trail: 'En trail', hyrox: 'En Hyrox' };
 const ORDRE = Object.keys(LIEU);
 
@@ -127,7 +128,7 @@ export default function PageProfil() {
                 </Touchable>
               </View>
             )}
-            <LienStrava />
+            {STRAVA_PRET && <LienStrava />}
           </Carte>
 
           <Carte style={styles.carte}>
