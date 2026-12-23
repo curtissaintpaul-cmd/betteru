@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { allegement, allegerSortie, coursDeLaSemaine, debutDe, joursDesSeances, programmeDeBase, programmeDepuisLeDebut, semaineDe, varianteDe } from '../../src/regles/base.ts';
+import { allegement, allegerSortie, coursDeLaSemaine, debutDe, formatDeLaSemaine, joursDesSeances, programmeDeBase, programmeDepuisLeDebut, semaineDe, varianteDe } from '../../src/regles/base.ts';
 
 const sortie = (blocs, distance_km = null) => ({ distance_km, rythme: null, blocs, mot: null });
 const b = (titre, duree = null) => ({ titre, duree, repos: null, rythme: null });
@@ -173,4 +173,15 @@ test('cours chaque semaine : noté pendant la 1re, il refait le programme des su
   assert.deepEqual(resume(semaine1(p)), ['08 Footing', '09 cours', '12 Longue'], '1re semaine : la qualité de jeudi, collée au cours, saute');
   const s2 = p.seances.filter((s) => s.jour >= '2026-12-14' && s.jour <= '2026-12-20' && s.nature !== 'recuperation');
   assert.deepEqual(resume(s2), ['15 Footing', '16 cours', '19 Longue']);
+});
+
+test('format : le nombre de tours de la semaine arrive sur le téléphone', () => {
+  const s = { series: 4, effort: '' }, legere = { series: 2, effort: '', legere: true };
+  assert.equal(formatDeLaSemaine('{series} séries, 2 min de repos', s), '4 séries, 2 min de repos');
+  assert.equal(formatDeLaSemaine('3 séries (2 en semaine légère), 60 à 90 s de repos', s), '3 séries, 60 à 90 s de repos');
+  assert.equal(formatDeLaSemaine('3 séries (2 en semaine légère), 60 à 90 s de repos', legere), '2 séries, 60 à 90 s de repos');
+  assert.equal(formatDeLaSemaine('{series} tours, 1 min de repos entre les tours (T12)', legere), '2 tours, 1 min de repos entre les tours');
+  assert.equal(formatDeLaSemaine('1 fois, juste après', s), '1 fois, juste après');
+  assert.equal(formatDeLaSemaine(undefined, s), null, 'un casier pas encore à jour');
+  assert.equal(formatDeLaSemaine('{series} tours', undefined), null);
 });

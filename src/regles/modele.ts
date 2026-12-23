@@ -99,6 +99,7 @@ export function variantePermise(v: Choix, base: Base, prudent: boolean, parNumer
 export function exercicesDonnes(s: SeanceModele, niveau: Niveau, bloc: number, prudent: boolean, parNumero: Map<number, Fiche>) {
   return s.blocs.map((b) => ({
     titre: b.titre,
+    format: b.format,
     duree_min: b.duree_min,
     exercices: b.exercices.flatMap((e): ExerciceDonne[] => {
       const v = e.variantes?.[niveau]?.[bloc] ?? null;

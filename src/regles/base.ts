@@ -3,7 +3,7 @@
 // déjà données au profil, prudent ou non : la base fait le tri, l'app ne le refait pas).
 // Fonctions pures, testées (scripts/tests/base.test.mjs). Aucun contenu de programme ici.
 import type { Sortie } from './course';
-import type { ExerciceDonne, Modele, Niveau, SeanceCourse, SeanceModele } from './modele';
+import type { ExerciceDonne, Modele, Niveau, SeanceCourse, SeanceModele, Semaine } from './modele';
 import type { Bloc, Programme, SeancePrevue } from './programme';
 
 const SEMAINES = 12; // recopié de modele.ts (les règles ne s'importent que des types)
@@ -14,7 +14,7 @@ const SEMAINES = 12; // recopié de modele.ts (les règles ne s'importent que de
 export type ChoixDeBase = {
   cle: string; variante: string; niveau: Niveau; jours: number[]; debut: string; choisi_le: string; choisi_jour?: string; jour_long?: number | null; piste?: boolean;
 };
-export type DonneeDeBase = { seance: string; bloc: number; blocs: { titre: string; duree_min: number; exercices: ExerciceDonne[] }[] };
+export type DonneeDeBase = { seance: string; bloc: number; blocs: { titre: string; format?: string; duree_min: number; exercices: ExerciceDonne[] }[] };
 export type ProgrammeDeBase = Modele & { prudent: boolean; niveau: Niveau; donnees: DonneeDeBase[] };
 
 // Route : la variante vient de l'objectif de l'accueil ; les autres programmes n'en ont qu'une.
@@ -61,6 +61,16 @@ export function allegerSortie(s: Sortie, f: number): Sortie {
 const minutesDe = (s: Sortie | null) =>
   s?.blocs.reduce((t, b) => t + Number((b.duree ?? b.titre).match(/^(\d+) min\b/)?.[1] ?? 0), 0) || null;
 
+// Le format écrit dans le modèle, pour la semaine en cours : « {series} tours », « 3 séries (2 en semaine légère) » ;
+// sans les renvois aux sources (« (T02) »). Sans lui, l'écran d'effort proposerait des tours sans fin.
+export function formatDeLaSemaine(format: string | undefined, s: Semaine | undefined): string | null {
+  if (!format || (!s && format.includes('{series}'))) return null;
+  return format
+    .replace('{series}', String(s?.series))
+    .replace(/\d+ séries \((\d+) en semaine légère\)/, (tout, legere: string) => (s?.legere ? `${legere} séries` : tout.replace(/ \(.*/, '')))
+    .replace(/ \([A-Z]\d+\)/g, '');
+}
+
 function seanceDeBase(p: ProgrammeDeBase, choix: ChoixDeBase, code: string, semaine: number, jour: string, id: string): SeancePrevue {
   const bloc = Math.floor((semaine - 1) / 4);
   const s = p.seances[code];
@@ -81,7 +91,7 @@ function seanceDeBase(p: ProgrammeDeBase, choix: ChoixDeBase, code: string, sema
   const consigne = p.semaines[p.niveau]?.[semaine - 1];
   const donnee = p.donnees.find((d) => d.seance === code && d.bloc === bloc + 1);
   const blocs: Bloc[] = (donnee?.blocs ?? []).map((b, i) => ({
-    titre: b.titre, format: null, finisher: false, theme: null, duree_min: b.duree_min,
+    titre: b.titre, format: formatDeLaSemaine(b.format, consigne), finisher: false, theme: null, duree_min: b.duree_min,
     exercices: b.exercices.map((e, j) => ({
       id: `${id}-${i}-${j}`, numero: e.numero, nom: e.nom, volume: e.volume || null, repos: null, note: e.note ?? null, source: e.source,
       facile: e.facile, dure: e.dure,
