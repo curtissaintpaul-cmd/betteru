@@ -103,6 +103,14 @@
       }
       /* Sous l'heure, dans l'app installée : sans ce bandeau de couleur unie, l'iPhone (iOS 26 et plus) floute le haut de
          l'app, titres compris. Sa taille vient de src/ui/Marges.web.tsx, sa couleur de src/ui/teinteDuHaut.web.ts. */
+      @property --bandeau {
+        syntax: '<color>';
+        inherits: true;
+        initial-value: #eef0f3;
+      }
+      html {
+        transition: --bandeau 0.35s; /* le bandeau et le fondu des photos changent de couleur ensemble */
+      }
       #bandeau {
         position: fixed;
         top: 0;
@@ -111,24 +119,9 @@
         height: var(--hauteur-bandeau, 0);
         z-index: 2;
         background-color: var(--bandeau, #eef0f3);
-        transition: background-color 0.3s;
-      }
-      #bandeau::after {
-        content: '';
-        position: absolute;
-        top: 100%;
-        left: 0;
-        right: 0;
-        height: 14px;
-        background: linear-gradient(var(--bandeau, #eef0f3), transparent);
-        opacity: var(--fondu-haut, 0);
-        pointer-events: none;
       }
       [data-feuille] #bandeau {
         background-color: color-mix(in srgb, var(--bandeau, #eef0f3), #0c0d10 18%);
-      }
-      [data-feuille] #bandeau::after {
-        opacity: 0;
       }
       /* Le logo dès la première image, le temps que l'app se charge (1,5 s d'écran vide sur l'iPhone de Curtis).
          Même place que sur l'écran d'ouverture (src/app/bienvenue.tsx) ; ConseilInstallation.web.tsx le retire. */

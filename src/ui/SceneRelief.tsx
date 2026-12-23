@@ -14,6 +14,7 @@ import { FORMAT_SCENE, SCENES, type Decor } from '../apparence/affiches';
 import { styleTitre } from '../apparence/polices';
 import { THEME, usePalette } from '../apparence/themes';
 import { useMouvementReduit } from './Defilement';
+import { HautDePhoto } from './HautDePhoto';
 
 export type Scene = {
   cle: string;
@@ -165,9 +166,10 @@ export function SceneRelief({ sexe, scenes, actif, onActif, panneau }: Props) {
 export function SceneFixe({ sexe, scene, remonte }: { sexe: 'homme' | 'femme'; scene: Scene; remonte: number }) {
   const { width: w } = useWindowDimensions();
   const [zero] = useState(() => ({ defilX: new Animated.Value(0), inclinaison: { x: new Animated.Value(0), y: new Animated.Value(0) } }));
+  const top = -remonte * (w / FORMAT_SCENE.largeur) + (Platform.OS === 'web' ? 26 : 0);
   return (
-    <View style={[styles.fixe, { top: -remonte * (w / FORMAT_SCENE.largeur) + (Platform.OS === 'web' ? 26 : 0) }]}>
-      <Plans sexe={sexe} scene={scene} i={0} w={w} {...zero} reduit />
+    <View style={[styles.fixe, { top }]}>
+      <Plans sexe={sexe} scene={scene} i={0} w={w} {...zero} reduit sorti={-top} />
     </View>
   );
 }
@@ -180,9 +182,10 @@ type PropsPlans = {
   defilX: Animated.Value;
   inclinaison: { x: Animated.Value; y: Animated.Value };
   reduit: boolean;
+  sorti?: number; // de combien la scène dépasse déjà en haut de l'écran
 };
 
-function Plans({ sexe, scene, i, w, defilX, inclinaison, reduit }: PropsPlans) {
+function Plans({ sexe, scene, i, w, defilX, inclinaison, reduit, sorti = 0 }: PropsPlans) {
   const marges = useSafeAreaInsets();
   const { decor, devant, mot, motLong = mot } = SCENES[scene.decor][sexe];
   const echelle = w / FORMAT_SCENE.largeur;
@@ -211,6 +214,7 @@ function Plans({ sexe, scene, i, w, defilX, inclinaison, reduit }: PropsPlans) {
       {/* Un peu plus grand que l'écran : il bouge sans montrer ses bords */}
       <Animated.Image source={decor} style={[taille, { transform: [...bouge(TRAINE.decor, -8), { scale: 1.05 }, ...miroir] }]} />
       <LinearGradient colors={['rgba(12,13,16,0.42)', 'rgba(12,13,16,0)']} style={[styles.ombreHaut, { height: 150 * echelle }]} />
+      <HautDePhoto top={sorti - haut} />
       {/* Le bas du décor se fond dans la couleur de l'app */}
       <LinearGradient
         colors={[fondNul, fond, fond]}

@@ -24,33 +24,34 @@ function hautDe(adresse: string): Promise<number[] | null> {
       const d = toile.getContext('2d');
       if (!d) return null;
       d.drawImage(image, 0, 0, image.naturalWidth, image.naturalHeight * 0.08, 0, 0, 1, 1);
-      return [...d.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((v) => v * 0.6); // le voile sombre posé sur la photo
+      return [...d.getImageData(0, 0, 1, 1).data.slice(0, 3)];
     })().catch(() => null);
     connues.set(adresse, c);
   }
   return c;
 }
 
-function lisible(rvb: number[]): string {
-  const moyenne = (rvb[0] + rvb[1] + rvb[2]) / 3;
-  const ajout = telephoneSombre.matches ? Math.min(0, MILIEU - moyenne) : MILIEU - moyenne;
+function lisible(brute: number[], voile: number): string {
+  const rvb = brute.map((v) => v * voile);
+  const ecart = MILIEU - (rvb[0] + rvb[1] + rvb[2]) / 3;
+  const ajout = telephoneSombre.matches ? Math.min(0, ecart) : Math.max(0, ecart);
   return `rgb(${rvb.map((v) => Math.round(Math.max(0, Math.min(255, v + ajout)))).join(',')})`;
 }
 
-// Sans couleur : le fond de l'app.
-export function useTeinteDuHaut(couleur?: ColorValue | null, image?: ImageSourcePropType): void {
+// Sans couleur : le fond de l'app. `voile` : ce qui reste de clarté sous le voile sombre posé sur la photo (scènes : 60 %).
+export function useTeinteDuHaut(couleur?: ColorValue | null, image?: ImageSourcePropType, voile = 0.6): void {
   const devant = useIsFocused();
   const adresse = (image as { uri?: string } | undefined)?.uri;
   const teinte = couleur ? String(couleur) : null;
   useEffect(() => {
     if (!devant) return;
     let actif = true;
-    if (adresse) void hautDe(adresse).then((c) => actif && teindreLeHaut(c && lisible(c), true));
+    if (adresse) void hautDe(adresse).then((c) => actif && teindreLeHaut(c && lisible(c, voile)));
     else teindreLeHaut(teinte);
     return () => {
       actif = false;
     };
-  }, [devant, adresse, teinte]);
+  }, [devant, adresse, teinte, voile]);
 }
 
 // Une feuille assombrit ce qu'elle recouvre, le haut compris.

@@ -30,8 +30,7 @@ const FOND = { jour: '#EEF0F3', nuit: '#101216' };
 
 // La couleur du haut de la page ouverte (voir ui/teinteDuHaut.web.ts) ; null : le fond de l'app.
 let haut: string | null = null;
-export function teindreLeHaut(couleur: string | null, photo = false): void {
-  page.style.setProperty('--fondu-haut', photo ? '1' : '0'); // le bandeau se fond dans la photo
+export function teindreLeHaut(couleur: string | null): void {
   if (couleur === haut) return;
   haut = couleur;
   peindre();

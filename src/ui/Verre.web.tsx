@@ -24,35 +24,31 @@ const PORTEE = double('rgba(12,13,16,0.07)', 'rgba(0,0,0,0.35)');
 
 const flou = (points: number) => ({ backdropFilter: `blur(${points}px) saturate(170%)`, WebkitBackdropFilter: `blur(${points}px) saturate(170%)` }) as ViewStyle;
 const FLOU = { petit: flou(5), panneau: flou(14) };
+const RESSORT = { transitionProperty: 'transform', transitionDuration: '260ms', transitionTimingFunction: 'cubic-bezier(0.3, 1.5, 0.5, 1)' } as unknown as ViewStyle;
 
 export function Verre({ rayon, panneau = false, style, children }: Props) {
-  const forme: ViewStyle = { borderRadius: rayon };
   // Sous le doigt, un petit verre gonfle un peu, comme celui d'Apple.
   const [appuye, setAppuye] = useState(false);
   const relacher = () => setAppuye(false);
   return (
+    // Le flou est sur la vue qui porte le contenu, jamais sur une vue posée derrière lui : dans ce cas Safari floute aussi le
+    // contenu, à l'intérieur d'une page qui défile (panneau de l'accueil illisible sur l'iPhone, 23/12).
     <View
       onPointerDown={panneau ? undefined : () => setAppuye(true)}
       onPointerUp={relacher}
       onPointerCancel={relacher}
       onPointerLeave={relacher}
-      style={[forme, styles.ombre, !panneau && RESSORT, appuye && styles.gonfle, style]}
+      style={[{ borderRadius: rayon }, styles.verre, panneau ? FLOU.panneau : [FLOU.petit, RESSORT], appuye && styles.gonfle, style]}
     >
-      <View style={[StyleSheet.absoluteFill, forme, styles.matiere, panneau ? FLOU.panneau : FLOU.petit]} />
-      <View style={[StyleSheet.absoluteFill, forme, styles.lisere]} />
       {children}
     </View>
   );
 }
 
-const RESSORT = { transitionProperty: 'transform', transitionDuration: '260ms', transitionTimingFunction: 'cubic-bezier(0.3, 1.5, 0.5, 1)' } as unknown as ViewStyle;
-
 const styles = StyleSheet.create({
   gonfle: { transform: [{ scale: 1.03 }] },
-  ombre: { boxShadow: `0px 0px 0px 0.6px ${String(TRAIT)}, 0px 4px 14px ${String(PORTEE)}` },
-  matiere: { backgroundColor: TEINTE, pointerEvents: 'none' },
-  lisere: {
-    pointerEvents: 'none',
+  verre: {
+    backgroundColor: TEINTE,
     boxShadow: [
       `inset 0px 1.2px 0.8px ${String(LUMIERE)}`,
       `inset 0px -1.2px 0.8px ${String(LUMIERE)}`,
@@ -60,6 +56,8 @@ const styles = StyleSheet.create({
       `inset -1px 0px 0.6px ${String(LUMIERE_COTE)}`,
       `inset 0px 7px 9px -7px ${String(CREUX)}`,
       `inset 0px -7px 9px -7px ${String(CREUX)}`,
+      `0px 0px 0px 0.6px ${String(TRAIT)}`,
+      `0px 4px 14px ${String(PORTEE)}`,
     ].join(', '),
   },
 });

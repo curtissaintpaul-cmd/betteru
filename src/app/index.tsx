@@ -21,6 +21,7 @@ import { THEME, useNuit } from '../apparence/themes';
 import { useEtat } from '../donnees/etat';
 import { ContourIrise } from '../ui/ContourIrise';
 import { useScenesDavance } from '../ui/davance';
+import { HautDePhoto } from '../ui/HautDePhoto';
 import { Masque } from '../ui/Masque';
 import { arrivee } from '../ui/mouvement';
 import { PanneauCode } from '../ui/PanneauCode';
@@ -40,7 +41,7 @@ export default function Accueil() {
   const [choisi, setChoisi] = useState<Profil | null>(null);
   const nuit = useNuit();
   const hauteurAffichee = Math.round(ecran.width * fond.proportion);
-  useTeinteDuHaut(null, fond.source);
+  useTeinteDuHaut(null, fond.source, 1);
   useScenesDavance(moi?.sexe, moi?.sport);
 
   // Personne de connecté → le parcours d'accueil ; un proche → son accueil s'il n'est pas fini, sinon Aujourd'hui.
@@ -78,6 +79,7 @@ export default function Accueil() {
       >
         <Image source={fond.source} style={{ width: ecran.width, height: hauteurAffichee }} />
       </Masque>
+      <HautDePhoto />
 
       {/* Le clavier du code pousse la vitre vers le haut au lieu de la cacher */}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

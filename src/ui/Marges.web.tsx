@@ -7,8 +7,8 @@
 import { useLayoutEffect, type ReactNode } from 'react';
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets, type Metrics } from 'react-native-safe-area-context';
 
-const BANDEAU = 12;
-const installeeSurIPhone = (navigator as { standalone?: boolean }).standalone === true;
+export const BANDEAU = 12;
+export const installeeSurIPhone = (navigator as { standalone?: boolean }).standalone === true;
 const depart = (): Metrics => ({
   frame: { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight },
   insets: { top: 0, bottom: 0, left: 0, right: 0 },
