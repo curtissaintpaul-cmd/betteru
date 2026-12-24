@@ -8,7 +8,7 @@ import { BlurView } from 'expo-blur';
 import { useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { createContext, useContext, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { Animated, Image, ScrollView, StyleSheet, Text, View, type ImageSourcePropType, type RefreshControlProps, type ScrollViewInstance } from 'react-native';
+import { Animated, Image, Platform, ScrollView, StyleSheet, Text, View, type ImageSourcePropType, type RefreshControlProps, type ScrollViewInstance, type ViewStyle } from 'react-native';
 import ReAnimated, { cubicBezier } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +26,9 @@ import { useTeinteDuHaut } from './teinteDuHaut';
 import { Touchable } from './Touchable';
 import { Verre } from './Verre';
 
+const WEB = Platform.OS === 'web';
+const RETENU = { position: 'sticky', top: 0 } as unknown as ViewStyle;
+const FlouAnime = Animated.createAnimatedComponent(BlurView);
 const RECUL = 24; // l'accueil remonte un peu pendant que « Ta journée » le recouvre
 const BAS = 100; // la barre d'onglets flotte en bas : rien d'important dessous (en plus de la marge de l'iPhone)
 
@@ -60,8 +63,9 @@ export function EcranFeuille({ defilement, rafraichir, accueil, photo, children 
   const h = Math.max(1, course);
   const recul = (sortie: number[]) => defilement.interpolate({ inputRange: [0, h], outputRange: sortie, extrapolate: 'clamp' });
   // L'accueil suit le défilement à l'envers : il reste en place (en remontant de RECUL) pendant que la suite le recouvre.
-  // Tiré vers le bas (actualiser), il descend normalement.
-  const fige = defilement.interpolate({ inputRange: [0, h, h + 1], outputRange: [0, h - RECUL, h - RECUL + 1], extrapolateLeft: 'clamp' });
+  // Tiré vers le bas (actualiser), il descend normalement. Dans un navigateur, ce calcul arrive une image trop tard et
+  // l'accueil tremble : c'est le navigateur qui le retient (`sticky`), le calcul ne fait plus que le remonter de RECUL.
+  const fige = WEB ? recul([0, -RECUL]) : defilement.interpolate({ inputRange: [0, h, h + 1], outputRange: [0, h - RECUL, h - RECUL + 1], extrapolateLeft: 'clamp' });
 
   return (
     <View style={[styles.page, { backgroundColor: THEME.fond }]} onLayout={(e) => setHauteur(Math.round(e.nativeEvent.layout.height))}>
@@ -84,15 +88,14 @@ export function EcranFeuille({ defilement, rafraichir, accueil, photo, children 
             },
           })}
         >
-          <Animated.View style={[styles.accueil, { height: hauteur, transform: [{ translateY: fige }] }]}>
+          <Animated.View style={[styles.accueil, WEB && RETENU, { height: hauteur, transform: [{ translateY: fige }] }]}>
             <AllerALaSuite.Provider value={() => defile.current?.scrollTo({ y: course, animated: !reduit })}>
               {/* Recouvert, l'accueil n'est plus lu par VoiceOver */}
               <View style={styles.page} accessibilityElementsHidden={suite} importantForAccessibility={suite ? 'no-hide-descendants' : 'auto'}>{accueil}</View>
             </AllerALaSuite.Provider>
-            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: recul([0, 1]) }]}>
-              <BlurView intensity={18} style={StyleSheet.absoluteFill} />
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(12,16,26,0.3)' }]} />
-            </Animated.View>
+            {/* L'opacité est sur le flou lui-même : sur son parent, Safari ne floute qu'à la fin, d'un coup */}
+            <FlouAnime intensity={18} pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: recul([0, 1]) }]} />
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(12,16,26,0.3)', opacity: recul([0, 1]) }]} />
             <Animated.View style={[styles.croix, { top: marges.top + 4 + RECUL, opacity: recul([0, 1]) }]} pointerEvents={suite ? 'auto' : 'none'}>
               <Touchable libelle="Refermer ta journée" desactive={!suite} onPress={remonter}>
                 <Verre rayon={22} style={styles.rond44Verre}>

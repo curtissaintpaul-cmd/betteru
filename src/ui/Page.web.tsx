@@ -56,8 +56,13 @@ function PageWeb({ genre, children }: { genre: Genre; children: ReactNode }) {
     // Ouverte par un lien direct, elle n'arrive de nulle part.
     if (navigation.canGoBack() || genre === 'fondu') {
       const fondu = mouvementReduit() || genre === 'fondu';
-      carte.animate([fondu ? CACHEE.fondu : CACHEE[genre], EN_PLACE], { duration: fondu ? TEMPS.fondu : TEMPS.entree, easing: APPLE });
-      ombre?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: TEMPS.entree, easing: 'ease-out' });
+      const arrivees = [
+        carte.animate([fondu ? CACHEE.fondu : CACHEE[genre], EN_PLACE], { duration: fondu ? TEMPS.fondu : TEMPS.entree, easing: APPLE }),
+        ombre?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: TEMPS.entree, easing: 'ease-out' }),
+      ];
+      // Le mouvement attend que la page soit dessinée : sinon elle surgit déjà aux trois quarts (filmé par Curtis, 24/12).
+      arrivees.forEach((a) => a?.pause());
+      requestAnimationFrame(() => requestAnimationFrame(() => arrivees.forEach((a) => a?.play())));
     }
     const arreter = feuille ? tirer(carte, ombre, () => revenir('/aujourdhui')) : undefined;
     return () => {
