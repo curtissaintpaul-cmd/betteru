@@ -42,7 +42,7 @@ import {
 import { jourLocal } from '../../regles/validation';
 import { afficheDeSeance } from '../../regles/zones';
 import { Carte } from '../../ui/Carte';
-import { CarteAutre, CarteForme, CarteSeance, EcranFeuille, PageAccueil, type ExerciceVu, type JourScene } from '../../ui/Accueil';
+import { CarteAutre, CarteForme, CarteSeance, EcranFeuille, LigneSouci, PageAccueil, type ExerciceVu, type JourScene } from '../../ui/Accueil';
 import { confirmer } from '../../ui/confirmer';
 import { Icone } from '../../ui/Icone';
 import { dire } from '../../ui/MotBref';
@@ -204,6 +204,7 @@ export default function Aujourdhui() {
             </Carte>
           </Touchable>
         )}
+        <LigneSouci onPress={() => router.push('/signaler')} />
       </EcranFeuille>
 
       {/* Un encouragement reçu s'ouvre en haut, comme l'île dynamique */}

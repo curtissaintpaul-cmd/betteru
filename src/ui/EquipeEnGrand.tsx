@@ -1,10 +1,11 @@
 // L'équipe en pied, devant son nom en géant : le haut de l'onglet Équipe, et une ou deux personnes sur leur page ou sur
 // « Écrire » (maquette validée le 23/12). Le nom se remplit de menthe avec l'objectif de la semaine. Chacun porte la tenue
 // de son portrait ; les jambes se fondent dans le fond de l'app.
-import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import Animated, { cubicBezier } from 'react-native-reanimated';
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 
+import { largeurMot } from '../apparence/capitales';
 import { SILHOUETTES, type Portrait } from '../apparence/images';
 import { styleTitre } from '../apparence/polices';
 import { encre, MENTHE, THEME, useNuit } from '../apparence/themes';
@@ -13,6 +14,7 @@ import { useMouvementReduit } from './Defilement';
 import { Fondu } from './Fondu';
 import { arrivee } from './mouvement';
 import { Touchable } from './Touchable';
+import { useLargeur } from './tuto/repere';
 
 const HAUTEUR = 442; // du haut du nom à la disparition des jambes, sur un écran de 393 de large
 const SERRE = -0.05; // lettres serrées ; rendu en marge à droite, sinon l'iPhone rogne la dernière lettre
@@ -39,7 +41,7 @@ type Props = {
 };
 
 export function EquipeEnGrand({ personnes, nom, plein = 1, haut, bas, onPersonne }: Props) {
-  const { width: w } = useWindowDimensions();
+  const w = useLargeur();
   const nuit = useNuit();
   const k = Math.min(w / 393, (bas - haut) / HAUTEUR); // petit écran : tout le monde rapetisse
   const places = placer(personnes.length);
@@ -97,9 +99,9 @@ export function EquipeEnGrand({ personnes, nom, plein = 1, haut, bas, onPersonne
 
 // Deux fois le même mot : gris, et en menthe par-dessus, découpé à la bonne hauteur.
 function MotGeant({ texte, plein, haut }: { texte: string; plein: number; haut: number }) {
-  const { width: w } = useWindowDimensions();
+  const w = useLargeur();
   const reduit = useMouvementReduit();
-  const taille = Math.min((172 * w) / 393, (w - 24) / (LARGEUR * Math.max(1, texte.length)));
+  const taille = Math.min((172 * w) / 393, (w - 24) / largeurMot(texte, LARGEUR, SERRE));
   const boite = styleTitre(taille).lineHeight as number;
   const mot = (couleur: typeof THEME.fond) => (
     <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styleTitre(taille, true), { color: couleur, letterSpacing: SERRE * taille, paddingRight: -SERRE * taille }]}>

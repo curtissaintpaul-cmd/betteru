@@ -3,7 +3,7 @@
 // (gardée au casier, vue du groupe). Dessous, le rappel du matin (marche/arrêt, heure au quart d'heure, gardé sur cet
 // iPhone), Strava, et le compte.
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -66,11 +66,12 @@ export default function PageProfil() {
     void changer(decaler(reglage, pas));
   };
 
-  // Le parcours des proches, en essai sur le compte du duo : rien n'est envoyé ni gardé (voir bienvenue.tsx).
-  const ouvrirAccueil = (mode: 'essai' | 'refaire') => {
+  const ouvrirSeul = (page: Href) => {
     if (router.canDismiss()) router.dismissAll();
-    router.push(`/bienvenue?${mode}=1`);
+    router.push(page);
   };
+  // Le parcours des proches, en essai sur le compte du duo : rien n'est envoyé ni gardé (voir bienvenue.tsx).
+  const ouvrirAccueil = (mode: 'essai' | 'refaire') => ouvrirSeul(`/bienvenue?${mode}=1`);
   // Gênes, âge, taille et poids du parcours : gardés sur cet iPhone seulement, effaçables ici (promis à l'accueil).
   const [sante, setSante] = useState(false);
   const cleSante = compte ? `sante|${compte}` : null;
@@ -168,6 +169,7 @@ export default function PageProfil() {
 
           <Carte style={styles.carte}>
             <Ligne texte="Signaler un bug ou une idée" onPress={() => router.push('/signaler')} />
+            <Ligne texte="Revoir le tuto" onPress={() => ouvrirSeul('/tuto')} trait />
           </Carte>
 
           <Carte style={styles.carte}>

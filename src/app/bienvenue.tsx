@@ -5,7 +5,7 @@
 //
 // Trois modes :
 // - le vrai parcours d'un proche (pas de session, ou un proche qui n'a pas fini) : le code
-//   d'invitation crée son compte, et « Voir ma semaine » enregistre ses réponses (santé et pacte sur
+//   d'invitation crée son compte, et « Entrer dans l’app » enregistre ses réponses (santé et pacte sur
 //   le téléphone, le reste au casier) et choisit son programme de base ;
 // - « Refaire mon parcours », depuis Profil (/bienvenue?refaire=1) : le même, sur un compte qui existe ;
 // - l'essai, ouvert depuis Profil (/bienvenue?essai=1) sur le compte de Curtis ou Malaurie : rien
@@ -27,7 +27,7 @@ import { useToujoursClair } from '../donnees/apparence';
 import { useBibliotheque } from '../donnees/bibliotheque';
 import { useEtat } from '../donnees/etat';
 import { prenomLibre } from '../donnees/comptes';
-import { effacerBrouillon, lireBrouillon, rangerBrouillon, rangerReglage } from '../donnees/poche';
+import { effacerBrouillon, lireBrouillon, lireReglage, rangerBrouillon, rangerReglage } from '../donnees/poche';
 import { useProgramme } from '../donnees/programme';
 import { supabase } from '../donnees/supabase';
 import type { Niveau } from '../regles/modele';
@@ -152,7 +152,7 @@ export default function Bienvenue() {
 
   // Fin du parcours. En essai : retour au Profil, rien n'est gardé. Pour un proche : santé et pacte
   // sur le téléphone, le reste au casier, puis son programme de base ; une erreur s'affiche en clair.
-  const voirMaSemaine = async () => {
+  const entrer = async () => {
     if (!enregistre) {
       if (router.canGoBack()) router.back();
       else router.replace('/aujourdhui');
@@ -172,10 +172,11 @@ export default function Bienvenue() {
       if (brouillon) await effacerBrouillon(brouillon).catch(() => undefined);
       await finirAccueil(r.prenom ?? '', r.sexe === 'f' ? 'femme' : 'homme', r.sport);
       void bibliotheque.actualiser(); // et les fiches permises
-      router.replace('/semaine');
+      // La première fois sur cet iPhone, le tuto ; il reste ensuite dans le profil.
+      router.replace((await lireReglage(`tuto|${compte}`).catch(() => null)) ? '/semaine' : '/tuto');
     } catch (erreur) {
       const detail = erreur instanceof Error ? erreur.message : String(erreur);
-      setEnvoi({ enCours: false, erreur: `Ton programme n’est pas enregistré (${detail}). Vérifie ton réseau et touche encore « Voir ma semaine ».` });
+      setEnvoi({ enCours: false, erreur: `Ton programme n’est pas enregistré (${detail}). Vérifie ton réseau et touche encore « Entrer dans l’app ».` });
     }
   };
 
@@ -307,7 +308,7 @@ export default function Bienvenue() {
     );
   }
 
-  if (e === 'eveil') return page(<Eveil r={r} h={h} reduit={reduit} haut={Math.max(24, marges.top)} bas={bas} envoi={envoi} onVoir={voirMaSemaine} />, false);
+  if (e === 'eveil') return page(<Eveil r={r} h={h} reduit={reduit} haut={Math.max(24, marges.top)} bas={bas} envoi={envoi} onVoir={entrer} />, false);
 
   // ——— Les questions, devant la statue ———
   const qs = f.filter((x) => !(ECRANS as readonly string[]).includes(x));
@@ -756,7 +757,7 @@ function Eveil({ r, h, reduit, haut, bas, envoi, onVoir }: { r: Reponses; h: Ani
         </View>
       </Animated.View>
       <Animated.View style={[styles.bas, { paddingTop: 22, paddingBottom: bas, opacity: basVu }]}>
-        <Bouton titre={envoi.enCours ? 'On prépare ta semaine…' : 'Voir ma semaine'} onPress={onVoir} desactive={envoi.enCours} />
+        <Bouton titre={envoi.enCours ? 'On prépare ta semaine…' : 'Entrer dans l’app'} onPress={onVoir} desactive={envoi.enCours} />
         {envoi.erreur && <Text style={[styles.note, { color: '#C2410C' }]} accessibilityLiveRegion="polite">{envoi.erreur}</Text>}
       </Animated.View>
     </>

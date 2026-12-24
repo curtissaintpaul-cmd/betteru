@@ -24,6 +24,7 @@ import { Vignette } from './Illustration';
 import { SceneRelief, type Scene } from './SceneRelief';
 import { useTeinteDuHaut } from './teinteDuHaut';
 import { Touchable } from './Touchable';
+import { Cible, useDansLeTuto, useLibre } from './tuto/repere';
 import { Verre } from './Verre';
 
 const WEB = Platform.OS === 'web';
@@ -39,24 +40,27 @@ type PropsFeuille = {
   rafraichir?: ReactElement<RefreshControlProps>;
   accueil: ReactNode;
   photo?: ImageSourcePropType; // ce qui passe sous l'heure (web : voir teinteDuHaut)
+  onSuite?: () => void; // « Ta journée » vient de s'ouvrir
   children: ReactNode;
 };
 
 // Pour descendre à la suite depuis l'accueil (la flèche, la barre).
 const AllerALaSuite = createContext<() => void>(() => {});
 
-export function EcranFeuille({ defilement, rafraichir, accueil, photo, children }: PropsFeuille) {
+export function EcranFeuille({ defilement, rafraichir, accueil, photo, onSuite, children }: PropsFeuille) {
   const marges = useSafeAreaInsets();
   const [hauteur, setHauteur] = useState(0);
   const [hauteurFeuille, setHauteurFeuille] = useState(0);
   const defile = useRef<ScrollViewInstance>(null);
   const reduit = useMouvementReduit();
-  const devant = useIsFocused();
+  const tuto = useDansLeTuto();
+  const devant = useIsFocused() && !tuto; // dans le petit téléphone du tuto, l'heure n'est pas la vraie
+  const libre = useLibre('haut');
   const [suite, setSuite] = useState(false); // « Ta journée » est ouverte
   const remonter = () => defile.current?.scrollTo({ y: 0, animated: !reduit });
   useRemontee('aujourdhui', remonter);
   const [heureSombre, setHeureSombre] = useState(false); // la feuille claire est arrivée sous l'heure et la batterie
-  useTeinteDuHaut(null, heureSombre ? undefined : photo);
+  useTeinteDuHaut(null, heureSombre || tuto ? undefined : photo);
   // La feuille garde la hauteur de son contenu, comme une feuille iOS : courte, elle s'arrête plus bas et laisse voir le
   // haut de l'accueil (reculé, flouté) plutôt qu'un grand vide sous « Ta journée » (retour de Curtis, 08/12).
   const course = Math.min(hauteur, hauteurFeuille || hauteur);
@@ -76,6 +80,7 @@ export function EcranFeuille({ defilement, rafraichir, accueil, photo, children 
           snapToOffsets={[0, course]}
           snapToEnd={false}
           decelerationRate="fast"
+          scrollEnabled={libre}
           showsVerticalScrollIndicator={false}
           scrollEventThrottle={16}
           refreshControl={rafraichir}
@@ -85,19 +90,21 @@ export function EcranFeuille({ defilement, rafraichir, accueil, photo, children 
               const { y } = e.nativeEvent.contentOffset;
               setHeureSombre(hauteur - y < marges.top);
               setSuite(y > h / 2);
+              if (y > h / 2 && !suite) onSuite?.();
             },
           })}
         >
           <Animated.View style={[styles.accueil, WEB && RETENU, { height: hauteur, transform: [{ translateY: fige }] }]}>
-            <AllerALaSuite.Provider value={() => defile.current?.scrollTo({ y: course, animated: !reduit })}>
+            <AllerALaSuite.Provider value={() => libre && defile.current?.scrollTo({ y: course, animated: !reduit })}>
               {/* Recouvert, l'accueil n'est plus lu par VoiceOver */}
               <View style={styles.page} accessibilityElementsHidden={suite} importantForAccessibility={suite ? 'no-hide-descendants' : 'auto'}>{accueil}</View>
             </AllerALaSuite.Provider>
             {/* L'opacité est sur le flou lui-même : sur son parent, Safari ne floute qu'à la fin, d'un coup */}
             <FlouAnime intensity={18} pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: recul([0, 1]) }]} />
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(12,16,26,0.3)', opacity: recul([0, 1]) }]} />
-            <Animated.View style={[styles.croix, { top: marges.top + 4 + RECUL, opacity: recul([0, 1]) }]} pointerEvents={suite ? 'auto' : 'none'}>
-              <Touchable libelle="Refermer ta journée" desactive={!suite} onPress={remonter}>
+            <Animated.View style={[styles.croix, { top: marges.top + 4 + RECUL, opacity: recul([0, 1]) }]} pointerEvents={suite ? 'auto' : 'none'} accessibilityElementsHidden={!suite} importantForAccessibility={suite ? 'auto' : 'no-hide-descendants'}>
+              {/* Jamais `desactive` : dans un navigateur, un bouton désactivé laisse ses enfants prendre le doigt, et celui-ci recouvre la photo du profil */}
+              <Touchable libelle="Refermer ta journée" onPress={remonter}>
                 <Verre rayon={22} style={styles.rond44Verre}>
                   <Icone nom="x" couleur={THEME.texte} taille={20} epaisseur={2.2} />
                 </Verre>
@@ -163,9 +170,11 @@ export function PageAccueil({ sexe, jours, actif, onActif, imageProfil, onProfil
             </View>
           )}
         </View>
-        <Touchable libelle="Ouvrir mon profil" onPress={onProfil}>
-          <Image source={imageProfil} style={styles.profil} />
-        </Touchable>
+        <Cible geste="profil" rayon={23}>
+          <Touchable libelle="Ouvrir mon profil" onPress={onProfil}>
+            <Image source={imageProfil} style={styles.profil} />
+          </Touchable>
+        </Cible>
       </View>
     </View>
   );
@@ -178,7 +187,8 @@ function Panneau({ jour, forme, autre }: { jour: JourScene } & Pick<PropsAccueil
   const { action } = jour;
   return (
     <Verre rayon={36} panneau style={[styles.panneau, { bottom: hautDeLaBarre(marges) + 10 }]}>
-      <Text style={[styleTitre(37), styles.titreSeance]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{jour.titre}</Text>
+      {/* Un navigateur ne réduit pas un titre trop long, il le coupe : la taille suit donc sa longueur */}
+      <Text style={[styleTitre(Math.max(22, Math.min(37, Math.floor(620 / jour.titre.length)))), styles.titreSeance]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{jour.titre}</Text>
       {jour.detail && <Text style={[styleTexte(15, true), styles.detailSeance]} numberOfLines={2}>{jour.detail}</Text>}
       {(action || jour.aujourdhui) && (
         <View style={styles.boutons}>
@@ -294,6 +304,18 @@ export function CarteSeance({ titre, detail, faite, exercices, onPress }: { titr
   );
 }
 
+// Tout en bas de « Ta journée » : signaler un bug sans passer par le profil.
+export function LigneSouci({ onPress }: { onPress: () => void }) {
+  return (
+    <Touchable libelle="Un souci ? Dis-le-nous" onPress={onPress} style={styles.souci}>
+      <Icone nom="message-circle" couleur={THEME.texteDoux} taille={19} />
+      <Text style={[styleTexte(15), { color: THEME.texteDoux }]}>
+        Un souci{'\u00a0'}? <Text style={[styleTexte(15, true), { color: THEME.texte, textDecorationLine: 'underline' }]}>Dis-le-nous</Text>
+      </Text>
+    </Touchable>
+  );
+}
+
 const styles = StyleSheet.create({
   page: { flex: 1 },
   // Ni réduit ni arrondi : ses bords ne se voient pas quand la feuille monte (Curtis, 08/12).
@@ -325,6 +347,7 @@ const styles = StyleSheet.create({
   coche: { position: 'absolute', right: -3, bottom: -3, width: 21, height: 21, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: MENTHE },
   carte: { padding: 16, marginBottom: 10 },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  souci: { height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 4 },
   rond52: { width: 52, height: 52, borderRadius: 26 },
   puces: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   puce: { height: 44, paddingHorizontal: 17, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: THEME.fond },

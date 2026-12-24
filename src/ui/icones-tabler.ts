@@ -651,6 +651,20 @@ export const ICONES = {
       }
     ]
   ],
+  "plus": [
+    [
+      "path",
+      {
+        "d": "M12 5l0 14"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M5 12l14 0"
+      }
+    ]
+  ],
 } as const satisfies Record<string, readonly ElementIcone[]>;
 
 export type NomIcone = keyof typeof ICONES;

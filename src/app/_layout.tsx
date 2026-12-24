@@ -15,8 +15,9 @@
 //   statue/[cle]       une statue en grand ; s'ouvre seule quand on vient de la gagner
 //   inviter            le nom de l'équipe et le code à donner, page qui monte, depuis Équipe
 //   bienvenue          parcours d'accueil (onboarding V4) : un proche qui arrive, ou refait depuis Profil
+//   tuto               le tuto des nouveaux, sur un petit téléphone : à la fin du parcours d'accueil, ou depuis Profil
 //   code               le code perso d'un proche, page qui monte, depuis Profil et Aujourd'hui
-//   signaler           un bug ou une idée, page qui monte, depuis Profil
+//   signaler           un bug ou une idée, page qui monte, depuis Profil et le bas de « Ta journée »
 // En tout premier : complète le nom d'adresse avant que la navigation démarre (voir le fichier).
 import '../plateforme/nomAdresse';
 
@@ -90,6 +91,7 @@ export default function Racine() {
         <Stack.Screen name="inviter" options={MONTE} />
         {/* Plein écran, sans geste de retour : le parcours a son propre bouton retour */}
         <Stack.Screen name="bienvenue" options={page('fondu', { presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false })} />
+        <Stack.Screen name="tuto" options={page('fondu', { presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false })} />
         <Stack.Screen name="code" options={MONTE} />
         <Stack.Screen name="signaler" options={MONTE} />
         <Stack.Screen name="profil" options={MONTE} />

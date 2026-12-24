@@ -117,6 +117,13 @@ export function heureEnClair(heure: string): string {
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
 }
 
+// « J’ai réservé un cours de Hyrox », « un cours d’haltérophilie », « un autre cours » : le début de la phrase, et le mot choisi.
+export function direLeCours(type: string | undefined): { debut: string; mot: string | undefined } {
+  if (type === 'Autre') return { debut: 'J’ai réservé un', mot: 'autre cours' };
+  if (type === 'Haltérophilie') return { debut: 'J’ai réservé un cours d’', mot: 'haltérophilie' };
+  return { debut: 'J’ai réservé un cours de', mot: type };
+}
+
 // Les cours de la semaine du lundi `lundi`, chacun à sa date, triés par jour puis par heure.
 export function coursDeLaSemaine<C extends Pick<CoursReserve, 'jour' | 'heure' | 'chaque_semaine' | 'sauf' | 'fin'>>(cours: readonly C[], lundi: string): (C & { date: string })[] {
   return cours

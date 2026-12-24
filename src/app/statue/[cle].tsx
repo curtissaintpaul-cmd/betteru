@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { largeurMot } from '../../apparence/capitales';
 import { styleTexte, styleTitre } from '../../apparence/polices';
 import { encre, JOUR, MENTHE, THEME } from '../../apparence/themes';
 import { useEquipe } from '../../donnees/equipe';
@@ -63,7 +64,7 @@ export default function EcranStatue() {
   const clair = gagnee !== undefined; // sur la menthe : toujours les couleurs du jour
   const encreTexte = clair ? JOUR.texte : THEME.texte;
   const lignes = statue.nom.toUpperCase().split(' ');
-  const taille = Math.min(112, (w - 32) / (0.64 * Math.max(...lignes.map((l) => l.length))));
+  const taille = Math.min(112, ...lignes.map((l) => (w - 32) / largeurMot(l, 0.64, -0.025)));
   const quand = gagnee && quandEnClair(gagnee.le, new Date());
   const suite = Number(autres) || 0;
   const detail = membre

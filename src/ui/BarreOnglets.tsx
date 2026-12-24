@@ -17,9 +17,17 @@ import { useMouvementReduit } from './Defilement';
 import { Icone } from './Icone';
 import type { NomIcone } from './icones-tabler';
 import { Touchable } from './Touchable';
+import { useDansLeTuto } from './tuto/repere';
 import { Verre } from './Verre';
 
 export type Onglet = { nom: string; libelle: string; icone: NomIcone };
+export const ONGLETS: readonly Onglet[] = [
+  { nom: 'aujourdhui', libelle: 'Aujourd’hui', icone: 'sun' },
+  { nom: 'semaine', libelle: 'Semaine', icone: 'calendar-week' },
+  { nom: 'exercices', libelle: 'Exercices', icone: 'barbell' },
+  { nom: 'progres', libelle: 'Progrès', icone: 'chart-line' },
+  { nom: 'equipe', libelle: 'Équipe', icone: 'users' },
+];
 
 const HAUTEUR = 62;
 const BORD = 4; // entre le verre et la pastille
@@ -32,7 +40,9 @@ export const hautDeLaBarre = (marges: EdgeInsets) => basDeLaBarre(marges) + HAUT
 // Retoucher l'onglet ouvert remonte en haut de la page, comme partout sur iPhone : la page dit ici comment.
 const remontees = new Map<string, () => void>();
 export function useRemontee(onglet: string, remonter: () => void) {
+  const tuto = useDansLeTuto(); // sa page d'exemple ne prend pas la place de la vraie
   useEffect(() => {
+    if (tuto) return;
     remontees.set(onglet, remonter);
     return () => void remontees.delete(onglet);
   });
@@ -56,16 +66,15 @@ type Props = {
   state: { index: number; routes: { key: string; name: string }[] };
   navigateToTab?: (cle: string) => void;
   navigation?: { navigate: (nom: string) => void };
-  onglets: readonly Onglet[];
 };
 
-export function BarreOnglets({ state, navigateToTab, navigation, onglets }: Props) {
+export function BarreOnglets({ state, navigateToTab, navigation }: Props) {
   const marges = useSafeAreaInsets();
   const reduit = useMouvementReduit();
   const [largeur, setLargeur] = useState(0);
   const effacee = useSyncExternalStore(sAbonner, () => cachee, () => false);
   const ouvert = state.routes[state.index]?.name;
-  const visibles = onglets.flatMap((o) => {
+  const visibles = ONGLETS.flatMap((o) => {
     const route = state.routes.find((r) => r.name === o.nom);
     return route ? [{ ...o, cle: route.key }] : [];
   });

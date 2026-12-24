@@ -14,7 +14,7 @@ import { styleTexte, styleTitre } from '../apparence/polices';
 import { MENTHE, SUR_MENTHE, THEME } from '../apparence/themes';
 import { useEtat } from '../donnees/etat';
 import { useProgramme } from '../donnees/programme';
-import { heureEnClair } from '../regles/base';
+import { direLeCours, heureEnClair } from '../regles/base';
 import { ajouterJours, jourEnClair } from '../regles/programme';
 import { jourLocal } from '../regles/validation';
 import { Fermer } from '../ui/Fermer';
@@ -112,7 +112,7 @@ function Ajouter({ semaine, fermer }: { semaine?: string; fermer: () => void }) 
     </View>
   );
   const dit = (texte: string) => texte.split(' ').map((m, i) => <Text key={`${m}-${i}`} style={[styleTitre(36), { color: THEME.texte }]}>{m}</Text>);
-  const autre = type === 'Autre';
+  const phrase = direLeCours(type);
 
   const croix = <View style={{ alignItems: 'flex-end' }}><Fermer onPress={fermer} /></View>;
 
@@ -130,8 +130,8 @@ function Ajouter({ semaine, fermer }: { semaine?: string; fermer: () => void }) 
       <ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
         {croix}
         <View style={styles.phrase}>
-          {dit(autre ? 'J’ai réservé un' : type === 'Haltérophilie' ? 'J’ai réservé un cours d’' : 'J’ai réservé un cours de')}
-          {mot('type', autre ? 'autre cours' : type === 'Haltérophilie' ? 'haltérophilie' : type, 'quoi ?')}
+          {dit(phrase.debut)}
+          {mot('type', phrase.mot, 'quoi ?')}
           {mot('jour', jour && nomJour(jour), 'quand ?')}
           {mot('heure', heure && heureEnClair(heure), 'quelle heure ?', ',', 'à')}
           {mot('chaque', chaque === undefined ? undefined : chaque ? 'chaque semaine' : 'juste cette fois', 'une fois ?', '.')}

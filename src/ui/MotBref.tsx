@@ -1,7 +1,7 @@
 // Un mot bref (« En forme, c'est noté ») qui sort de l'îlot noir de l'iPhone puis y rentre. Sur un iPhone sans îlot,
 // il descend du haut de l'écran. Un seul à la fois. Posé une fois dans app/_layout.tsx ; de partout : dire('…').
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Animated, { cubicBezier, FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FullWindowOverlay } from 'react-native-screens';
@@ -9,9 +9,12 @@ import { FullWindowOverlay } from 'react-native-screens';
 import { styleTexte } from '../apparence/polices';
 import { useMouvementReduit } from './Defilement';
 
-const RESTE = 2400; // ms : le temps de lire une courte phrase
+export const RESTE = 2400; // ms : le temps de lire une courte phrase
 const ILOT = { largeur: 94, hauteur: 36 }; // le plus petit des îlots : le mot part de derrière lui
 const TEMPS = 420;
+
+// Un navigateur n'a pas de fenêtre au-dessus des autres : sans ceci, le mot se poserait sous le bas de l'écran.
+const FIXE_WEB = { position: 'fixed', zIndex: 9999 } as unknown as ViewStyle;
 
 let afficher: ((texte: string) => void) | null = null;
 export const dire = (texte: string) => afficher?.(texte);
@@ -35,10 +38,11 @@ export function MotBref() {
   return mot && <FullWindowOverlay><Bulle key={mot.n} texte={mot.texte} /></FullWindowOverlay>;
 }
 
-function Bulle({ texte }: { texte: string }) {
+// `ilot` : le petit téléphone du tuto en a toujours un ; sinon, c'est l'iPhone qui le dit.
+export function Bulle({ texte, ilot: force = false }: { texte: string; ilot?: boolean }) {
   const marges = useSafeAreaInsets();
   const reduit = useMouvementReduit();
-  const ilot = Platform.OS !== 'web' && marges.top >= 59; // iPhone 14 Pro et suivants ; en dessous, encoche ou pas d'îlot
+  const ilot = force || (Platform.OS !== 'web' && marges.top >= 59); // iPhone 14 Pro et suivants ; en dessous, encoche ou pas d'îlot
   const haut = ilot ? (marges.top >= 62 ? 14 : 11) : marges.top + 6;
   const [taille, setTaille] = useState({ largeur: 0, hauteur: 0 });
   const [ouvert, setOuvert] = useState(false);
@@ -54,7 +58,7 @@ function Bulle({ texte }: { texte: string }) {
 
   const deploye = ouvert || (reduit && taille.largeur > 0);
   return (
-    <View pointerEvents="none" style={[styles.zone, { top: haut }]}>
+    <View pointerEvents="none" style={[styles.zone, Platform.OS === 'web' && !force && FIXE_WEB, { top: haut }]}>
       <Animated.View
         entering={reduit || !ilot ? FadeIn.duration(180) : undefined}
         exiting={reduit || !ilot ? FadeOut.duration(180) : undefined}

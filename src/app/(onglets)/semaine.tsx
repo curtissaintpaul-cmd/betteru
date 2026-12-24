@@ -6,16 +6,15 @@
 // sans geste, par le bouton « Déplacer » de la séance.
 // Seuls les open gym ont un statut (fait, pas fait, manqué) : c'est ce que l'app propose et valide ; le contenu des
 // cours et les courses ne sont pas suivis ici. « Manqué » est neutre, et une validation faite après coup le remplace.
-// Un proche note ici les cours qu'il a réservés à la box (feuille /cours) ; il voit aussi ceux de
+// Un proche note ici, par le « + » en haut, les cours qu'il a réservés à la box (feuille /cours) ; il voit aussi ceux de
 // son équipe, pour y aller ensemble (choix de Curtis, 18/12).
 import * as Haptics from 'expo-haptics';
 import { Redirect, router } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
-import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { runOnJS } from 'react-native-worklets';
 
 import { decorDeCourse, decorDeSalle } from '../../apparence/affiches';
 import { styleTexte, styleTitre } from '../../apparence/polices';
@@ -47,11 +46,11 @@ import { cacherLaBarre, useRemontee } from '../../ui/BarreOnglets';
 import { Carte } from '../../ui/Carte';
 import { CarteJour, type Accueil, type JourVu } from '../../ui/CarteJour';
 import { Chemin } from '../../ui/Chemin';
-import { useMouvementReduit } from '../../ui/Defilement';
 import { Fondu } from '../../ui/Fondu';
 import { Icone } from '../../ui/Icone';
 import { dire } from '../../ui/MotBref';
-import { GLISSEMENT, RESSORT } from '../../ui/mouvement';
+import { GLISSEMENT } from '../../ui/mouvement';
+import { Portable } from '../../ui/Portable';
 import { useTeinteDuHaut } from '../../ui/teinteDuHaut';
 import { Touchable } from '../../ui/Touchable';
 import { Verre } from '../../ui/Verre';
@@ -127,10 +126,12 @@ export default function OngletSemaine() {
   if (!moi) return pret ? <Redirect href="/" /> : null;
 
   const affichee = semaines[pageAffichee];
+  const reservable = !enTri && !!affichee && estDeBase(programme?.id ?? '') && ajouterJours(affichee.du, 6) >= aujourdhui;
   return (
     <GestureHandlerRootView style={styles.page}>
       <View style={[styles.entete, { paddingTop: marges.top + 8 }]}>
-        <Text accessibilityRole="header" style={[styleTitre(enTri ? 34 : 40), { color: THEME.texte, flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>{enTri ? 'Pose-la où ?' : 'Semaine'}</Text>
+        {/* Avec la pilule et le « + » à côté, un titre plus grand ne tiendrait pas : sa taille est fixe */}
+        <Text accessibilityRole="header" allowFontScaling={!reservable} style={[styleTitre(enTri || reservable ? 34 : 40, reservable), { color: THEME.texte, flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>{enTri ? 'Pose-la où ?' : 'Semaine'}</Text>
         {enTri ? (
           <Touchable libelle="Laisser la séance à sa place" onPress={() => setLevee(null)}>
             <Verre rayon={22} style={[styles.pilule, { paddingHorizontal: 17 }]}>
@@ -147,6 +148,13 @@ export default function OngletSemaine() {
               <Icone nom="chevron-right" couleur={THEME.texte} taille={18} epaisseur={2.4} />
             </Touchable>
           </Verre>
+        )}
+        {reservable && (
+          <Touchable libelle="J’ai réservé un cours" onPress={() => router.push({ pathname: '/cours', params: { semaine: affichee.du } })}>
+            <Verre rayon={22} style={styles.rond}>
+              <Icone nom="plus" couleur={THEME.texte} taille={22} epaisseur={2.2} />
+            </Verre>
+          </Touchable>
         )}
       </View>
 
@@ -379,69 +387,7 @@ function PageSemaine({ semaine, aujourdhui, validations, objectif, portee, jours
         </Text>
       )}
       <Suivi objectif={objectif} aujourdhui={aujourdhui} faits={faits} prevus={prevus} aVenir={!enCours && !passee} proche={estDeBase(programme.id)} />
-      {estDeBase(programme.id) && !passee && (
-        <Touchable libelle="J’ai réservé un cours" onPress={() => router.push({ pathname: '/cours', params: { semaine: semaine.du } })} style={styles.reserver}>
-          <Icone nom="calendar-week" couleur={THEME.texte} taille={20} />
-          <Text style={[styleTexte(16, true), { color: THEME.texte }]}>J’ai réservé un cours</Text>
-        </Touchable>
-      )}
     </>
-  );
-}
-
-// Le doigt qui reste décolle la carte ; elle rapetisse dès qu'elle bouge, pour laisser voir où on la pose.
-type PropsPortable = { levee: boolean; onLever: () => void; onSurvol: (y: number) => void; onLacher: (y: number) => boolean; children: ReactNode };
-
-function Portable({ levee, onLever, onSurvol, onLacher, children }: PropsPortable) {
-  const reduit = useMouvementReduit();
-  const y = useSharedValue(0);
-  const hauteur = useSharedValue(0);
-  const prise = useSharedValue(0); // où le doigt tient la carte, depuis son milieu
-  const soulevee = useSharedValue(0);
-  const enMain = useSharedValue(0);
-
-  useEffect(() => {
-    soulevee.set(reduit ? (levee ? 1 : 0) : withSpring(levee ? 1 : 0, RESSORT.vif));
-  }, [levee, reduit, soulevee]);
-
-  const revenir = () => {
-    y.set(withSpring(0, RESSORT.calme));
-    enMain.set(withSpring(0, RESSORT.calme));
-  };
-  const lacher = (ou: number, bougee: boolean) => {
-    if (!bougee || !onLacher(ou)) revenir();
-  };
-  const geste = Gesture.Pan()
-    .activateAfterLongPress(350)
-    .onStart((e) => {
-      prise.set(e.y - hauteur.get() / 2);
-      runOnJS(onLever)();
-    })
-    .onUpdate((e) => {
-      y.set(e.translationY);
-      if (enMain.get() === 0 && Math.abs(e.translationY) > 6) enMain.set(withSpring(1, { duration: 300, dampingRatio: 1 }));
-      runOnJS(onSurvol)(e.absoluteY);
-    })
-    .onEnd((e) => runOnJS(lacher)(e.absoluteY, Math.abs(e.translationY) > 6))
-    .onFinalize((_e, reussi) => {
-      if (!reussi) runOnJS(revenir)();
-    });
-
-  const porte = useAnimatedStyle(() => {
-    const echelle = 1 + 0.02 * soulevee.get() * (1 - enMain.get()) - 0.44 * enMain.get();
-    return {
-      transform: [
-        { translateY: y.get() + prise.get() * (1 - echelle) * enMain.get() },
-        { scale: echelle },
-        { rotate: `${reduit ? 0 : -1.6 * soulevee.get() * (1 - enMain.get())}deg` },
-      ],
-    };
-  });
-
-  return (
-    <GestureDetector gesture={geste}>
-      <Animated.View onLayout={(e) => hauteur.set(e.nativeEvent.layout.height)} style={[styles.portable, levee && styles.levee, porte]}>{children}</Animated.View>
-    </GestureDetector>
   );
 }
 
@@ -482,14 +428,12 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   entete: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 20, paddingRight: 16 },
   pilule: { height: 44, flexDirection: 'row', alignItems: 'center' },
-  fleche: { width: 38, height: 44, alignItems: 'center', justifyContent: 'center' },
+  rond: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  fleche: { width: 30, height: 44, alignItems: 'center', justifyContent: 'center' },
   fondu: { position: 'absolute', left: 0, right: 0, height: 14 },
   seule: { marginHorizontal: 16, marginTop: 14, padding: 20 },
   liste: { gap: 8 },
   aide: { color: THEME.texteDoux, marginTop: 14, marginHorizontal: 6 },
   carte: { marginTop: 14, padding: 18 },
   rang: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  reserver: { marginTop: 14, height: 56, borderRadius: 28, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: THEME.carte },
-  portable: { borderRadius: 26 },
-  levee: { zIndex: 5, boxShadow: '0px 26px 50px rgba(12, 13, 16, 0.42)' },
 });

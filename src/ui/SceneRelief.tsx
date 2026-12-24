@@ -7,14 +7,16 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
 import { DeviceMotion } from 'expo-sensors';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Platform, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { Animated, Platform, StyleSheet, Text, View, type ScrollViewInstance, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FORMAT_SCENE, SCENES, type Decor } from '../apparence/affiches';
+import { largeurMot } from '../apparence/capitales';
 import { styleTitre } from '../apparence/polices';
 import { THEME, usePalette } from '../apparence/themes';
 import { useMouvementReduit } from './Defilement';
 import { HautDePhoto } from './HautDePhoto';
+import { useLargeur, useLibre } from './tuto/repere';
 
 export type Scene = {
   cle: string;
@@ -79,6 +81,9 @@ function useInclinaison(reduit: boolean) {
   return valeurs;
 }
 
+// Dans un navigateur, `scrollEnabled` à faux arrêterait aussi le doigt qui monte (tuto).
+const FIXE_WEB = { overflowX: 'hidden', touchAction: 'pan-y' } as ViewStyle;
+
 type Props = {
   sexe: 'homme' | 'femme';
   scenes: readonly Scene[];
@@ -88,7 +93,8 @@ type Props = {
 };
 
 export function SceneRelief({ sexe, scenes, actif, onActif, panneau }: Props) {
-  const { width: w } = useWindowDimensions();
+  const w = useLargeur();
+  const libre = useLibre('cote');
   const [h, setH] = useState(0);
   const [depart] = useState(actif * w);
   const [defilX] = useState(() => new Animated.Value(depart));
@@ -123,6 +129,8 @@ export function SceneRelief({ sexe, scenes, actif, onActif, panneau }: Props) {
           ref={rail}
           horizontal
           pagingEnabled
+          scrollEnabled={libre || Platform.OS === 'web'}
+          style={!libre && Platform.OS === 'web' && FIXE_WEB}
           contentOffset={{ x: depart, y: 0 }}
           bounces={scenes.length > 1}
           showsHorizontalScrollIndicator={false}
@@ -164,7 +172,7 @@ export function SceneRelief({ sexe, scenes, actif, onActif, panneau }: Props) {
 
 // La même scène, immobile : le haut de la page d'une séance. Le haut de l'image est coupé de `remonte` points (écran de 393).
 export function SceneFixe({ sexe, scene, remonte }: { sexe: 'homme' | 'femme'; scene: Scene; remonte: number }) {
-  const { width: w } = useWindowDimensions();
+  const w = useLargeur();
   const [zero] = useState(() => ({ defilX: new Animated.Value(0), inclinaison: { x: new Animated.Value(0), y: new Animated.Value(0) } }));
   const top = -remonte * (w / FORMAT_SCENE.largeur) + (Platform.OS === 'web' ? 26 : 0);
   return (
@@ -207,7 +215,7 @@ function Plans({ sexe, scene, i, w, defilX, inclinaison, reduit, sorti = 0 }: Pr
 
   // Le mot tient toujours sur la largeur (« 12 KM » est plus long que « DOS ») : ~0,66 em par lettre en Aileron.
   const { fond, fondNul } = usePalette();
-  const tailleMot = Math.min(200 * echelle, (w - 28) / (0.66 * Math.max(1, scene.mot.length)));
+  const tailleMot = Math.min(200 * echelle, (w - 28) / largeurMot(scene.mot, 0.66, SERRE));
 
   return (
     <View style={[styles.plans, { top: haut }]} accessible accessibilityRole="image" accessibilityLabel={scene.libelle}>

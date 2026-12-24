@@ -69,7 +69,7 @@ export function CarteJour({ jour, sexe, accueil }: Props) {
     </View>
   ) : (
     <View style={[styles.carte, styles.ligne, teinte, eteinte]}>
-      <Text style={[styleTexte(13, true), { color: encreDouce, width: 58 }]} numberOfLines={1}>{date}</Text>
+      <Text style={[styleTexte(13, true), { color: encreDouce, minWidth: 58 }]} numberOfLines={1}>{date}</Text>
       <View style={{ flex: 1 }}>
         <Text style={[styleTexte(16, true), { color: encre }]} numberOfLines={2}>{vuTitre}</Text>
         {vuDetail && <Text style={[styleTexte(13), { color: encreDouce }]} numberOfLines={3}>{vuDetail}</Text>}

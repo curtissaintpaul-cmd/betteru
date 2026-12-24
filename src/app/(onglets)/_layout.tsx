@@ -10,16 +10,8 @@ import { Platform } from 'react-native';
 import { THEME } from '../../apparence/themes';
 import { useEquipe } from '../../donnees/equipe';
 import { useNotificationsEquipe } from '../../donnees/notificationsEquipe';
-import { BarreOnglets, type Onglet } from '../../ui/BarreOnglets';
+import { BarreOnglets, ONGLETS } from '../../ui/BarreOnglets';
 import { REGLAGE_ONGLETS, useOngletsPrets } from '../../ui/onglets';
-
-const ONGLETS: readonly Onglet[] = [
-  { nom: 'aujourdhui', libelle: 'Aujourd’hui', icone: 'sun' },
-  { nom: 'semaine', libelle: 'Semaine', icone: 'calendar-week' },
-  { nom: 'exercices', libelle: 'Exercices', icone: 'barbell' },
-  { nom: 'progres', libelle: 'Progrès', icone: 'chart-line' },
-  { nom: 'equipe', libelle: 'Équipe', icone: 'users' },
-];
 
 // Un navigateur garde les onglets quittés SOUS l'onglet ouvert : sans fond, on les voit au travers (vu le 23/12).
 const FOND = Platform.OS === 'web' ? THEME.fond : 'transparent';
@@ -31,7 +23,7 @@ export default function Onglets() {
   return (
     <Tabs
       {...REGLAGE_ONGLETS}
-      tabBar={(props) => <BarreOnglets {...props} onglets={ONGLETS} />}
+      tabBar={(props) => <BarreOnglets {...props} />}
       screenOptions={{ lazy: !prets, headerShown: false, sceneStyle: { backgroundColor: FOND } }}
     >
       <Tabs.Screen name="aujourdhui" />
