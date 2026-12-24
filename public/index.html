@@ -8,9 +8,20 @@
          interactive-widget : sur Android, le clavier pousse les boutons vers le haut au lieu de les cacher. -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>%WEB_TITLE%</title>
-    <!-- L'iPhone agrandit la page quand on touche un champ écrit petit : ce réglage l'en empêche (deux doigts agrandissent toujours) -->
+    <!-- iPhone : 1) il agrandit la page quand on touche un champ écrit petit, ce réglage l'en empêche (deux doigts agrandissent
+         toujours) ; 2) il ignore interactive-widget : l'app prend donc elle-même la place qui reste au-dessus du clavier. -->
     <script>
-      if (/iPhone|iPad|iPod/.test(navigator.userAgent)) document.querySelector('meta[name=viewport]').content += ', maximum-scale=1';
+      if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+        document.querySelector('meta[name=viewport]').content += ', maximum-scale=1';
+        var ajuster = function () {
+          if (visualViewport.scale > 1.01) return; // agrandi à deux doigts, pas de clavier
+          var clavier = document.documentElement.clientHeight - visualViewport.height > 100; // innerHeight change avec le clavier
+          document.getElementById('root').style.height = clavier ? visualViewport.height + 'px' : '';
+          if (clavier) scrollTo(0, 0); // l'iPhone remonte la page pour montrer le champ : ce n'est plus utile
+        };
+        visualViewport.addEventListener('resize', ajuster);
+        visualViewport.addEventListener('scroll', ajuster);
+      }
     </script>
     <!-- Site d'essai entre proches : pas dans les moteurs de recherche -->
     <meta name="robots" content="noindex, nofollow" />
