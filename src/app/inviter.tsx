@@ -18,8 +18,8 @@ import { Icone } from '../ui/Icone';
 import { dire } from '../ui/MotBref';
 import { Touchable } from '../ui/Touchable';
 
-const EXPO_GO = 'https://apps.apple.com/app/expo-go/id982107779';
-const APP = 'https://snack.expo.dev/@nachoun/betteru-app';
+// La version web, jamais la page Snack : son bouton « Open with Expo Go » reste bloqué sur « Connecting… » (vu le 24/12).
+const APP = 'https://betteru.curtissaintpaul.workers.dev';
 
 export default function Inviter() {
   const marges = useSafeAreaInsets();
@@ -59,7 +59,7 @@ export default function Inviter() {
     setNom(null);
   };
   const partager = (lu: string) =>
-    Share.share({ message: `Viens dans mon équipe sur BetterU.\n\n1. Installe Expo Go : ${EXPO_GO}\n2. Ouvre l’app : ${APP}\n3. Ton code : ${lu}` }).catch((erreur: unknown) => console.warn(`Partage impossible : ${String(erreur)}`));
+    Share.share({ message: `Viens dans mon équipe sur BetterU.\n\n1. Ouvre ce lien sur ton téléphone : ${APP}\n2. Suis le petit guide pour l’installer\n3. Ton code : ${lu}` }).catch((erreur: unknown) => console.warn(`Partage impossible : ${String(erreur)}`));
 
   return (
     <ScrollView
