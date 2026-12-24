@@ -6,7 +6,7 @@
 // a 140 exercices »). Uniquement des données notées, et tout est privé : la page ne lit que le profil connecté.
 import { Redirect, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Image, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Image, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import Animated, { cubicBezier } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
@@ -187,11 +187,12 @@ function StatueRemplie({ sexe, part }: { sexe: 'homme' | 'femme'; part: number }
 
 // Une semaine : un point par open gym prévu, plein une fois fait.
 function LigneSemaine({ semaine }: { semaine: SemaineRegularite }) {
+  const { fontScale } = useWindowDimensions(); // toujours 1 sur le web, où aLEchelle s'en charge ; l'inverse dans l'app
   const points = Math.max(semaine.faits, semaine.prevus ?? 0);
   const nom = semaine.enCours ? 'Cette sem.' : jourCourt(semaine.lundi);
   return (
     <View style={styles.semaine} accessible accessibilityLabel={`${semaine.enCours ? 'Cette semaine' : `Semaine du ${nom}`} : ${semaineEnClair(semaine)}`}>
-      <Text style={[styleTexte(14), { color: THEME.texteDoux, width: 76 }]} numberOfLines={1}>{nom}</Text>
+      <Text style={[styleTexte(14), { color: THEME.texteDoux, width: aLEchelle(76) * fontScale }]} numberOfLines={1}>{nom}</Text>
       {points === 0 && <Text style={[styleTexte(14), { color: THEME.texteDoux }]}>–</Text>}
       {Array.from({ length: points }, (_, i) => (
         <View key={i} style={[styles.point, i < semaine.faits && { backgroundColor: VERT }]} />
