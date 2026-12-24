@@ -8,7 +8,7 @@
 //   seance/valider     la fin de la séance, plein écran : c'était comment ?
 //   exercice/[numero]  une fiche exercice, en feuille, depuis la séance ou la liste
 //   deplacer           déplacer un open gym sans le porter au doigt, en feuille, depuis la séance
-//   cours              noter ou enlever un cours réservé (proche), page qui monte, depuis Semaine
+//   cours              ajouter ou enlever une séance soi-même (cours réservé, course, muscu…), page qui monte, depuis Semaine
 //   ecrire             écrire un mot à quelqu'un ou à toute l'équipe, page qui monte
 //   membre/[id]        quelqu'un de l'équipe en grand, page qui monte, depuis Équipe
 //   vitrine            mes statues, page qui monte, depuis Équipe

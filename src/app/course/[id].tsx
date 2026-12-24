@@ -14,6 +14,7 @@ import { styleTexte, styleTitre } from '../../apparence/polices';
 import { encre, MENTHE, THEME } from '../../apparence/themes';
 import { useEtat } from '../../donnees/etat';
 import { useProgramme } from '../../donnees/programme';
+import { heureEnClair } from '../../regles/base';
 import { allureAuKm, barresDeSortie, compteARebours, distanceEnClair, motDeSortie, objectifsAVenir, rythmeEnClair, tempsEnClair, type BlocSortie } from '../../regles/course';
 import { jourEnClair } from '../../regles/programme';
 import type { Enregistrement } from '../../regles/partage';
@@ -44,6 +45,7 @@ export default function EcranCourse() {
   }
 
   const sortie = seance.sortie ?? null;
+  const ajoutee = seance.reserve; // par la personne elle-même : elle peut l'enlever
   const jour = jourEnClair(seance.jour, aujourdhui);
   const prochaine = objectifsAVenir(objectifs, seance.jour)[0];
   const notee = validations.findLast((v) => v.seanceId === seance.id);
@@ -64,7 +66,11 @@ export default function EcranCourse() {
           {seance.cle && !notee && <Text style={[styleTexte(15, true), styles.phrase]}>Séance clé : jambes fraîches la veille.</Text>}
           {sortie?.rythme && <Text style={[styleTexte(15, true), styles.phrase]}>{rythmeEnClair(sortie.rythme)}</Text>}
           {sortie?.mot && !notee && <Text style={[styleTexte(15), styles.phrase]}>« {sortie.mot} »</Text>}
-          {!sortie && <Text style={[styleTexte(15), styles.phrase]}>Le détail de cette sortie arrive avec la prochaine préparation du dimanche.</Text>}
+          {!sortie && !notee && (
+            <Text style={[styleTexte(15), styles.phrase]}>
+              {ajoutee ? `Tu l’as ajoutée, à ${heureEnClair(ajoutee.heure)}${ajoutee.chaque_semaine ? ', chaque semaine' : ''}.` : 'Le détail de cette sortie arrive avec la prochaine préparation du dimanche.'}
+            </Text>
+          )}
           {sortie && sortie.blocs.length > 0 && <Blocs blocs={sortie.blocs} />}
           {prochaine && !notee && (
             <View style={styles.objectif} accessible accessibilityLabel={`Objectif : ${prochaine.nom}, ${compteARebours(prochaine, aujourdhui).toLowerCase()}`}>
@@ -75,6 +81,15 @@ export default function EcranCourse() {
           {!notee && (
             <Touchable libelle="Noter cette course" onPress={() => router.push({ pathname: '/course/noter', params: { id: seance.id } })} style={styles.bouton}>
               <Text style={[styleTexte(17, true), { color: THEME.surAccent }]}>{seance.jour > aujourdhui ? 'Déjà courue ? Noter' : 'Noter ma course'}</Text>
+            </Touchable>
+          )}
+          {ajoutee && !notee && seance.jour >= aujourdhui && (
+            <Touchable
+              libelle="Enlever cette course"
+              onPress={() => router.replace({ pathname: '/cours', params: { id: ajoutee.id, jour: seance.jour, chaque: ajoutee.chaque_semaine ? '1' : '0', titre: seance.titre, heure: ajoutee.heure } })}
+              style={styles.enlever}
+            >
+              <Text style={[styleTexte(15, true), { color: THEME.texte, opacity: 0.78 }]}>Enlever</Text>
             </Touchable>
           )}
         </ScrollView>
@@ -147,5 +162,6 @@ const styles = StyleSheet.create({
   barre: { borderRadius: 18, justifyContent: 'flex-end', padding: 9, backgroundColor: encre(0.12) },
   notee: { marginTop: 12, padding: 16, borderRadius: 24, backgroundColor: MENTHE },
   bouton: { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginTop: 18, backgroundColor: THEME.accent },
+  enlever: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6, marginBottom: -8 },
   objectif: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16 },
 });

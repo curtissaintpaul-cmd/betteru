@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { allegement, allegerSortie, coursDeLaSemaine, debutDe, formatDeLaSemaine, joursDesSeances, programmeDeBase, programmeDepuisLeDebut, semaineDe, varianteDe } from '../../src/regles/base.ts';
+import { avecSeancesAjoutees, allegement, allegerSortie, coursDeLaSemaine, debutDe, formatDeLaSemaine, joursDesSeances, programmeDeBase, programmeDepuisLeDebut, semaineDe, varianteDe } from '../../src/regles/base.ts';
 
 const sortie = (blocs, distance_km = null) => ({ distance_km, rythme: null, blocs, mot: null });
 const b = (titre, duree = null) => ({ titre, duree, repos: null, rythme: null });
@@ -173,6 +173,22 @@ test('cours chaque semaine : noté pendant la 1re, il refait le programme des su
   assert.deepEqual(resume(semaine1(p)), ['08 Footing', '09 cours', '12 Longue'], '1re semaine : la qualité de jeudi, collée au cours, saute');
   const s2 = p.seances.filter((s) => s.jour >= '2026-12-14' && s.jour <= '2026-12-20' && s.nature !== 'recuperation');
   assert.deepEqual(resume(s2), ['15 Footing', '16 cours', '19 Longue']);
+});
+
+test('séance à soi : elle s’ajoute au programme, qui ne bouge pas', () => {
+  const course1 = cours('2026-12-10', '2026-12-05', { type: 'Course' });
+  const p = programmeDeBase(course, choix, '2026-12-07', [course1, { ...cours('2026-12-09', '2026-12-08', { type: 'Muscu' }), id: 'muscu' }]);
+  const sans = semaine1(programmeDeBase(course, choix, '2026-12-07'));
+  assert.deepEqual(semaine1(p).filter((s) => !s.reserve), sans);
+  assert.deepEqual(semaine1(p).filter((s) => s.reserve).map((s) => [s.jour, s.nature, s.titre]), [['2026-12-09', 'cours', 'Muscu'], ['2026-12-10', 'course', 'Course']]);
+});
+
+test('programme préparé : les séances notées s’ajoutent, un cours réservé remplace le cours coaché du jour', () => {
+  const s = (id, jour, nature) => ({ id, jour, nature, titre: id, blocs: [] });
+  const prepare = { id: 'curtis', du: '2026-12-07', au: '2027-01-03', prepare_le: '', resume: '', seances: [s('muscu', '2026-12-07', 'open-gym'), s('wod-mer', '2026-12-09', 'cours'), s('wod-ven', '2026-12-11', 'cours')] };
+  assert.equal(avecSeancesAjoutees(prepare, []), prepare, 'rien à ajouter');
+  const { seances } = avecSeancesAjoutees(prepare, [cours('2026-12-09', '2026-12-08'), { ...cours('2026-12-11', '2026-12-08', { type: 'Vélo', chaque_semaine: true, fin: '2026-12-25' }), id: 'velo' }]);
+  assert.deepEqual(seances.map((x) => `${x.jour.slice(5)} ${x.titre}`), ['12-07 muscu', '12-11 wod-ven', '12-09 CrossFit', '12-11 Vélo', '12-18 Vélo']);
 });
 
 test('format : le nombre de tours de la semaine arrive sur le téléphone', () => {

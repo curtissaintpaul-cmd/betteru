@@ -50,7 +50,7 @@ export const ETAPES: readonly Etape[] = [
       ['mot', 'Complète la phrase, un mot à la fois.'],
       ['ajouter', 'Ta phrase est prête. Touche « Ajouter ».'],
     ],
-    fini: 'C’est noté : ton programme se refait autour, et ton équipe peut venir avec toi.',
+    fini: 'C’est noté, ton programme se refait autour. Une course en plus ? C’est le même +.',
   },
   {
     titre: 'Ton équipe',
@@ -103,7 +103,7 @@ export const refusDe = (j: JourTuto): string | null => ({ repos: null, gym: 'Dé
 
 // ───────────── La phrase à trous ─────────────
 
-export const QUESTIONS = ['Quel cours ?', 'Quel jour ?', 'À quelle heure ?', 'Il revient toutes les semaines ?'];
+export const QUESTIONS = ['Quel cours ?', 'Quel jour ?', 'À quelle heure ?', 'Toutes les semaines ?'];
 export const nomDuJour = (j: JourTuto, i: number) => (i === 0 ? 'aujourd’hui' : `${j.nom.toLowerCase()} ${j.n}`);
 export const optionsDe = (e: EtatTuto): string[] =>
   [

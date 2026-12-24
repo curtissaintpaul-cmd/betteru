@@ -25,7 +25,7 @@ import { useEtat } from '../../donnees/etat';
 import { useForme, useSeanceDuJour } from '../../donnees/forme';
 import { useProgramme } from '../../donnees/programme';
 import { SEANCE_EXEMPLE, type Seance } from '../../donnees/seances';
-import { heureEnClair } from '../../regles/base';
+import { direLaSeance, estASoi, heureEnClair } from '../../regles/base';
 import { motDeSortie, resumeSortie } from '../../regles/course';
 import { carteEnsemble, listeDePrenoms } from '../../regles/ensemble';
 import { aLaUne, aSaluer, PHRASES_APRES_SEANCE, quandEnClair } from '../../regles/equipe';
@@ -95,22 +95,24 @@ export default function Aujourdhui() {
     const faite = validations.findLast((v) => v.seanceId === s.id && (v.date === aujourdhui || s.nature === 'course'))?.faite ?? null;
     const base = { aujourdhui: duJour, date: exemple ? 'Exemple' : dateDe(s.jour), titre: s.titre, faite };
     // Deux entraînements le même jour : le premier annonce le second.
-    const puis = suivante && `puis ${suivante.titre.charAt(0).toLowerCase()}${suivante.titre.slice(1)}`;
+    const puis = suivante && `puis ${suivante.reserve ? direLaSeance(suivante.titre).mot : `${suivante.titre.charAt(0).toLowerCase()}${suivante.titre.slice(1)}`}`;
     const detail = (...morceaux: (string | number | false | null | undefined)[]) => [faite === false && 'Pas faite', ...morceaux, puis].filter(Boolean).join(' · ') || null;
 
+    const aQuelleHeure = s.reserve && `À ${heureEnClair(s.reserve.heure)}`;
     if (s.nature === 'cours') {
+      const aSoi = estASoi(s.titre);
       return {
         ...base,
         titre: s.reserve ? s.titre : 'Cours coaché',
-        detail: detail(s.reserve ? `À ${heureEnClair(s.reserve.heure)}, à la box` : 'Le coach s’occupe de tout'),
+        detail: detail(aQuelleHeure ? `${aQuelleHeure}${aSoi ? '' : ', à la box'}` : 'Le coach s’occupe de tout'),
         action: null,
-        scene: { cle: s.id, decor: decorSalle, miroir: true, mot: 'COURS', libelle: `Ton avatar, en cours : ${s.titre}` },
+        scene: { cle: s.id, decor: decorSalle, miroir: true, mot: aSoi ? s.titre.toUpperCase() : 'COURS', libelle: `Ton avatar : ${s.titre}` },
       };
     }
     if (s.nature === 'course') {
       return {
         ...base,
-        detail: detail(s.sortie ? resumeSortie(s) : 'Course', s.duree_min && `${s.duree_min} min`),
+        detail: detail(s.sortie ? resumeSortie(s) : (aQuelleHeure ?? 'Course'), s.duree_min && `${s.duree_min} min`),
         action: { libelle: faite === null ? 'Voir la course' : 'Revoir', onPress: () => router.push(`/course/${s.id}`) },
         scene: { cle: s.id, decor: decorDeCourse(moi?.sport), mot: faite ? 'FAIT' : motDeSortie(s), libelle: `Ton avatar, en course : ${s.titre}` },
       };

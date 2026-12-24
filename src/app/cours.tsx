@@ -1,21 +1,21 @@
-// « J'ai réservé un cours » (demande de Curtis, 18/12 ; refonte du 22/12) : une phrase à compléter, un mot à la fois.
-// Ouverte depuis l'onglet Semaine d'un proche. Le cours prend un de ses jours d'entraînement : le programme de base se
-// refait autour (src/regles/base.ts). Le groupe le voit : rien n'est donc choisi à sa place, un mot reste vide tant
-// qu'on ne l'a pas touché, et on demande à chaque fois si le cours revient toutes les semaines.
-// Avec `id` : le cours déjà noté, à enlever (cette semaine seulement, ou celle-ci et les suivantes).
+// Ajouter soi-même une séance (demandes de Curtis, 18/12 et 24/12) : une phrase à compléter, un mot à la fois. Ouverte par
+// le « + » de l'onglet Semaine. Un cours réservé prend un des jours d'entraînement d'un programme de base, qui se refait
+// autour, et l'équipe le voit ; une séance à soi (course, muscu…) s'ajoute sans rien bouger, et reste privée
+// (src/regles/base.ts). Rien n'est choisi à la place de la personne : un mot reste vide tant qu'on ne l'a pas touché.
+// Avec `id` : la séance déjà notée, à enlever (cette semaine seulement, ou celle-ci et les suivantes).
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { decorDeSalle } from '../apparence/affiches';
+import { decorDeCourse, decorDeSalle } from '../apparence/affiches';
 import { styleTexte, styleTitre } from '../apparence/polices';
 import { MENTHE, SUR_MENTHE, THEME } from '../apparence/themes';
 import { useEtat } from '../donnees/etat';
 import { useProgramme } from '../donnees/programme';
-import { direLeCours, heureEnClair } from '../regles/base';
-import { ajouterJours, jourEnClair } from '../regles/programme';
+import { COURS, direLaSeance, estASoi, heureEnClair, SEANCES_A_SOI } from '../regles/base';
+import { ajouterJours, estDeBase, jourEnClair } from '../regles/programme';
 import { jourLocal } from '../regles/validation';
 import { Fermer } from '../ui/Fermer';
 import { Fondu } from '../ui/Fondu';
@@ -24,7 +24,11 @@ import { dire } from '../ui/MotBref';
 import { SceneFixe } from '../ui/SceneRelief';
 import { Touchable } from '../ui/Touchable';
 
-const TYPES = ['CrossFit', 'Haltérophilie', 'Gymnastique', 'Hyrox', 'Mobilité', 'Autre'];
+const TYPES = [
+  { groupe: 'Une séance à toi', types: SEANCES_A_SOI },
+  { groupe: 'Un cours réservé', types: COURS },
+];
+const nomDuType = (t: string) => ({ Séance: 'Autre séance', Autre: 'Autre cours' })[t] ?? t;
 const HEURES = ['07:00', '12:00', '18:00', '19:00', '20:00'];
 
 const decaler = (heure: string, minutes: number) => {
@@ -40,21 +44,22 @@ export default function FeuilleCours() {
   if (!params.id || !params.jour) return <Ajouter semaine={params.semaine} fermer={fermer} />;
   return (
     <ScrollView style={{ backgroundColor: THEME.fond }} contentContainerStyle={[styles.page, { paddingBottom: marges.bottom + 20 }]} showsVerticalScrollIndicator={false}>
-      <SceneDuCours />
+      <SceneDuCours titre={params.titre ?? 'Cours'} />
       <View style={{ alignItems: 'flex-end' }}><Fermer onPress={fermer} /></View>
       <Enlever id={params.id} jour={params.jour} chaque={params.chaque === '1'} titre={params.titre ?? 'Cours'} heure={params.heure ?? ''} fermer={fermer} />
     </ScrollView>
   );
 }
 
-// Le haut de la fiche d'un cours noté : la même scène que sur Aujourd'hui, qui s'éteint dans la page.
-function SceneDuCours() {
+// Le haut de la fiche d'une séance notée : la même scène que sur Aujourd'hui, qui s'éteint dans la page.
+function SceneDuCours({ titre }: { titre: string }) {
   const { width: w, height: h } = useWindowDimensions();
   const { moi } = useEtat();
   const sexe = moi?.sexe === 'femme' ? 'femme' : 'homme';
+  const course = titre === 'Course';
   return (
     <View pointerEvents="none" style={[styles.scene, { height: Math.min(520 * (w / 393), h - 330) }]}>
-      <SceneFixe sexe={sexe} scene={{ cle: 'cours', decor: decorDeSalle(moi?.sport), miroir: true, mot: 'COURS', libelle: 'Ton avatar, en cours' }} remonte={40} />
+      <SceneFixe sexe={sexe} scene={{ cle: 'cours', decor: course ? decorDeCourse(moi?.sport) : decorDeSalle(moi?.sport), miroir: !course, mot: course ? 'GO' : estASoi(titre) ? titre.toUpperCase() : 'COURS', libelle: `Ton avatar : ${titre}` }} remonte={40} />
       <Fondu style={styles.fondu} />
     </View>
   );
@@ -63,13 +68,13 @@ function SceneDuCours() {
 // Les quatre mots de la phrase, dans l'ordre où on les choisit.
 type Mot = 'type' | 'jour' | 'heure' | 'chaque';
 const ORDRE: readonly Mot[] = ['type', 'jour', 'heure', 'chaque'];
-const QUESTIONS: Record<Mot, string> = { type: 'Quel cours ?', jour: 'Quel jour ?', heure: 'À quelle heure ?', chaque: 'Il revient toutes les semaines ?' };
+const QUESTIONS: Record<Mot, string> = { type: 'Quelle séance ?', jour: 'Quel jour ?', heure: 'À quelle heure ?', chaque: 'Toutes les semaines ?' };
 
 function Ajouter({ semaine, fermer }: { semaine?: string; fermer: () => void }) {
   const marges = useSafeAreaInsets();
-  const { noterCours } = useProgramme();
+  const { programme, noterCours } = useProgramme();
   const aujourdhui = jourLocal(new Date());
-  // Les jours de cette semaine à partir d'aujourd'hui (un cours passé ne change plus rien).
+  // Les jours de cette semaine à partir d'aujourd'hui (une séance passée ne change plus rien).
   const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(semaine ?? aujourdhui, i)).filter((j) => j >= aujourdhui);
   const [type, setType] = useState<string>();
   const [jour, setJour] = useState<string | undefined>(jours.length === 1 ? jours[0] : undefined);
@@ -97,7 +102,7 @@ function Ajouter({ semaine, fermer }: { semaine?: string; fermer: () => void }) 
       fermer();
       dire(`${type === 'Autre' ? 'Cours' : type} ${nomJour(jour)}, c’est noté`);
     } catch {
-      setErreur('Le cours n’est pas noté : vérifie ta connexion et réessaie.');
+      setErreur('La séance n’est pas notée : vérifie ta connexion et réessaie.');
       setEnvoi(false);
     }
   };
@@ -112,7 +117,8 @@ function Ajouter({ semaine, fermer }: { semaine?: string; fermer: () => void }) 
     </View>
   );
   const dit = (texte: string) => texte.split(' ').map((m, i) => <Text key={`${m}-${i}`} style={[styleTitre(36), { color: THEME.texte }]}>{m}</Text>);
-  const phrase = direLeCours(type);
+  const phrase = direLaSeance(type);
+  const cours = type !== undefined && !estASoi(type);
 
   const croix = <View style={{ alignItems: 'flex-end' }}><Fermer onPress={fermer} /></View>;
 
@@ -138,9 +144,13 @@ function Ajouter({ semaine, fermer }: { semaine?: string; fermer: () => void }) 
         </View>
 
         <View>
-          <Text style={[styleTexte(16, true), { color: THEME.texte, marginBottom: 10 }]}>{QUESTIONS[ouvert]}</Text>
-          <View style={styles.options}>
-            {ouvert === 'type' && TYPES.map((t) => <Pastille key={t} libelle={t} choisie={t === type} onPress={choisir(() => setType(t))} />)}
+          {ouvert === 'type' ? TYPES.map(({ groupe, types }, i) => (
+            <View key={groupe} style={i > 0 && { marginTop: 18 }}>
+              <Text style={[styleTexte(16, true), styles.question]}>{groupe}</Text>
+              <View style={styles.rangee}>{types.map((t) => <Pastille key={t} libelle={nomDuType(t)} choisie={t === type} onPress={choisir(() => setType(t))} />)}</View>
+            </View>
+          )) : <Text style={[styleTexte(16, true), styles.question]}>{QUESTIONS[ouvert]}</Text>}
+          <View style={[styles.rangee, ouvert !== 'type' && styles.options]}>
             {ouvert === 'jour' && jours.map((j) => <Pastille key={j} libelle={nomJour(j)} choisie={j === jour} onPress={choisir(() => setJour(j))} />)}
             {ouvert === 'heure' && (
               <>
@@ -160,9 +170,13 @@ function Ajouter({ semaine, fermer }: { semaine?: string; fermer: () => void }) 
       </ScrollView>
       {/* Le bouton reste sous le pouce, même sur un petit iPhone où la phrase défile. */}
       <View style={{ paddingHorizontal: 20, paddingBottom: marges.bottom + 20 }}>
-        <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 12 }]}>Ton programme se refait autour. Ton équipe le voit, pour venir avec toi.</Text>
+        <Text style={[styleTexte(15), { color: THEME.texteDoux, marginTop: 12 }]}>
+          {!type
+            ? 'Elle entre dans ta semaine.'
+            : `${cours && estDeBase(programme?.id ?? '') ? 'Ton programme se refait autour.' : 'Le reste de ta semaine ne bouge pas.'}${cours ? ' Ton équipe le voit, pour venir avec toi.' : ''}`}
+        </Text>
         {erreur ? <Text style={[styleTexte(15, true), { color: THEME.texte, marginTop: 12 }]}>{erreur}</Text> : null}
-        <Touchable libelle="Ajouter le cours" desactive={!pret} onPress={() => void ajouter()} style={[styles.principal, { opacity: pret ? 1 : 0.35 }]}>
+        <Touchable libelle="Ajouter la séance" desactive={!pret} onPress={() => void ajouter()} style={[styles.principal, { opacity: pret ? 1 : 0.35 }]}>
           <Text style={[styleTexte(17, true), { color: THEME.surAccent }]}>{envoi ? 'Un instant…' : 'Ajouter'}</Text>
         </Touchable>
       </View>
@@ -171,7 +185,7 @@ function Ajouter({ semaine, fermer }: { semaine?: string; fermer: () => void }) 
 }
 
 function Enlever({ id, jour, chaque, titre, heure, fermer }: { id: string; jour: string; chaque: boolean; titre: string; heure: string; fermer: () => void }) {
-  const { enleverCours } = useProgramme();
+  const { programme, enleverCours } = useProgramme();
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const aujourdhui = jourLocal(new Date());
@@ -197,11 +211,11 @@ function Enlever({ id, jour, chaque, titre, heure, fermer }: { id: string; jour:
         <Text style={[styleTexte(17, true), { color: THEME.texte, marginTop: 8 }]}>
           {[jourEnClair(jour, aujourdhui).replace(/^./, (l) => l.toUpperCase()), heure && heureEnClair(heure), chaque && 'toutes les semaines'].filter(Boolean).join(' · ')}
         </Text>
-        <Text style={[styleTexte(16), { color: THEME.texteDoux, marginTop: 14 }]}>Cours annulé ? Enlève-le : ton programme reprend ce jour-là.</Text>
+        <Text style={[styleTexte(16), { color: THEME.texteDoux, marginTop: 14 }]}>{estASoi(titre) ? 'Plus envie, plus le temps ? Enlève-la, le reste ne bouge pas.' : `Cours annulé ? Enlève-le${estDeBase(programme?.id ?? '') ? ' : ton programme reprend ce jour-là' : ''}.`}</Text>
       </View>
       {erreur ? <Text style={[styleTexte(14), { color: THEME.texte, marginTop: 14 }]}>{erreur}</Text> : null}
       <View style={{ gap: 10 }}>
-        <Bouton libelle={chaque ? 'Enlever cette semaine seulement' : 'Enlever ce cours'} onPress={() => void enlever(false)} />
+        <Bouton libelle={chaque ? 'Enlever cette semaine seulement' : estASoi(titre) ? 'Enlever cette séance' : 'Enlever ce cours'} onPress={() => void enlever(false)} />
         {chaque && <Bouton libelle="Enlever cette semaine et les suivantes" onPress={() => void enlever(true)} />}
       </View>
     </>
@@ -232,7 +246,9 @@ const styles = StyleSheet.create({
   phrase: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 9, rowGap: 8, marginBottom: 'auto' },
   motEtPoint: { flexDirection: 'row', alignItems: 'center', maxWidth: '100%' },
   mot: { flexShrink: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 5 },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, minHeight: 160, alignContent: 'flex-start' },
+  question: { color: THEME.texte, marginBottom: 10 },
+  rangee: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignContent: 'flex-start' },
+  options: { minHeight: 160 },
   pastille: { height: 48, borderRadius: 24, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: THEME.carte },
   principal: { marginTop: 16, height: 58, borderRadius: 29, backgroundColor: THEME.accent, alignItems: 'center', justifyContent: 'center' },
   secondaire: { flexDirection: 'row', gap: 8, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: THEME.carte },

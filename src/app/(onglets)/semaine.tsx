@@ -6,8 +6,8 @@
 // sans geste, par le bouton « Déplacer » de la séance.
 // Seuls les open gym ont un statut (fait, pas fait, manqué) : c'est ce que l'app propose et valide ; le contenu des
 // cours et les courses ne sont pas suivis ici. « Manqué » est neutre, et une validation faite après coup le remplace.
-// Un proche note ici, par le « + » en haut, les cours qu'il a réservés à la box (feuille /cours) ; il voit aussi ceux de
-// son équipe, pour y aller ensemble (choix de Curtis, 18/12).
+// Le « + » en haut ajoute une séance soi-même, cours réservé ou séance à soi (feuille /cours, demandes de Curtis, 18/12 et
+// 24/12) ; on voit aussi les cours réservés par son équipe, pour y aller ensemble.
 import * as Haptics from 'expo-haptics';
 import { Redirect, router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -23,7 +23,7 @@ import { useBibliotheque } from '../../donnees/bibliotheque';
 import { useEtat } from '../../donnees/etat';
 import { useSeanceDuJour } from '../../donnees/forme';
 import { useProgramme } from '../../donnees/programme';
-import { coursDeLaSemaine, heureEnClair } from '../../regles/base';
+import { coursDeLaSemaine, estASoi, heureEnClair } from '../../regles/base';
 import { compteARebours, joursAvant, objectifsAVenir, resumeSortie, semainePreparation, type ObjectifCourse } from '../../regles/course';
 import {
   ajouterJours,
@@ -126,12 +126,12 @@ export default function OngletSemaine() {
   if (!moi) return pret ? <Redirect href="/" /> : null;
 
   const affichee = semaines[pageAffichee];
-  const reservable = !enTri && !!affichee && estDeBase(programme?.id ?? '') && ajouterJours(affichee.du, 6) >= aujourdhui;
+  const ajoutable = !enTri && !!affichee && ajouterJours(affichee.du, 6) >= aujourdhui;
   return (
     <GestureHandlerRootView style={styles.page}>
       <View style={[styles.entete, { paddingTop: marges.top + 8 }]}>
         {/* Avec la pilule et le « + » à côté, un titre plus grand ne tiendrait pas : sa taille est fixe */}
-        <Text accessibilityRole="header" allowFontScaling={!reservable} style={[styleTitre(enTri || reservable ? 34 : 40, reservable), { color: THEME.texte, flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>{enTri ? 'Pose-la où ?' : 'Semaine'}</Text>
+        <Text accessibilityRole="header" allowFontScaling={!ajoutable} style={[styleTitre(enTri || ajoutable ? 34 : 40, ajoutable), { color: THEME.texte, flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>{enTri ? 'Pose-la où ?' : 'Semaine'}</Text>
         {enTri ? (
           <Touchable libelle="Laisser la séance à sa place" onPress={() => setLevee(null)}>
             <Verre rayon={22} style={[styles.pilule, { paddingHorizontal: 17 }]}>
@@ -149,8 +149,8 @@ export default function OngletSemaine() {
             </Touchable>
           </Verre>
         )}
-        {reservable && (
-          <Touchable libelle="J’ai réservé un cours" onPress={() => router.push({ pathname: '/cours', params: { semaine: affichee.du } })}>
+        {ajoutable && (
+          <Touchable libelle="Ajouter une séance" onPress={() => router.push({ pathname: '/cours', params: { semaine: affichee.du } })}>
             <Verre rayon={22} style={styles.rond}>
               <Icone nom="plus" couleur={THEME.texte} taille={22} epaisseur={2.2} />
             </Verre>
@@ -267,12 +267,13 @@ function PageSemaine({ semaine, aujourdhui, validations, objectif, portee, jours
   const vueDe = (prevue: SeancePrevue, date: string): JourVu => {
     const passe = prevue.jour < aujourdhui;
     const base = { cle: prevue.id, date, titre: prevue.titre, efface: passe, grand: prevue.jour === aujourdhui && date !== 'Puis' };
+    const r = prevue.reserve;
+    const quand = !r ? null : [!estASoi(prevue.titre) && 'Réservé', heureEnClair(r.heure), r.chaque_semaine && 'chaque semaine'].filter(Boolean).join(' · ');
     if (prevue.nature === 'cours') {
-      const r = prevue.reserve;
       if (!r) return { ...base, titre: 'Cours coaché', detail: null, decor: null, icone: 'users' };
       return {
         ...base,
-        detail: ['Réservé', heureEnClair(r.heure), r.chaque_semaine && 'chaque semaine'].filter(Boolean).join(' · '),
+        detail: quand,
         decor: null,
         icone: 'calendar-week',
         onPress: passe ? undefined : () => router.push({ pathname: '/cours', params: { id: r.id, jour: prevue.jour, chaque: r.chaque_semaine ? '1' : '0', titre: prevue.titre, heure: r.heure } }),
@@ -283,7 +284,7 @@ function PageSemaine({ semaine, aujourdhui, validations, objectif, portee, jours
       const etat = statutSeance(prevue, validations, aujourdhui);
       return {
         ...base,
-        detail: etat === 'pas-fait' ? 'Course · pas faite' : passe || resume === 'Course' ? 'Course' : `Course · ${resume}`,
+        detail: etat === 'pas-fait' ? 'Course · pas faite' : quand ? quand : passe || resume === 'Course' ? 'Course' : `Course · ${resume}`,
         faite: etat === 'fait',
         decor: passe || date === 'Puis' ? null : decorDeCourse(moi.sport),
         icone: 'run',

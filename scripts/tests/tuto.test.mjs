@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { direLeCours } from '../../src/regles/base.ts';
+import { COURS, direLaSeance, SEANCES_A_SOI } from '../../src/regles/base.ts';
 import { avancer, colle, consigne, ETAPES, gesteAttendu, optionsDe, ouvrirEtape } from '../../src/regles/tuto.ts';
 
 const GESTES = ['jour', 'monter', 'fait', 'autre', 'facile', 'info', 'lever', 'poser', 'reserver', 'mot', 'ajouter', 'bravo', 'profil', 'signaler', 'envoyer'];
@@ -42,8 +42,11 @@ test('tuto : le cours noté un jour de repos remplace la dernière séance de sa
   assert.deepEqual(surUneSeance.etat.jours.map((j) => j.titre), ['Hyrox', 'Course facile', 'Repos', 'Repos', 'Jambes', 'Repos', 'Sortie longue']);
 });
 
-test('cours : la phrase s’accorde avec le cours choisi', () => {
-  assert.deepEqual(direLeCours(undefined), { debut: 'J’ai réservé un cours de', mot: undefined });
-  assert.deepEqual(direLeCours('Haltérophilie'), { debut: 'J’ai réservé un cours d’', mot: 'haltérophilie' });
-  assert.deepEqual(direLeCours('Autre'), { debut: 'J’ai réservé un', mot: 'autre cours' });
+test('séance : la phrase s’accorde avec la séance choisie', () => {
+  const dite = (t) => Object.values(direLaSeance(t)).join(' ').replace('’ ', '’');
+  assert.deepEqual(direLaSeance(undefined), { debut: 'J’ajoute', mot: undefined });
+  assert.deepEqual([...SEANCES_A_SOI, ...COURS].map(dite), [
+    'J’ajoute une course', 'J’ajoute une séance de muscu', 'J’ajoute une sortie vélo', 'J’ajoute une séance de natation', 'J’ajoute une autre séance',
+    'J’ajoute un cours de CrossFit', 'J’ajoute un cours de Hyrox', 'J’ajoute un cours d’haltérophilie', 'J’ajoute un cours de gymnastique', 'J’ajoute un cours de mobilité', 'J’ajoute un autre cours',
+  ]);
 });

@@ -7,7 +7,7 @@ import { Animated, Image, StyleSheet, Text, View, type ImageSourcePropType } fro
 import { PORTRAITS, type Portrait } from '../../apparence/images';
 import { styleTexte, styleTitre } from '../../apparence/polices';
 import { encre, MENTHE, SUR_MENTHE, THEME, VERT } from '../../apparence/themes';
-import { direLeCours } from '../../regles/base';
+import { direLaSeance } from '../../regles/base';
 import { EXEMPLE, optionsDe, QUESTIONS, refusDe, type EtatTuto, type Geste, type JourTuto, type Tuto } from '../../regles/tuto';
 import { CarteForme, CarteSeance, EcranFeuille, LigneSouci, PageAccueil, type JourScene } from '../Accueil';
 import { BarreOnglets, cacherLaBarre, ONGLETS } from '../BarreOnglets';
@@ -266,7 +266,7 @@ function Semaine({ e, montre, k, moi, faire, rate }: PropsEcran) {
               <Text style={[styleTexte(15, true), { color: THEME.texte }]}>28 au 3</Text>
               <Icone nom="chevron-right" couleur={THEME.texte} taille={18} epaisseur={2.4} />
             </Verre>
-            <Cible geste="reserver" rayon={22}><RondVerre icone="plus" libelle="J’ai réservé un cours" onPress={() => faire('reserver')} /></Cible>
+            <Cible geste="reserver" rayon={22}><RondVerre icone="plus" libelle="Ajouter une séance" onPress={() => faire('reserver')} /></Cible>
           </>
         )}
       </View>
@@ -314,7 +314,7 @@ const HAUT_LISTE = HAUT + 8 + 44 + 14;
 
 function PhraseCours({ e, faire, rate }: PropsEcran) {
   const [type, jour, heure, chaque] = e.mots;
-  const { debut, mot } = direLeCours(type);
+  const { debut, mot } = direLaSeance(type);
   const pret = [0, 1, 2, 3].every((n) => e.mots[n]);
   const dit = (t: string) => t.split(' ').map((m, i) => <Text key={i} allowFontScaling={false} style={[styleTitre(30, true), { color: THEME.texte }]}>{m}</Text>);
   const trou = (n: number, choisi: string | undefined, vide: string) => {
@@ -349,7 +349,7 @@ function PhraseCours({ e, faire, rate }: PropsEcran) {
         </View>
       </Cible>
       <Cible geste="ajouter" rayon={29} style={{ marginTop: 20 }}>
-        <Touchable libelle="Ajouter le cours" onPress={() => faire('ajouter')} style={[styles.principal, !pret && { opacity: 0.35 }]}>
+        <Touchable libelle="Ajouter la séance" onPress={() => faire('ajouter')} style={[styles.principal, !pret && { opacity: 0.35 }]}>
           <Text style={[styleTexte(17, true), { color: THEME.surAccent }]}>Ajouter</Text>
         </Touchable>
       </Cible>

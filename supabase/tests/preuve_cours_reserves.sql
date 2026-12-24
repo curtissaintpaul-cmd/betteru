@@ -1,6 +1,7 @@
--- Preuve : les cours réservés (migrations 20261218090000_cours_reserves.sql et 20261223200000_equipe.sql), sur le vrai projet.
+-- Preuve : les cours réservés et les séances à soi (migrations 20261218090000_cours_reserves.sql, 20261223200000_equipe.sql
+-- et 20261224170000_ajouter_une_seance.sql), sur le vrai projet.
 --   1. Un proche note ses cours, les lit, enlève une semaine ; il ne change ni le type ni le jour.
---   2. Son équipe voit type, jour, heure et prénom, sans pouvoir les
+--   2. Son équipe voit type, jour, heure et prénom des cours (jamais des séances à soi), sans pouvoir les
 --      lire dans la table, les changer ni les effacer.
 --   3. Hors de l'équipe on ne voit rien ; Curtis, dans l'équipe, voit le cours et peut noter le sien.
 --   4. Avant connexion : rien.
@@ -48,7 +49,19 @@ begin
   exception when others then r := r || E'\nOK     Léa ne note pas au nom d''un autre';
   end;
 
-  -- 2. Tom (p2), même équipe.
+  begin
+    insert into public.cours_reserves (id, jour, heure, type, note_le)
+      select gen_random_uuid(), current_date + 1, '18:00', x, now() from unnest(array['Course', 'Muscu', 'Vélo', 'Natation', 'Séance']) x;
+    r := r || E'\nOK     Léa ajoute ses séances à elle';
+  exception when others then r := r || E'\nÉCHEC  Léa ne peut pas ajouter ses séances à elle';
+  end;
+  begin
+    insert into public.cours_reserves (id, jour, heure, type, note_le) values (gen_random_uuid(), current_date, '07:00', 'Pétanque', now());
+    r := r || E'\nÉCHEC  un type inconnu passe';
+  exception when others then r := r || E'\nOK     un type inconnu est refusé';
+  end;
+
+  -- 2. Tom (p2), même équipe : le cours seulement, pas les séances à soi.
   perform set_config('request.jwt.claims', json_build_object('sub', p2, 'role', 'authenticated')::text, true);
   select count(*) into n from public.cours_reserves;
   r := r || format(E'\n%s  Tom ne lit pas la table des cours de Léa (%s ligne)', case when n = 0 then 'OK   ' else 'ÉCHEC' end, n);

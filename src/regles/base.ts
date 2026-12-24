@@ -104,8 +104,8 @@ function seanceDeBase(p: ProgrammeDeBase, choix: ChoixDeBase, code: string, sema
   };
 }
 
-// Un cours réservé à la box (choix de Curtis, 18/12) : noté par un proche dans Semaine. jour : sa
-// date (la première, s'il revient chaque semaine) ; heure « 19:00 » ; sauf : semaines sans lui ;
+// Un cours réservé à la box (choix de Curtis, 18/12) ou une séance ajoutée par soi-même (24/12), notés dans
+// Semaine. jour : sa date (la première, s'il revient chaque semaine) ; heure « 19:00 » ; sauf : semaines sans lui ;
 // fin : plus de cours à partir de ce jour ; note_jour : jour où il a été noté (AAAA-MM-JJ local).
 export type CoursReserve = {
   id: string; jour: string; heure: string; type: string; chaque_semaine: boolean; sauf: string[]; fin: string | null; note_jour: string;
@@ -117,11 +117,27 @@ export function heureEnClair(heure: string): string {
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
 }
 
-// « J’ai réservé un cours de Hyrox », « un cours d’haltérophilie », « un autre cours » : le début de la phrase, et le mot choisi.
-export function direLeCours(type: string | undefined): { debut: string; mot: string | undefined } {
-  if (type === 'Autre') return { debut: 'J’ai réservé un', mot: 'autre cours' };
-  if (type === 'Haltérophilie') return { debut: 'J’ai réservé un cours d’', mot: 'haltérophilie' };
-  return { debut: 'J’ai réservé un cours de', mot: type };
+// Ce qu'on peut ajouter à sa semaine. Un cours prend un des jours d'entraînement et l'équipe le voit ; une séance à soi
+// s'ajoute, le reste ne bouge pas, et personne d'autre ne la voit (cours_du_groupe, dans la base).
+export const COURS = ['CrossFit', 'Hyrox', 'Haltérophilie', 'Gymnastique', 'Mobilité', 'Autre'];
+export const SEANCES_A_SOI = ['Course', 'Muscu', 'Vélo', 'Natation', 'Séance'];
+export const estASoi = (type: string) => SEANCES_A_SOI.includes(type);
+
+// « J’ajoute un cours de Hyrox », « une séance de muscu », « une course » : le début de la phrase, et le mot choisi.
+export function direLaSeance(type: string | undefined): { debut: string; mot: string | undefined } {
+  switch (type) {
+    case undefined: return { debut: 'J’ajoute', mot: undefined };
+    case 'Course': return { debut: 'J’ajoute une', mot: 'course' };
+    case 'Vélo': return { debut: 'J’ajoute une sortie', mot: 'vélo' };
+    case 'Muscu':
+    case 'Natation': return { debut: 'J’ajoute une séance de', mot: type.toLowerCase() };
+    case 'Séance': return { debut: 'J’ajoute une', mot: 'autre séance' };
+    case 'Autre': return { debut: 'J’ajoute un', mot: 'autre cours' };
+    case 'Haltérophilie': return { debut: 'J’ajoute un cours d’', mot: 'haltérophilie' };
+    case 'CrossFit':
+    case 'Hyrox': return { debut: 'J’ajoute un cours de', mot: type };
+    default: return { debut: 'J’ajoute un cours de', mot: type.toLowerCase() };
+  }
 }
 
 // Les cours de la semaine du lundi `lundi`, chacun à sa date, triés par jour puis par heure.
@@ -130,6 +146,20 @@ export function coursDeLaSemaine<C extends Pick<CoursReserve, 'jour' | 'heure' |
     .map((c) => ({ ...c, date: c.chaque_semaine ? plusJours(lundi, jourNum(c.jour) - jourNum(lundiDe(c.jour))) : c.jour }))
     .filter((c) => lundiDe(c.date) === lundi && c.date >= c.jour && (!c.fin || c.date < c.fin) && !c.sauf.includes(c.date))
     .sort((a, b) => a.date.localeCompare(b.date) || a.heure.localeCompare(b.heure));
+}
+
+const versSeance = (c: CoursReserve & { date: string }): SeancePrevue => ({
+  id: `cours-${c.id}-${c.date}`, jour: c.date, nature: c.type === 'Course' ? 'course' : 'cours', titre: c.type === 'Autre' ? 'Cours' : c.type, objectif: null, duree_min: null, cle: false, blocs: [],
+  reserve: { id: c.id, heure: c.heure, chaque_semaine: c.chaque_semaine },
+});
+
+// Dans un programme préparé (Curtis), rien ne se refait : les séances s'ajoutent. Un cours réservé remplace seulement
+// le « Cours coaché » du même jour, c'est le même.
+export function avecSeancesAjoutees(p: Programme, cours: readonly CoursReserve[]): Programme {
+  const ajoutees: SeancePrevue[] = [];
+  for (let lundi = p.du; lundi <= p.au; lundi = plusJours(lundi, 7)) ajoutees.push(...coursDeLaSemaine(cours, lundi).map(versSeance));
+  const reserves = new Set(ajoutees.filter((s) => !estASoi(s.titre)).map((s) => s.jour));
+  return ajoutees.length ? { ...p, seances: [...p.seances.filter((s) => s.nature !== 'cours' || !reserves.has(s.jour)), ...ajoutees] } : p;
 }
 
 // Chaque jour de cours prend un des jours d'entraînement donnés à l'accueil. Cours noté avant la
@@ -164,7 +194,7 @@ export function joursDesSeances(plan: readonly string[], choix: Pick<ChoixDeBase
 }
 
 // Les 4 semaines qui commencent à la semaine en cours (moins s'il en reste moins de 4).
-// Les cours réservés y prennent leur jour (voir planDeLaSemaine).
+// Les cours réservés y prennent leur jour (voir planDeLaSemaine), les séances à soi s'ajoutent.
 export function programmeDeBase(p: ProgrammeDeBase, choix: ChoixDeBase, aujourdhui: string, cours: readonly CoursReserve[] = []): Programme {
   const premiere = semaineDe(choix.debut, aujourdhui);
   const derniere = Math.min(SEMAINES, premiere + 3);
@@ -174,7 +204,7 @@ export function programmeDeBase(p: ProgrammeDeBase, choix: ChoixDeBase, aujourdh
     const occ = coursDeLaSemaine(cours, lundi);
     // Un seul cours compte par jour : le premier noté.
     const parJour = new Map<string, (typeof occ)[number]>();
-    for (const c of [...occ].sort((a, b) => a.note_jour.localeCompare(b.note_jour))) if (!parJour.has(c.date)) parJour.set(c.date, c);
+    for (const c of occ.filter((x) => !estASoi(x.type)).sort((a, b) => a.note_jour.localeCompare(b.note_jour))) if (!parJour.has(c.date)) parJour.set(c.date, c);
     const comptes = [...parJour.values()];
     const avant = comptes.filter((c) => c.note_jour < lundi).map((c) => jourNum(c.date) - jourNum(lundi));
     const { plan, jours } = planDeLaSemaine(p, choix, avant);
@@ -189,12 +219,7 @@ export function programmeDeBase(p: ProgrammeDeBase, choix: ChoixDeBase, aujourdh
     }
     // Rien avant d'avoir choisi : arrivé un mercredi, le lundi n'est pas « Manqué ».
     seances.push(...semaine.filter((s) => !choix.choisi_jour || s.jour >= choix.choisi_jour));
-    for (const c of occ) {
-      seances.push({
-        id: `cours-${c.id}-${c.date}`, jour: c.date, nature: 'cours', titre: c.type === 'Autre' ? 'Cours' : c.type, objectif: null, duree_min: null, cle: false, blocs: [],
-        reserve: { id: c.id, heure: c.heure, chaque_semaine: c.chaque_semaine },
-      });
-    }
+    seances.push(...occ.map(versSeance));
     const recup = p.recuperation[Math.floor((w - 1) / 4)];
     if (recup) seances.push({ ...seanceDeBase(p, choix, recup, w, lundi, `base-${w}-recup`), nature: 'recuperation' });
   }

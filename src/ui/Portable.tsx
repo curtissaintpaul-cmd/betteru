@@ -1,7 +1,7 @@
 // Une carte qu'on décolle en gardant le doigt dessus, pour la porter ailleurs (Semaine, et le tuto). Elle rapetisse dès
 // qu'elle bouge, pour laisser voir où on la pose.
-import { useEffect, type ReactNode } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Platform, StyleSheet, type ViewInstance } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { runOnJS } from 'react-native-worklets';
@@ -30,6 +30,23 @@ export function Portable({ levee, onLever, onSurvol, onLacher, reduction = 1, ch
   useEffect(() => {
     soulevee.set(reduit ? (levee ? 1 : 0) : withSpring(levee ? 1 : 0, RESSORT.vif));
   }, [levee, reduit, soulevee]);
+
+  // Dans un navigateur, la page doit défiler quand le doigt part d'une carte (`pan-y`), sauf une fois la carte décollée.
+  // L'écoute est posée d'avance : Safari ignore celle qu'on ajoute quand le doigt est déjà là.
+  const carte = useRef<ViewInstance>(null);
+  const tenue = useRef(false);
+  useEffect(() => {
+    tenue.current = levee;
+  }, [levee]);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const element = carte.current as unknown as HTMLElement;
+    const retenir = (e: TouchEvent) => {
+      if (tenue.current && e.cancelable) e.preventDefault();
+    };
+    element.addEventListener('touchmove', retenir, { passive: false });
+    return () => element.removeEventListener('touchmove', retenir);
+  }, []);
 
   const revenir = () => {
     y.set(withSpring(0, RESSORT.calme));
@@ -66,8 +83,8 @@ export function Portable({ levee, onLever, onSurvol, onLacher, reduction = 1, ch
   });
 
   return (
-    <GestureDetector gesture={geste}>
-      <Animated.View onLayout={(e) => hauteur.set(e.nativeEvent.layout.height)} style={[styles.portable, levee && styles.levee, porte]}>{children}</Animated.View>
+    <GestureDetector gesture={geste} touchAction="pan-y">
+      <Animated.View ref={carte} onLayout={(e) => hauteur.set(e.nativeEvent.layout.height)} style={[styles.portable, levee && styles.levee, porte]}>{children}</Animated.View>
     </GestureDetector>
   );
 }

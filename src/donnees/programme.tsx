@@ -15,14 +15,14 @@
 // - Le programme de base choisi à l'accueil (lot 0, table programme_choisi) passe devant le
 //   programme préparé tant qu'il est plus récent : ses 4 semaines à venir sont fabriquées ici
 //   (src/regles/base.ts) à partir de programme_de_base(), qui ne donne que la version du profil.
-// - Les cours réservés à la box (proches seulement, table cours_reserves) y prennent leur jour ;
-//   ceux du reste de l'équipe sont relus pour les montrer dans Semaine. En ligne seulement :
+// - Les cours réservés et les séances ajoutées soi-même (table cours_reserves) y entrent ; les cours
+//   du reste de l'équipe sont relus pour les montrer dans Semaine. En ligne seulement :
 //   le programme refait est gardé dans la poche, la liste du groupe non.
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { debutDe, programmeDeBase, programmeDepuisLeDebut, varianteDe, type ChoixDeBase, type CoursReserve, type ProgrammeDeBase } from '../regles/base';
+import { avecSeancesAjoutees, debutDe, programmeDeBase, programmeDepuisLeDebut, varianteDe, type ChoixDeBase, type CoursReserve, type ProgrammeDeBase } from '../regles/base';
 import { kettlebellEnEntier } from '../regles/bibliotheque';
 import { objectifDuCasier, type ObjectifCourse } from '../regles/course';
 import { appliquerEnsemble } from '../regles/ensemble';
@@ -169,7 +169,7 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
       const base = await programmeDeBaseChoisi(entete?.prepare_le ?? null);
       // On relit toujours les séances (28 lignes au plus) : un programme corrigé en gardant le même
       // identifiant (difficultés ajoutées le 28/11, correction en cours de semaine) arrive aussi.
-      const programme = base ?? (entete ? await entete.complet() : null);
+      const programme = base ?? (entete ? avecSeancesAjoutees(await entete.complet(), await mesCours()) : null);
       if (compteActuel.current !== proprietaire) return false; // changement de profil entre-temps
       const cours = await coursDuGroupe().catch((erreur: unknown) => (console.warn(`Cours de l'équipe non relus : ${String(erreur)}`), null));
       if (cours && compteActuel.current === proprietaire) setGroupe({ proprietaire, liste: cours });
@@ -252,14 +252,23 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
     [compte, rafraichir],
   );
 
+  // Après une note : si une relecture est déjà partie, elle est partie sans elle. On attend sa fin, puis on relit.
+  const relire = useCallback(
+    async (proprietaire: string) => {
+      while (enCours.current) await new Promise((suite) => setTimeout(suite, 100));
+      await rafraichir(proprietaire);
+    },
+    [rafraichir],
+  );
+
   const noterCours = useCallback<EtatProgramme['noterCours']>(
     async (cours) => {
       if (!compte) throw new Error('Aucun compte connecté.');
       const { error } = await supabase.from('cours_reserves').insert({ id: Crypto.randomUUID(), ...cours, note_le: new Date().toISOString() });
       if (error) throw new Error(error.message);
-      await rafraichir(compte);
+      await relire(compte);
     },
-    [compte, rafraichir],
+    [compte, relire],
   );
 
   // Un cours unique s'efface ; un cours de chaque semaine s'arrête à ce jour, ou saute cette semaine.
@@ -275,9 +284,9 @@ export function ProgrammeProvider({ children }: { children: ReactNode }) {
         reponse = await supabase.from('cours_reserves').update({ sauf: [...((lu.data.sauf as string[] | null) ?? []), jour] }).eq('id', cours.id);
       }
       if (reponse.error) throw new Error(reponse.error.message);
-      await rafraichir(compte);
+      await relire(compte);
     },
-    [compte, rafraichir],
+    [compte, relire],
   );
 
   const valeur = useMemo<EtatProgramme>(() => {
