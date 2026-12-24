@@ -3,10 +3,11 @@
 import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Dimensions, Platform, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { styleTexte, styleTitre } from '../apparence/polices';
+import { versionIos } from '../regles/appareil';
 import { THEME } from '../apparence/themes';
 import { envoyerSignalement, type Genre } from '../donnees/signalements';
 import { Carte } from '../ui/Carte';
@@ -25,9 +26,15 @@ const AIDE: Record<Genre, string> = {
   idee: 'Ce qui te manque, ou ce que tu ferais autrement',
 };
 
+// L'écran entier, pas la zone visible : clavier ouvert, la fenêtre ne fait plus que la moitié.
+const ecranEntier = () => {
+  const { width, height } = Dimensions.get('screen');
+  return `${Math.round(width)}x${Math.round(height)}`;
+};
+
 export default function Signaler() {
   const marges = useSafeAreaInsets();
-  const { width, height, fontScale } = useWindowDimensions();
+  const { fontScale } = useWindowDimensions();
   const [id] = useState(() => Crypto.randomUUID());
   const [genre, setGenre] = useState<Genre>('bug');
   const [texte, setTexte] = useState('');
@@ -42,7 +49,7 @@ export default function Signaler() {
     setEnvoi(true);
     setErreur(false);
     try {
-      await envoyerSignalement({ id, genre, texte: texte.trim(), contexte: { ios: String(Platform.Version), ecran: `${Math.round(width)}x${Math.round(height)}`, texte: fontScale } });
+      await envoyerSignalement({ id, genre, texte: texte.trim(), contexte: { ios: Platform.OS === 'web' ? versionIos(navigator.userAgent) : String(Platform.Version), ecran: ecranEntier(), texte: fontScale } });
     } catch (probleme) {
       console.warn(`Signalement non envoyé : ${probleme instanceof Error ? probleme.message : String(probleme)}`);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);

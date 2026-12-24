@@ -8,3 +8,10 @@ const MOTS: readonly (readonly [RegExp, string])[] = [
 ];
 
 export const enTelephone = (texte: string): string => MOTS.reduce((t, [mot, autre]) => t.replace(mot, autre), texte);
+
+// Version d'iOS lue dans l'en-tête du navigateur (version web). « Version/ » d'abord : depuis iOS 26, Safari fige « OS 18_6 ».
+export function versionIos(navigateur: string): string {
+  if (!/iPhone|iPad|iPod|Macintosh/.test(navigateur)) return 'web';
+  const trouve = /Version\/(\d+(?:\.\d+)*)/.exec(navigateur) ?? /OS (\d+(?:_\d+)*) like Mac/.exec(navigateur);
+  return trouve ? trouve[1].replace(/_/g, '.') : 'web';
+}
